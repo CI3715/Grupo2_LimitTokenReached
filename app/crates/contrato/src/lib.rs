@@ -12,10 +12,16 @@ pub mod respaldo_sincronizacion;
 pub mod sincronizacion;
 pub mod social;
 pub mod tasa;
+pub mod presupuesto;
+pub mod sugerencia;
+pub mod errores_e9;
 
 // Re-exportaciones para uso cómodo desde otros crates
 pub use autenticacion::{IniciarSesionRequest, RegistrarUsuarioRequest, SesionDTO, UsuarioDTO};
-pub use categoria::{CategoriaDTO, CrearCategoriaRequest, TipoCategoriaDTO};
+pub use categoria::{
+    ArchivarCategoriaRequest, CategoriaDTO, CrearCategoriaRequest, EliminarCategoriaRequest,
+    RenombrarCategoriaRequest, TipoCategoriaDTO,
+};
 pub use comandos_sync::{
     ConfigDestinoSyncDTO, ExportarLibroRequest, ExportarLibroResponse, ImportarLibroRequest,
     ImportarLibroResponse, ResultadoSyncDTO,
@@ -48,6 +54,12 @@ pub use social::{
     UsuarioResumenDTO,
 };
 pub use tasa::{EliminarTasaRequest, RegistrarTasaRequest, TasaDTO};
+pub use presupuesto::{
+    DefinirPresupuestoRequest, EliminarPresupuestoRequest, EstadoPresupuesto, PresupuestoDTO,
+    ReporteAvanceDTO,
+};
+pub use sugerencia::{SugerenciaCategoriaDTO, SugerirCategoriaRequest};
+pub use errores_e9::ErrorValidacionE9;
 
 // Módulos de pruebas
 #[cfg(test)]
@@ -76,3 +88,15 @@ mod respaldo_sincronizacion_tests;
 
 #[cfg(test)]
 mod errores_sync_tests;
+
+#[cfg(test)]
+mod categoria_tests;
+
+#[cfg(test)]
+mod presupuesto_tests;
+
+#[cfg(test)]
+mod sugerencia_tests;
+
+#[cfg(test)]
+mod errores_e9_tests;
