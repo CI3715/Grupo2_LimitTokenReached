@@ -91,7 +91,7 @@
 
 .summary-card {
   min-width: 0;
-  border: 0;
+  border: 1px solid #e0e6e2;
   border-radius: 14px;
   padding: 17px 18px;
   background: #ffffff;
@@ -141,10 +141,12 @@
   --account-columns: minmax(0, 1fr) 100px minmax(150px, 0.5fr);
   --account-column-gap: 16px;
   margin-top: 20px;
-  border: 0;
+  max-height: calc(100vh - 250px);
+  min-height: 400px;
+  border: 1px solid #e0e6e2;
   border-radius: 14px;
   background: #ffffff;
-  overflow: hidden;
+  overflow: auto;
 }
 
 .accounts-list > .section-heading {
