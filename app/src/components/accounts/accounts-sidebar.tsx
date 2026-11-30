@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
-import logo from "@/img/logo-rm-bg.png";
+import logo from "@/img/logo_claro_oscuro.png";
 
 export function AccountsSidebar({
   active = "accounts",
@@ -57,10 +57,10 @@ export function AccountsSidebar({
             priority
           />
           <span>
-            Cuentas Claras<small>finanzas locales</small>
+            Cuentas Claras
           </span>
         </Link>
-        <p className="eyebrow">Principal</p>
+        <p className="eyebrow">Tu espacio</p>
         <nav aria-label="Principal">
           <Link
             href="/"
@@ -68,7 +68,7 @@ export function AccountsSidebar({
             className={active === "accounts" ? "nav-current" : undefined}
             onClick={() => setOpen(false)}
           >
-            <span aria-hidden="true">▦</span> Mis cuentas
+            Mis cuentas
           </Link>
           <Link
             href="/patrimonio/"
@@ -76,7 +76,7 @@ export function AccountsSidebar({
             className={active === "patrimonio" ? "nav-current" : undefined}
             onClick={() => setOpen(false)}
           >
-            <span aria-hidden="true">🏛️</span> Patrimonio
+            Patrimonio
           </Link>
           <Link
             href="/tasas/"
@@ -84,7 +84,7 @@ export function AccountsSidebar({
             className={active === "tasas" ? "nav-current" : undefined}
             onClick={() => setOpen(false)}
           >
-            <span aria-hidden="true">↔</span> Tasas
+            Tasas de cambio
           </Link>
           <Link
             href="/monedas/"
@@ -92,7 +92,7 @@ export function AccountsSidebar({
             className={active === "monedas" ? "nav-current" : undefined}
             onClick={() => setOpen(false)}
           >
-            <span aria-hidden="true">¤</span> Monedas
+            Monedas
           </Link>
           <Link
             href="/grupos/"
@@ -100,7 +100,7 @@ export function AccountsSidebar({
             className={active === "groups" ? "nav-current" : undefined}
             onClick={() => setOpen(false)}
           >
-            <span aria-hidden="true">◎</span> Grupos
+            Grupos de amigos
           </Link>
         </nav>
         <div className="sidebar-divider" />
@@ -112,7 +112,7 @@ export function AccountsSidebar({
             className={active === "backup" ? "nav-current" : undefined}
             onClick={() => setOpen(false)}
           >
-            <span aria-hidden="true">▤</span> Respaldo
+            Respaldo
           </Link>
           <Link
             href="/conexion/"
@@ -120,7 +120,7 @@ export function AccountsSidebar({
             className={active === "connection" ? "nav-current" : undefined}
             onClick={() => setOpen(false)}
           >
-            <span aria-hidden="true">⌁</span> Conexión
+            Conexión
           </Link>
           {sesionActiva ? (
             <Link
@@ -129,7 +129,7 @@ export function AccountsSidebar({
               className={active === "profile" ? "nav-current" : undefined}
               onClick={() => setOpen(false)}
             >
-              <span aria-hidden="true">◉</span> Mi perfil
+              Mi perfil
             </Link>
           ) : (
             <Link
@@ -138,7 +138,7 @@ export function AccountsSidebar({
               className={active === "auth" ? "nav-current" : undefined}
               onClick={() => setOpen(false)}
             >
-              <span aria-hidden="true">◎</span> Iniciar sesión
+              Iniciar sesión
             </Link>
           )}
         </nav>

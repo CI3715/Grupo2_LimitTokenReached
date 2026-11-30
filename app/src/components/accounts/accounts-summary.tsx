@@ -15,10 +15,8 @@ export function AccountsSummary({
     <section className="accounts-summary" aria-labelledby="summary-title">
       <div className="section-heading">
         <div>
-          <h2 id="summary-title">Resumen</h2>
-          <p>Los saldos se mantienen separados por moneda.</p>
+          <h2 id="summary-title">Saldos por moneda</h2>
         </div>
-        <span className="local-tag">Disponible</span>
       </div>
       <div className="summary-grid">
         {entries.map((currency) => {

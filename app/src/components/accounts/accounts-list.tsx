@@ -17,13 +17,15 @@ export function AccountsList({
         <div>
           <h2 id="accounts-list-title">Tus cuentas</h2>
           <p>
-            {accounts.length} {accounts.length === 1 ? "cuenta" : "cuentas"}
+            {accounts.length}{" "}
+            {accounts.length === 1 ? "cuenta disponible" : "cuentas disponibles"}
           </p>
         </div>
-        <span className="list-labels">
-          <span>Moneda</span>
-          <span>Saldo</span>
-        </span>
+      </div>
+      <div className="account-table-heading" aria-hidden="true">
+        <span>Cuenta</span>
+        <span>Moneda</span>
+        <span>Saldo disponible</span>
       </div>
       {accounts.length ? (
         <ul>

@@ -9,10 +9,10 @@ export function AccountsHeader({
     <header className="accounts-header">
       <div>
         <p className="breadcrumb">
-          Inicio <span>/</span> Mis cuentas
+          Mi espacio <span>/</span> Mis cuentas
         </p>
         <h1>Mis cuentas</h1>
-        <p>Todo lo que tienes, organizado por moneda.</p>
+        <p>Tu dinero, en cada moneda.</p>
       </div>
       <button
         className="account-primary"

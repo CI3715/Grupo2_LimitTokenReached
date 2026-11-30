@@ -14,7 +14,7 @@ export default function HomePage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [announcement, setAnnouncement] = useState("");
   return (
-    <div className="accounts-page">
+    <div className="accounts-page accounts-home-page">
       <div className="accounts-shell">
         <AccountsSidebar sesionActiva={Boolean(usuario)} />
         <main className="accounts-workspace">
@@ -31,9 +31,6 @@ export default function HomePage() {
             currencies={currencies}
             onCreateAccount={() => setCreateOpen(true)}
           />
-          <p className="accounts-footnote">
-            Tú tienes el control de tus cuentas.
-          </p>
         </main>
       </div>
       {createOpen && (
