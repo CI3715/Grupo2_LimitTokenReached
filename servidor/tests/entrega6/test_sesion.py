@@ -98,7 +98,9 @@ def test_token_valido_solo_identifica_a_su_titular(
         assert respuesta.status_code == 200
         assert respuesta.json()["nombre_usuario"] == usuario
         assert respuesta.json()["correo"] == f"{usuario}@example.com"
+        assert respuesta.json()["id"]
         assert set(respuesta.json()) == {
+            "id",
             "nombre_usuario",
             "nombre_visible",
             "correo",
