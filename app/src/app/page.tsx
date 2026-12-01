@@ -10,18 +10,28 @@ import { useAuthSession } from "@/features/auth/useAuthSession";
 import "./home/home.css";
 export default function HomePage() {
   const { accounts, currencies, create } = useAccounts();
-  const { usuario } = useAuthSession();
+  const { usuario, perfilLocalId, cargando } = useAuthSession();
+  const puedeCrearCuenta = Boolean(perfilLocalId) && !cargando;
   const [createOpen, setCreateOpen] = useState(false);
   const [announcement, setAnnouncement] = useState("");
   return (
     <div className="accounts-page">
       <div className="accounts-shell">
-        <AccountsSidebar sesionActiva={Boolean(usuario)} />
+        <AccountsSidebar
+          sesionActiva={Boolean(usuario)}
+          modoLocal={!usuario && Boolean(perfilLocalId)}
+        />
         <main className="accounts-workspace">
           <AccountsHeader
             onCreateAccount={() => setCreateOpen(true)}
-            disabled={false}
+            disabled={!puedeCrearCuenta}
           />
+          {!cargando && !perfilLocalId && (
+            <p className="accounts-feedback" role="status">
+              Inicia sesión una vez para crear tu perfil local y guardar tus
+              cuentas en este dispositivo.
+            </p>
+          )}
           <span className="sr-only" role="status">
             {announcement}
           </span>
@@ -30,6 +40,7 @@ export default function HomePage() {
             accounts={accounts}
             currencies={currencies}
             onCreateAccount={() => setCreateOpen(true)}
+            createDisabled={!puedeCrearCuenta}
           />
           <p className="accounts-footnote">
             Tú tienes el control de tus cuentas.

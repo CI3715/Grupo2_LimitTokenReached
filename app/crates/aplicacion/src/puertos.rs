@@ -184,6 +184,7 @@ pub trait RepositorioPreferencias: Send + Sync {
 
 pub trait RepositorioCategorias: Send + Sync {
     fn obtener_categorias(&self) -> Result<Vec<Categoria>, String>;
+    fn listar_dtos(&self) -> Result<Vec<contrato::categoria::CategoriaDTO>, String>;
 
     fn guardar_categoria(
         &self,

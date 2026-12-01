@@ -10,8 +10,8 @@ use infraestructura::{
     CifradorRespaldoAesGcm, ClienteSocialHttp, RelojSistema, RepositorioCategoriasSqlite,
     RepositorioColaGastosSqlite, RepositorioCuentasSqlite, RepositorioEventosSqlite,
     RepositorioMonedasSqlite, RepositorioMovimientosSqlite, RepositorioPatrimonioSqlite,
-    RepositorioPreferenciasSqlite, RepositorioSincronizacionSqlite, RepositorioTasasSqlite,
-    SerializadorLibroPlano, bd,
+    RepositorioPerfilesSqlite, RepositorioPreferenciasSqlite, RepositorioSincronizacionSqlite,
+    RepositorioTasasSqlite, SerializadorLibroPlano, bd,
 };
 use tauri::Manager;
 
@@ -34,6 +34,7 @@ pub fn run() {
             let conn_preferencias = bd::abrir(&ruta_db)?;
             let conn_sincronizacion = bd::abrir(&ruta_db)?;
             let conn_cola = bd::abrir(&ruta_db)?;
+            let conn_perfiles = bd::abrir(&ruta_db)?;
 
             // Registrar repositorios
             let repo_cuentas_sqlite = RepositorioCuentasSqlite::new(conn_cuentas);
@@ -72,6 +73,9 @@ pub fn run() {
                 Box::new(RepositorioSincronizacionSqlite::new(conn_sincronizacion));
             app.manage(state_sincronizacion);
 
+            let repo_perfiles = RepositorioPerfilesSqlite::new(conn_perfiles);
+            app.manage(repo_perfiles);
+
             let state_cola: Box<dyn RepositorioColaGastos> =
                 Box::new(RepositorioColaGastosSqlite::new(conn_cola));
             app.manage(state_cola);
@@ -108,6 +112,9 @@ pub fn run() {
             comandos::autenticacion::registrar_usuario,
             comandos::autenticacion::iniciar_sesion,
             comandos::autenticacion::obtener_perfil,
+            comandos::autenticacion::obtener_perfil_local,
+            comandos::autenticacion::hay_datos_heredados_pendientes,
+            comandos::autenticacion::resolver_datos_heredados,
             comandos::autenticacion::cerrar_sesion,
             comandos::social::buscar_usuario,
             comandos::social::invitar_amistad,

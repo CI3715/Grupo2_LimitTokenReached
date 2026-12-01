@@ -6,6 +6,7 @@ export type RegistrarUsuarioRequest = RegisterFormValues;
 export type IniciarSesionRequest = LoginFormValues;
 
 export interface UsuarioDTO {
+  id: string;
   nombre_usuario: string;
   nombre_visible: string;
   correo: string;

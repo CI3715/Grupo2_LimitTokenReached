@@ -15,7 +15,7 @@ import "./account.css";
 function AccountDetailContent() {
   const searchParams = useSearchParams();
   const { accounts, currencies, refresh: refreshAccounts } = useAccounts();
-  const { usuario } = useAuthSession();
+  const { usuario, perfilLocalId } = useAuthSession();
   const accountId = searchParams.get("id");
   const { movements, error: movementsError, refresh: refreshMovements } =
     useAccountMovements(accountId);
@@ -58,6 +58,7 @@ function AccountDetailContent() {
         return category;
       }}
       sesionActiva={Boolean(usuario)}
+      modoLocal={!usuario && Boolean(perfilLocalId)}
     />
   );
 }

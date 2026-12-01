@@ -47,6 +47,7 @@ impl RepositorioCuentas for RepositorioCuentasSqlite {
 
         // 1. Iniciar transacción explícita
         let tx = conn.transaction().map_err(|e| e.to_string())?;
+        let perfil_id = bd::exigir_perfil_activo(&tx)?;
 
         let tipo_str = serde_json::to_string(&req.tipo)
             .map_err(|e| e.to_string())?
@@ -93,6 +94,12 @@ impl RepositorioCuentas for RepositorioCuentasSqlite {
         )
         .map_err(|e| format!("Error al guardar la cuenta en SQLite: {e}"))?;
 
+        tx.execute(
+            "INSERT INTO cuenta_propietario (cuenta_id, perfil_id) VALUES (?1, ?2)",
+            params![id_generado, perfil_id],
+        )
+        .map_err(|e| format!("No se pudo asociar la cuenta al perfil local: {e}"))?;
+
         // 4. Confirmar transacción
         tx.commit()
             .map_err(|e| format!("Error al hacer commit en SQLite: {}", e))?;
@@ -110,13 +117,19 @@ impl RepositorioCuentas for RepositorioCuentasSqlite {
 
     fn obtener_cuentas(&self) -> Result<Vec<CuentaDTO>, String> {
         let conn = self.conexion.lock().map_err(|e| e.to_string())?;
+        let perfil_id = bd::exigir_perfil_activo(&conn)?;
 
         let mut stmt = conn
-            .prepare("SELECT id, nombre, tipo, moneda_codigo, saldo, activa FROM cuenta")
+            .prepare(
+                "SELECT c.id, c.nombre, c.tipo, c.moneda_codigo, c.saldo, c.activa
+                 FROM cuenta c
+                 LEFT JOIN cuenta_propietario cp ON cp.cuenta_id = c.id
+                 WHERE COALESCE(cp.perfil_id, 'perfil-legado') = ?1",
+            )
             .map_err(|e| e.to_string())?;
 
         let iterador = stmt
-            .query_map([], |row| {
+            .query_map([&perfil_id], |row| {
                 let id: String = row.get(0)?;
                 let nombre: String = row.get(1)?;
                 let tipo_str: String = row.get(2)?;

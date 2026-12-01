@@ -9,7 +9,7 @@ use std::net::TcpListener;
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
-const PERFIL: &str = r#"{"nombre_usuario":"ana","nombre_visible":"Ana","correo":"ana@example.com","fecha_alta":"2026-11-10T12:00:00Z"}"#;
+const PERFIL: &str = r#"{"id":"4ac7781e-5120-4b1f-8d1c-1d1b323a9678","nombre_usuario":"ana","nombre_visible":"Ana","correo":"ana@example.com","fecha_alta":"2026-11-10T12:00:00Z"}"#;
 
 fn servidor(codigo: u16, cuerpo: &str) -> (String, JoinHandle<String>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
