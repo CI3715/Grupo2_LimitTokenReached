@@ -1,5 +1,6 @@
 use std::sync::Mutex;
 
+use chrono::Utc;
 use rusqlite::{Connection, params};
 use serde_json::json;
 use uuid::Uuid;
@@ -132,6 +133,9 @@ impl RepositorioCategorias for RepositorioCategoriasSqlite {
             id: categoria.id.to_string(),
             nombre: categoria.nombre.clone(),
             tipo: tipo_a_dto(categoria.tipo),
+            padre_id: None,
+            archivada: false,
+            creada_en: Utc::now().to_rfc3339(),
         })
     }
 }

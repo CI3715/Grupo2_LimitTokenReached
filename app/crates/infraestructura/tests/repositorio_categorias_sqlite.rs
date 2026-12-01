@@ -30,6 +30,9 @@ fn guarda_categoria_nueva() {
 
     assert_eq!(dto.id, categoria.id.to_string());
     assert_eq!(dto.nombre, "Mascotas");
+    assert_eq!(dto.padre_id, None);
+    assert!(!dto.archivada);
+    assert!(!dto.creada_en.is_empty());
 
     let categorias = repositorio
         .obtener_categorias()
