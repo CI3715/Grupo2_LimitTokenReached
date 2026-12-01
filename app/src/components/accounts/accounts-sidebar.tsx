@@ -8,6 +8,7 @@ import logo from "@/img/logo-rm-bg.png";
 export function AccountsSidebar({
   active = "accounts",
   sesionActiva = false,
+  modoLocal = false,
 }: {
   active?:
     | "accounts"
@@ -20,6 +21,7 @@ export function AccountsSidebar({
     | "groups"
     | "backup";
   sesionActiva?: boolean;
+  modoLocal?: boolean;
 }) {
   const [open, setOpen] = useState(false);
 
@@ -60,6 +62,9 @@ export function AccountsSidebar({
             Cuentas Claras<small>finanzas locales</small>
           </span>
         </Link>
+        {!sesionActiva && modoLocal && (
+          <p className="eyebrow">Modo local · último perfil</p>
+        )}
         <p className="eyebrow">Principal</p>
         <nav aria-label="Principal">
           <Link

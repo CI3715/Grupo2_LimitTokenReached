@@ -48,14 +48,17 @@ fn texto_a_tipo(valor: &str) -> Result<TipoMovimiento, String> {
 }
 
 fn cargar_movimiento_desde(conn: &Connection, id: &Uuid) -> Result<Movimiento, String> {
+    let perfil_id = crate::bd::exigir_perfil_activo(conn)?;
     let fila = conn
         .query_row(
             "
-            SELECT id, cuenta_id, tipo, monto, fecha, categoria_id, nota
-            FROM movimiento
-            WHERE id = ?1
+            SELECT m.id, m.cuenta_id, m.tipo, m.monto, m.fecha, m.categoria_id, m.nota
+            FROM movimiento m
+            LEFT JOIN cuenta_propietario cp ON cp.cuenta_id = m.cuenta_id
+            WHERE m.id = ?1
+              AND COALESCE(cp.perfil_id, 'perfil-legado') = ?2
             ",
-            params![id.to_string()],
+            params![id.to_string(), perfil_id],
             |row| {
                 Ok((
                     row.get::<_, String>(0)?,
@@ -141,6 +144,25 @@ impl RepositorioMovimientos for RepositorioMovimientosSqlite {
         let mut conn = self.conexion.lock().map_err(|e| e.to_string())?;
 
         let tx = conn.transaction().map_err(|e| e.to_string())?;
+        let perfil_id = crate::bd::exigir_perfil_activo(&tx)?;
+        if !crate::bd::cuenta_pertenece_a_perfil(
+            &tx,
+            &movimiento.cuenta_id.to_string(),
+            &perfil_id,
+        )
+        .map_err(|e| e.to_string())?
+        {
+            return Err("No se encontró una cuenta de tu perfil.".to_string());
+        }
+        if !crate::bd::categoria_visible_para_perfil(
+            &tx,
+            &movimiento.categoria_id.to_string(),
+            &perfil_id,
+        )
+        .map_err(|e| e.to_string())?
+        {
+            return Err("La categoría no pertenece a tu perfil.".to_string());
+        }
 
         let efecto = match movimiento.tipo {
             TipoMovimiento::Ingreso => movimiento.monto,
@@ -181,8 +203,14 @@ impl RepositorioMovimientos for RepositorioMovimientosSqlite {
 
         let saldo_actual_raw: i64 = tx
             .query_row(
-                "SELECT saldo FROM cuenta WHERE id = ?1",
-                params![movimiento.cuenta_id.to_string()],
+                "SELECT saldo FROM cuenta
+                 WHERE id = ?1
+                   AND COALESCE(
+                       (SELECT perfil_id FROM cuenta_propietario
+                        WHERE cuenta_id = cuenta.id),
+                       'perfil-legado'
+                   ) = ?2",
+                params![movimiento.cuenta_id.to_string(), perfil_id],
                 |row| row.get(0),
             )
             .map_err(|e| format!("No se pudo obtener el saldo: {e}"))?;
@@ -192,8 +220,18 @@ impl RepositorioMovimientos for RepositorioMovimientosSqlite {
         let nuevo_saldo_escalado = decimal_a_escalado(nuevo_saldo)?;
 
         tx.execute(
-            "UPDATE cuenta SET saldo = ?1 WHERE id = ?2",
-            params![nuevo_saldo_escalado, movimiento.cuenta_id.to_string()],
+            "UPDATE cuenta SET saldo = ?1
+             WHERE id = ?2
+               AND COALESCE(
+                   (SELECT perfil_id FROM cuenta_propietario
+                    WHERE cuenta_id = cuenta.id),
+                   'perfil-legado'
+               ) = ?3",
+            params![
+                nuevo_saldo_escalado,
+                movimiento.cuenta_id.to_string(),
+                perfil_id
+            ],
         )
         .map_err(|e| format!("No se pudo actualizar el saldo: {e}"))?;
 
@@ -224,6 +262,20 @@ impl RepositorioMovimientos for RepositorioMovimientosSqlite {
         let mut conn = self.conexion.lock().map_err(|e| e.to_string())?;
 
         let tx = conn.transaction().map_err(|e| e.to_string())?;
+        let perfil_id = crate::bd::exigir_perfil_activo(&tx)?;
+        if !crate::bd::cuenta_pertenece_a_perfil(
+            &tx,
+            &ajuste.cuenta_id.to_string(),
+            &perfil_id,
+        )
+        .map_err(|e| e.to_string())?
+        {
+            return Err("No se encontró una cuenta de tu perfil.".to_string());
+        }
+        let movimiento_original = cargar_movimiento_desde(&tx, &ajuste.movimiento_original_id)?;
+        if movimiento_original.cuenta_id != ajuste.cuenta_id {
+            return Err("El movimiento no pertenece a la cuenta indicada.".to_string());
+        }
         let fecha_ajuste = chrono::Utc::now().date_naive().to_string();
 
         let efecto = match ajuste.tipo_original {
@@ -270,8 +322,14 @@ impl RepositorioMovimientos for RepositorioMovimientosSqlite {
 
         let saldo_actual_raw: i64 = tx
             .query_row(
-                "SELECT saldo FROM cuenta WHERE id = ?1",
-                params![ajuste.cuenta_id.to_string()],
+                "SELECT saldo FROM cuenta
+                 WHERE id = ?1
+                   AND COALESCE(
+                       (SELECT perfil_id FROM cuenta_propietario
+                        WHERE cuenta_id = cuenta.id),
+                       'perfil-legado'
+                   ) = ?2",
+                params![ajuste.cuenta_id.to_string(), perfil_id],
                 |row| row.get(0),
             )
             .map_err(|e| format!("No se pudo obtener el saldo: {e}"))?;
@@ -281,12 +339,21 @@ impl RepositorioMovimientos for RepositorioMovimientosSqlite {
         let nuevo_saldo_escalado = decimal_a_escalado(nuevo_saldo)?;
 
         tx.execute(
-            "UPDATE cuenta SET saldo = ?1 WHERE id = ?2",
-            params![nuevo_saldo_escalado, ajuste.cuenta_id.to_string()],
+            "UPDATE cuenta SET saldo = ?1
+             WHERE id = ?2
+               AND COALESCE(
+                   (SELECT perfil_id FROM cuenta_propietario
+                    WHERE cuenta_id = cuenta.id),
+                   'perfil-legado'
+               ) = ?3",
+            params![
+                nuevo_saldo_escalado,
+                ajuste.cuenta_id.to_string(),
+                perfil_id
+            ],
         )
         .map_err(|e| format!("No se pudo actualizar el saldo: {e}"))?;
 
-        let movimiento_original = cargar_movimiento_desde(&tx, &ajuste.movimiento_original_id)?;
         let monto_resultante =
             calcular_monto_resultante_ajuste(&tx, &ajuste.movimiento_original_id, &ajuste.id)?;
 
@@ -320,21 +387,25 @@ impl RepositorioMovimientos for RepositorioMovimientosSqlite {
 
     fn obtener_ajustes_de_movimiento(&self, original_id: &Uuid) -> Result<Vec<Ajuste>, String> {
         let conn = self.conexion.lock().map_err(|e| e.to_string())?;
+        let perfil_id = crate::bd::exigir_perfil_activo(&conn)?;
 
         let mut stmt = conn
             .prepare(
                 "
-            SELECT id, movimiento_original_id, cuenta_id,
-                   tipo_original, variacion_monto
-            FROM ajuste
-            WHERE movimiento_original_id = ?1
-            ORDER BY orden ASC
+            SELECT a.id, a.movimiento_original_id, a.cuenta_id,
+                   a.tipo_original, a.variacion_monto
+            FROM ajuste a
+            JOIN movimiento m ON m.id = a.movimiento_original_id
+            LEFT JOIN cuenta_propietario cp ON cp.cuenta_id = a.cuenta_id
+            WHERE a.movimiento_original_id = ?1
+              AND COALESCE(cp.perfil_id, 'perfil-legado') = ?2
+            ORDER BY a.orden ASC
             ",
             )
             .map_err(|e| e.to_string())?;
 
         let filas = stmt
-            .query_map(params![original_id.to_string()], |row| {
+            .query_map(params![original_id.to_string(), perfil_id], |row| {
                 Ok((
                     row.get::<_, String>(0)?,
                     row.get::<_, String>(1)?,
@@ -364,19 +435,22 @@ impl RepositorioMovimientos for RepositorioMovimientosSqlite {
 
     fn obtener_categorias(&self) -> Result<Vec<Categoria>, String> {
         let conn = self.conexion.lock().map_err(|e| e.to_string())?;
+        let perfil_id = crate::bd::exigir_perfil_activo(&conn)?;
 
         let mut stmt = conn
             .prepare(
                 "
-            SELECT id, nombre, tipo
-            FROM categoria
-            WHERE archivada = 0
+            SELECT c.id, c.nombre, c.tipo
+            FROM categoria c
+            LEFT JOIN categoria_propietario cp ON cp.categoria_id = c.id
+            WHERE c.archivada = 0
+              AND (cp.perfil_id IS NULL OR cp.perfil_id = ?1)
             ",
             )
             .map_err(|e| e.to_string())?;
 
         let filas = stmt
-            .query_map([], |row| {
+            .query_map([&perfil_id], |row| {
                 Ok((
                     row.get::<_, String>(0)?,
                     row.get::<_, String>(1)?,
@@ -404,6 +478,16 @@ impl RepositorioMovimientos for RepositorioMovimientosSqlite {
 
     fn obtener_historial_de_cuenta(&self, cuenta_id: &Uuid) -> Result<Vec<MovimientoDTO>, String> {
         let conn = self.conexion.lock().map_err(|e| e.to_string())?;
+        let perfil_id = crate::bd::exigir_perfil_activo(&conn)?;
+        if !crate::bd::cuenta_pertenece_a_perfil(
+            &conn,
+            &cuenta_id.to_string(),
+            &perfil_id,
+        )
+        .map_err(|e| e.to_string())?
+        {
+            return Err("No se encontró una cuenta de tu perfil.".to_string());
+        }
 
         let mut stmt = conn
             .prepare(
@@ -434,6 +518,11 @@ impl RepositorioMovimientos for RepositorioMovimientosSqlite {
                     m.rowid AS orden_movimiento
                 FROM movimiento m
                 WHERE m.cuenta_id = ?1
+                  AND COALESCE(
+                      (SELECT perfil_id FROM cuenta_propietario
+                       WHERE cuenta_id = m.cuenta_id),
+                      'perfil-legado'
+                  ) = ?2
 
                 UNION ALL
 
@@ -453,6 +542,11 @@ impl RepositorioMovimientos for RepositorioMovimientosSqlite {
                 INNER JOIN movimiento m
                     ON m.id = a.movimiento_original_id
                 WHERE a.cuenta_id = ?1
+                  AND COALESCE(
+                      (SELECT perfil_id FROM cuenta_propietario
+                       WHERE cuenta_id = a.cuenta_id),
+                      'perfil-legado'
+                  ) = ?2
             )
             ORDER BY fecha DESC,
                      orden_movimiento DESC,
@@ -464,7 +558,7 @@ impl RepositorioMovimientos for RepositorioMovimientosSqlite {
             .map_err(|e| format!("No se pudo preparar el historial: {e}"))?;
 
         let filas = stmt
-            .query_map(params![cuenta_id.to_string()], |row| {
+            .query_map(params![cuenta_id.to_string(), perfil_id], |row| {
                 Ok((
                     row.get::<_, String>(0)?,
                     row.get::<_, String>(1)?,
@@ -578,10 +672,16 @@ impl RepositorioMovimientos for RepositorioMovimientosSqlite {
 
     fn movimiento_es_de_grupo(&self, movimiento_id: &Uuid) -> Result<bool, String> {
         let conn = self.conexion.lock().map_err(|e| e.to_string())?;
+        let perfil_id = crate::bd::exigir_perfil_activo(&conn)?;
         let existe: Option<String> = conn
             .query_row(
-                "SELECT movimiento_id FROM movimiento_grupo WHERE movimiento_id = ?1",
-                params![movimiento_id.to_string()],
+                "SELECT mg.movimiento_id
+                 FROM movimiento_grupo mg
+                 JOIN movimiento m ON m.id = mg.movimiento_id
+                 LEFT JOIN cuenta_propietario cp ON cp.cuenta_id = m.cuenta_id
+                 WHERE mg.movimiento_id = ?1
+                   AND COALESCE(cp.perfil_id, 'perfil-legado') = ?2",
+                params![movimiento_id.to_string(), perfil_id],
                 |row| row.get(0),
             )
             .optional()

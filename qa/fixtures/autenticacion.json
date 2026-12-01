@@ -10,6 +10,7 @@
     "contrasena": "Clave de prueba 123"
   },
   "usuario": {
+    "id": "4ac7781e-5120-4b1f-8d1c-1d1b323a9678",
     "nombre_usuario": "usuario.qa",
     "nombre_visible": "Usuario de prueba",
     "correo": "usuario.qa@example.com",

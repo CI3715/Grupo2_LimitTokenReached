@@ -74,7 +74,7 @@ def test_registro_persiste_hash_y_responde_solo_usuario_publico(
     assert respuesta.status_code == 201
     dto = UsuarioDTO.model_validate(respuesta.json())
     assert dto.nombre_usuario == registro["nombre_usuario"]
-    assert "id" not in respuesta.json()
+    assert respuesta.json()["id"]
     assert "hash_contrasena" not in respuesta.text
     assert registro["contrasena"] not in respuesta.text
     assert registro["contrasena"] not in caplog.text
@@ -199,7 +199,7 @@ def test_token_permite_perfil_y_perfil_rechaza_token_invalido(
     perfil = cliente.get("/usuarios/yo", headers={"Authorization": f"Bearer {token}"})
     assert perfil.status_code == 200
     assert perfil.json()["nombre_visible"] == registro["nombre_visible"]
-    assert "id" not in perfil.json()
+    assert perfil.json()["id"]
     assert cliente.get("/usuarios/yo").status_code == 401
     assert (
         cliente.get(

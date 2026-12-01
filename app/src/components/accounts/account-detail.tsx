@@ -43,6 +43,7 @@ export function AccountDetail({
   onRetryCategories,
   onCreateCategory,
   sesionActiva,
+  modoLocal,
 }: {
   account: Account;
   currency?: Currency;
@@ -60,6 +61,7 @@ export function AccountDetail({
   onRetryCategories: () => void;
   onCreateCategory: (request: CrearCategoriaRequest) => Promise<CategoriaDTO>;
   sesionActiva: boolean;
+  modoLocal: boolean;
 }) {
   const [correctionMovement, setCorrectionMovement] = useState<MovimientoDTO | null>(null);
   const currentBalance = minorUnits(account.saldo);
@@ -84,7 +86,10 @@ export function AccountDetail({
   return (
     <div className="accounts-page">
       <div className="accounts-shell">
-        <AccountsSidebar sesionActiva={sesionActiva} />
+        <AccountsSidebar
+          sesionActiva={sesionActiva}
+          modoLocal={modoLocal}
+        />
         <main className="accounts-workspace account-detail-workspace">
           <header className="accounts-header">
             <div>

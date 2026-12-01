@@ -6,10 +6,12 @@ export function AccountsList({
   accounts,
   currencies,
   onCreateAccount,
+  createDisabled = false,
 }: {
   accounts: Account[];
   currencies: Currency[];
   onCreateAccount: () => void;
+  createDisabled?: boolean;
 }) {
   return (
     <section className="accounts-list" aria-labelledby="accounts-list-title">
@@ -38,7 +40,10 @@ export function AccountsList({
           ))}
         </ul>
       ) : (
-        <EmptyAccountsState onCreateAccount={onCreateAccount} />
+        <EmptyAccountsState
+          onCreateAccount={onCreateAccount}
+          disabled={createDisabled}
+        />
       )}
     </section>
   );

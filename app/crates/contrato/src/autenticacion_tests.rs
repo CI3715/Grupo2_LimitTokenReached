@@ -46,8 +46,9 @@ fn requests_de_auth_rechazan_datos_financieros_adicionales() {
 }
 
 #[test]
-fn perfil_no_admite_id_ni_campos_secretos() {
-    for campo in ["id", "contrasena", "password", "hash", "hash_contrasena"] {
+fn perfil_admite_id_estable_y_rechaza_campos_secretos() {
+    assert!(!contratos()["usuario"]["id"].as_str().unwrap().is_empty());
+    for campo in ["contrasena", "password", "hash", "hash_contrasena"] {
         let mut usuario = contratos()["usuario"].clone();
         usuario[campo] = json!("secreto");
         assert!(serde_json::from_value::<UsuarioDTO>(usuario).is_err());

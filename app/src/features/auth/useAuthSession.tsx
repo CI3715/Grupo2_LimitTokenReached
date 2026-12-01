@@ -12,12 +12,16 @@ import {
 
 import {
   cerrarSesion,
+  hayDatosHeredadosPendientes,
   obtenerPerfil,
+  obtenerPerfilLocal,
+  resolverDatosHeredados,
 } from "@/services/autenticacion";
 import type { UsuarioDTO } from "@/types/autenticacion";
 
 type AuthSessionValue = {
   usuario: UsuarioDTO | null;
+  perfilLocalId: string | null;
   cargando: boolean;
   errorPerfil: string;
   esAplicacionTauri: boolean;
@@ -30,6 +34,7 @@ const AuthSessionContext = createContext<AuthSessionValue | null>(null);
 
 export function AuthSessionProvider({ children }: { children: ReactNode }) {
   const [usuario, setUsuario] = useState<UsuarioDTO | null>(null);
+  const [perfilLocalId, setPerfilLocalId] = useState<string | null>(null);
   const [cargando, setCargando] = useState(true);
   const [errorPerfil, setErrorPerfil] = useState("");
   const [esAplicacionTauri, setEsAplicacionTauri] = useState(false);
@@ -38,10 +43,12 @@ export function AuthSessionProvider({ children }: { children: ReactNode }) {
   const cargarPerfil = useCallback(() => {
     setErrorPerfil("");
     setMensajeSesion("");
+    setUsuario(null);
     const disponible = isTauri();
     setEsAplicacionTauri(disponible);
     if (!disponible) {
       setUsuario(null);
+      setPerfilLocalId(null);
       setCargando(false);
       setErrorPerfil(
         "El perfil solo se puede consultar desde la aplicación de escritorio.",
@@ -50,16 +57,38 @@ export function AuthSessionProvider({ children }: { children: ReactNode }) {
     }
 
     setCargando(true);
-    void obtenerPerfil()
-      .then((perfil) => {
+    void (async () => {
+      let errorPerfilLocal: unknown = null;
+      try {
+        setPerfilLocalId(await obtenerPerfilLocal());
+      } catch (error: unknown) {
+        errorPerfilLocal = error;
+        setPerfilLocalId(null);
+      }
+
+      try {
+        const perfil = await obtenerPerfil();
+        setPerfilLocalId(await obtenerPerfilLocal());
+        const hayHeredados = await hayDatosHeredadosPendientes();
+        if (hayHeredados) {
+          const asignar = window.confirm(
+            "Este dispositivo tiene cuentas y categorías creadas antes de separar los datos por usuario. ¿Quieres asociarlas a tu perfil? Si eliges No, permanecerán separadas.",
+          );
+          await resolverDatosHeredados(asignar);
+          if (!asignar) {
+            setMensajeSesion(
+              "Los datos anteriores permanecen separados y no se mostrarán en este perfil.",
+            );
+          }
+        }
         setUsuario(perfil);
-        setMensajeSesion("");
-      })
-      .catch((error: unknown) => {
+      } catch (error: unknown) {
         const mensaje =
-          typeof error === "string"
-            ? error
-            : "No se pudo consultar la sesión.";
+          errorPerfilLocal !== null
+            ? "No se pudo cargar el perfil local de este dispositivo."
+            : typeof error === "string"
+              ? error
+              : "No se pudo consultar la sesión.";
         setUsuario(null);
         setErrorPerfil(mensaje);
         setMensajeSesion(
@@ -67,8 +96,10 @@ export function AuthSessionProvider({ children }: { children: ReactNode }) {
             ? "Tu sesión venció, inicia sesión de nuevo."
             : "",
         );
-      })
-      .finally(() => setCargando(false));
+      } finally {
+        setCargando(false);
+      }
+    })();
   }, []);
 
   useEffect(() => {
@@ -81,10 +112,15 @@ export function AuthSessionProvider({ children }: { children: ReactNode }) {
     try {
       await cerrarSesion();
       setUsuario(null);
-      setErrorPerfil("No hay una sesión iniciada.");
-      setMensajeSesion("");
+      setErrorPerfil("");
+      setMensajeSesion(
+        perfilLocalId
+          ? "Sesión cerrada. Tus cuentas siguen disponibles en modo local."
+          : "",
+      );
     } catch {
       const mensaje = "No se pudo cerrar la sesión en este dispositivo.";
+      setUsuario(null);
       setErrorPerfil(mensaje);
       setMensajeSesion(mensaje);
     }
@@ -94,6 +130,7 @@ export function AuthSessionProvider({ children }: { children: ReactNode }) {
     <AuthSessionContext.Provider
       value={{
         usuario,
+        perfilLocalId,
         cargando,
         errorPerfil,
         esAplicacionTauri,

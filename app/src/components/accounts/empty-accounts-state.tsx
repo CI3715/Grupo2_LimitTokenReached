@@ -1,7 +1,9 @@
 export function EmptyAccountsState({
   onCreateAccount,
+  disabled = false,
 }: {
   onCreateAccount: () => void;
+  disabled?: boolean;
 }) {
   return (
     <div className="empty-accounts">
@@ -10,7 +12,11 @@ export function EmptyAccountsState({
       <p>
         Crea tu primera cuenta para comenzar a organizar tu dinero por moneda.
       </p>
-      <button className="account-primary" onClick={onCreateAccount}>
+      <button
+        className="account-primary"
+        onClick={onCreateAccount}
+        disabled={disabled}
+      >
         Crear mi primera cuenta
       </button>
     </div>

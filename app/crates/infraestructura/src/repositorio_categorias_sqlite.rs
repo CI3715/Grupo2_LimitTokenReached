@@ -48,20 +48,23 @@ fn tipo_a_dto(tipo: TipoCategoria) -> TipoCategoriaDTO {
 impl RepositorioCategorias for RepositorioCategoriasSqlite {
     fn obtener_categorias(&self) -> Result<Vec<Categoria>, String> {
         let conexion = self.conexion.lock().map_err(|e| e.to_string())?;
+        let perfil_id = bd::exigir_perfil_activo(&conexion)?;
 
         let mut consulta = conexion
             .prepare(
                 "
-                SELECT id, nombre, tipo
-                FROM categoria
-                WHERE archivada = 0
-                ORDER BY tipo, nombre
+                SELECT c.id, c.nombre, c.tipo
+                FROM categoria c
+                LEFT JOIN categoria_propietario cp ON cp.categoria_id = c.id
+                WHERE c.archivada = 0
+                  AND (cp.perfil_id IS NULL OR cp.perfil_id = ?1)
+                ORDER BY c.tipo, c.nombre
                 ",
             )
             .map_err(|e| format!("No se pudieron consultar las categorías: {e}"))?;
 
         let filas = consulta
-            .query_map([], |fila| {
+            .query_map([&perfil_id], |fila| {
                 let id: String = fila.get(0)?;
                 let nombre: String = fila.get(1)?;
                 let tipo: String = fila.get(2)?;
@@ -87,16 +90,65 @@ impl RepositorioCategorias for RepositorioCategoriasSqlite {
         Ok(categorias)
     }
 
+    fn listar_dtos(&self) -> Result<Vec<CategoriaDTO>, String> {
+        let conexion = self.conexion.lock().map_err(|e| e.to_string())?;
+        let perfil_id = bd::exigir_perfil_activo(&conexion)?;
+        let mut consulta = conexion
+            .prepare(
+                "SELECT c.id, c.nombre, c.tipo, c.padre_id, c.archivada, c.creada_en
+                 FROM categoria c
+                 LEFT JOIN categoria_propietario cp ON cp.categoria_id = c.id
+                 WHERE c.archivada = 0
+                   AND (cp.perfil_id IS NULL OR cp.perfil_id = ?1)
+                 ORDER BY c.tipo, c.nombre",
+            )
+            .map_err(|e| e.to_string())?;
+        let filas = consulta
+            .query_map([&perfil_id], |fila| {
+                let tipo: String = fila.get(2)?;
+                Ok((
+                    fila.get::<_, String>(0)?,
+                    fila.get::<_, String>(1)?,
+                    tipo,
+                    fila.get::<_, Option<String>>(3)?,
+                    fila.get::<_, i64>(4)? != 0,
+                    fila.get::<_, String>(5)?,
+                ))
+            })
+            .map_err(|e| e.to_string())?;
+        filas
+            .map(|fila| {
+                let (id, nombre, tipo, padre_id, archivada, creada_en) =
+                    fila.map_err(|e| e.to_string())?;
+                Ok(CategoriaDTO {
+                    id,
+                    nombre,
+                    tipo: match tipo.as_str() {
+                        "Gasto" => TipoCategoriaDTO::Gasto,
+                        "Ingreso" => TipoCategoriaDTO::Ingreso,
+                        _ => return Err(format!("Tipo de categoría inválido: {tipo}")),
+                    },
+                    padre_id,
+                    archivada,
+                    creada_en,
+                })
+            })
+            .collect()
+    }
+
     fn guardar_categoria(&self, categoria: &Categoria) -> Result<CategoriaDTO, String> {
         let mut conexion = self.conexion.lock().map_err(|e| e.to_string())?;
         let transaccion = conexion
             .transaction()
             .map_err(|e| format!("No se pudo iniciar la transacción: {e}"))?;
+        let perfil_id = bd::exigir_perfil_activo(&transaccion)?;
+        let creada_en = Utc::now().to_rfc3339();
 
         let datos_evento = json!({
             "id": categoria.id.to_string(),
             "nombre": categoria.nombre,
             "tipo": tipo_a_texto(categoria.tipo),
+            "creada_en": creada_en,
         });
 
         bd::insertar_evento(&transaccion, "CategoriaCreada", &datos_evento)
@@ -105,13 +157,14 @@ impl RepositorioCategorias for RepositorioCategoriasSqlite {
         transaccion
             .execute(
                 "
-                INSERT INTO categoria (id, nombre, tipo)
-                VALUES (?1, ?2, ?3)
+                INSERT INTO categoria (id, nombre, tipo, creada_en)
+                VALUES (?1, ?2, ?3, ?4)
                 ",
                 params![
                     categoria.id.to_string(),
                     categoria.nombre,
                     tipo_a_texto(categoria.tipo),
+                    creada_en,
                 ],
             )
             .map_err(|e| {
@@ -126,6 +179,14 @@ impl RepositorioCategorias for RepositorioCategoriasSqlite {
             })?;
 
         transaccion
+            .execute(
+                "INSERT INTO categoria_propietario (categoria_id, perfil_id)
+                 VALUES (?1, ?2)",
+                params![categoria.id.to_string(), perfil_id],
+            )
+            .map_err(|e| format!("No se pudo asociar la categoría al perfil local: {e}"))?;
+
+        transaccion
             .commit()
             .map_err(|e| format!("No se pudo confirmar la categoría: {e}"))?;
 
@@ -135,7 +196,7 @@ impl RepositorioCategorias for RepositorioCategoriasSqlite {
             tipo: tipo_a_dto(categoria.tipo),
             padre_id: None,
             archivada: false,
-            creada_en: Utc::now().to_rfc3339(),
+            creada_en,
         })
     }
 }

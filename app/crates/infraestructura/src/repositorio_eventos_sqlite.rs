@@ -99,6 +99,46 @@ impl RepositorioEventosSqlite {
         Ok(eventos)
     }
 
+    fn leer_eventos_perfil_tx(
+        conn: &Connection,
+        perfil_id: &str,
+    ) -> Result<Vec<EventoLibro>, String> {
+        let mut stmt = conn
+            .prepare(
+                "SELECT e.id, e.tipo, e.registrado_en, e.dispositivo, e.datos
+                 FROM eventos e
+                 JOIN evento_perfil ep ON ep.evento_id = e.id
+                 WHERE ep.perfil_id = ?1
+                 ORDER BY e.registrado_en ASC, e.dispositivo ASC, e.id ASC",
+            )
+            .map_err(|e| e.to_string())?;
+        let filas = stmt
+            .query_map([perfil_id], |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                    row.get::<_, String>(3)?,
+                    row.get::<_, String>(4)?,
+                ))
+            })
+            .map_err(|e| e.to_string())?;
+        filas
+            .map(|fila| {
+                let (id, tipo, registrado_en, dispositivo, datos_raw) =
+                    fila.map_err(|e| e.to_string())?;
+                let datos_canonicos = canonizar_json_str(&datos_raw).unwrap_or(datos_raw);
+                Ok(EventoLibro {
+                    id,
+                    tipo,
+                    registrado_en,
+                    dispositivo,
+                    datos_canonicos,
+                })
+            })
+            .collect()
+    }
+
     /// Reconstruye las tablas de proyección recorriendo todos los eventos
     /// en orden determinista `(registrado_en, dispositivo, id)` dentro de la transacción.
     fn reconstruir_en_tx(tx: &Transaction<'_>) -> Result<(), String> {
@@ -107,9 +147,12 @@ impl RepositorioEventosSqlite {
         // `cuenta_por_grupo` es configuración del usuario y referencia `cuenta`.
         // Se guarda antes de limpiar y se reinserta después de reconstruir las
         // cuentas; si no, borrar `cuenta` violaría la llave foránea.
-        let selecciones_grupo: Vec<(String, String, String, String)> = {
+        let selecciones_grupo: Vec<(String, String, String, String, String)> = {
             let mut sentencia = tx
-                .prepare("SELECT grupo_id, cuenta_id, moneda, actualizada_en FROM cuenta_por_grupo")
+                .prepare(
+                    "SELECT perfil_id, grupo_id, cuenta_id, moneda, actualizada_en
+                     FROM cuenta_por_grupo",
+                )
                 .map_err(|e| e.to_string())?;
             let filas = sentencia
                 .query_map([], |fila| {
@@ -118,6 +161,7 @@ impl RepositorioEventosSqlite {
                         fila.get::<_, String>(1)?,
                         fila.get::<_, String>(2)?,
                         fila.get::<_, String>(3)?,
+                        fila.get::<_, String>(4)?,
                     ))
                 })
                 .map_err(|e| e.to_string())?;
@@ -180,12 +224,21 @@ impl RepositorioEventosSqlite {
                         datos["nombre"].as_str(),
                         datos["tipo"].as_str(),
                     ) {
+                        let perfil_evento = crate::bd::perfil_de_evento(tx, &ev.id)?;
+                        let creada_en = datos["creada_en"].as_str().unwrap_or(&ev.registrado_en);
                         tx.execute(
-                            "INSERT OR REPLACE INTO categoria (id, nombre, tipo, archivada)
-                             VALUES (?1, ?2, ?3, 0)",
-                            params![id, nombre, tipo],
+                            "INSERT OR REPLACE INTO categoria
+                             (id, nombre, tipo, archivada, creada_en)
+                             VALUES (?1, ?2, ?3, 0, ?4)",
+                            params![id, nombre, tipo, creada_en],
                         )
                         .map_err(|e| format!("Error proyectando CategoriaCreada {}: {e}", ev.id))?;
+                        tx.execute(
+                            "INSERT OR IGNORE INTO categoria_propietario (categoria_id, perfil_id)
+                             VALUES (?1, ?2)",
+                            params![id, perfil_evento],
+                        )
+                        .map_err(|e| e.to_string())?;
                     }
                 }
                 "TasaRegistrada" | "TasaEliminada" => {
@@ -264,6 +317,16 @@ impl RepositorioEventosSqlite {
                         .unwrap_or("0");
                     let saldo_escalado = decimal_str_a_escalado(saldo_str)?;
                     let creada_en = datos["creada_en"].as_str().unwrap_or(&ev.registrado_en);
+                    let perfil_evento = crate::bd::perfil_de_evento(tx, &ev.id)?;
+                    if let Some(propietario) = crate::bd::propietario_de_cuenta(tx, id)
+                        .map_err(|e| e.to_string())?
+                        && propietario != perfil_evento
+                    {
+                        return Err(format!(
+                            "CuentaCreada {} no coincide con el perfil local de la cuenta.",
+                            ev.id
+                        ));
+                    }
 
                     tx.execute(
                         "INSERT OR REPLACE INTO cuenta
@@ -272,12 +335,27 @@ impl RepositorioEventosSqlite {
                         params![id, nombre, tipo, moneda, saldo_escalado, creada_en],
                     )
                     .map_err(|e| format!("Error proyectando CuentaCreada {}: {e}", ev.id))?;
+                    tx.execute(
+                        "INSERT OR IGNORE INTO cuenta_propietario (cuenta_id, perfil_id)
+                         VALUES (?1, ?2)",
+                        params![id, perfil_evento],
+                    )
+                    .map_err(|e| e.to_string())?;
                 }
 
                 "CuentaRenombrada" => {
                     if let (Some(id), Some(nombre)) =
                         (datos["id"].as_str(), datos["nombre"].as_str())
                     {
+                        let perfil_evento = crate::bd::perfil_de_evento(tx, &ev.id)?;
+                        if !crate::bd::cuenta_pertenece_a_perfil(tx, id, &perfil_evento)
+                            .map_err(|e| e.to_string())?
+                        {
+                            return Err(format!(
+                                "CuentaRenombrada {} no pertenece al perfil del evento.",
+                                ev.id
+                            ));
+                        }
                         tx.execute(
                             "UPDATE cuenta SET nombre = ?1 WHERE id = ?2",
                             params![nombre, id],
@@ -288,6 +366,15 @@ impl RepositorioEventosSqlite {
 
                 "CuentaArchivada" => {
                     if let Some(id) = datos["id"].as_str() {
+                        let perfil_evento = crate::bd::perfil_de_evento(tx, &ev.id)?;
+                        if !crate::bd::cuenta_pertenece_a_perfil(tx, id, &perfil_evento)
+                            .map_err(|e| e.to_string())?
+                        {
+                            return Err(format!(
+                                "CuentaArchivada {} no pertenece al perfil del evento.",
+                                ev.id
+                            ));
+                        }
                         tx.execute("UPDATE cuenta SET activa = 0 WHERE id = ?1", params![id])
                             .map_err(|e| e.to_string())?;
                     }
@@ -312,6 +399,23 @@ impl RepositorioEventosSqlite {
                         .as_str()
                         .unwrap_or("00000000-0000-0000-0000-000000000001");
                     let nota = datos["nota"].as_str();
+                    let perfil_evento = crate::bd::perfil_de_evento(tx, &ev.id)?;
+                    if !crate::bd::cuenta_pertenece_a_perfil(tx, cuenta_id, &perfil_evento)
+                        .map_err(|e| e.to_string())?
+                    {
+                        return Err(format!(
+                            "MovimientoRegistrado {} no pertenece al perfil de la cuenta.",
+                            ev.id
+                        ));
+                    }
+                    if !crate::bd::categoria_visible_para_perfil(tx, categoria_id, &perfil_evento)
+                        .map_err(|e| e.to_string())?
+                    {
+                        return Err(format!(
+                            "MovimientoRegistrado {} usa una categoría de otro perfil.",
+                            ev.id
+                        ));
+                    }
 
                     tx.execute(
                         "INSERT INTO movimiento
@@ -368,6 +472,7 @@ impl RepositorioEventosSqlite {
                 .as_str()
                 .ok_or_else(|| format!("MovimientoCorregido {} sin tipo_original", ev.id))?;
             let variacion_escalada = decimal_str_a_escalado(variacion_str)?;
+            let perfil_evento = crate::bd::perfil_de_evento(tx, &ev.id)?;
 
             let cuenta_id = match datos["cuenta_id"].as_str() {
                 Some(cuenta_id) => cuenta_id.to_string(),
@@ -384,6 +489,14 @@ impl RepositorioEventosSqlite {
                         )
                     })?,
             };
+            if !crate::bd::cuenta_pertenece_a_perfil(tx, &cuenta_id, &perfil_evento)
+                .map_err(|e| e.to_string())?
+            {
+                return Err(format!(
+                    "MovimientoCorregido {} no pertenece al perfil de la cuenta.",
+                    ev.id
+                ));
+            }
 
             let orden: i64 = tx
                 .query_row(
@@ -427,12 +540,12 @@ impl RepositorioEventosSqlite {
             .map_err(|e| format!("Error aplicando ajuste {}: {e}", ev.id))?;
         }
 
-        for (grupo_id, cuenta_id, moneda, actualizada_en) in selecciones_grupo {
+        for (perfil_id, grupo_id, cuenta_id, moneda, actualizada_en) in selecciones_grupo {
             tx.execute(
                 "INSERT INTO cuenta_por_grupo
-                 (grupo_id, cuenta_id, moneda, actualizada_en)
-                 VALUES (?1, ?2, ?3, ?4)",
-                params![grupo_id, cuenta_id, moneda, actualizada_en],
+                 (perfil_id, grupo_id, cuenta_id, moneda, actualizada_en)
+                 VALUES (?1, ?2, ?3, ?4, ?5)",
+                params![perfil_id, grupo_id, cuenta_id, moneda, actualizada_en],
             )
             .map_err(|e| e.to_string())?;
         }
@@ -477,7 +590,8 @@ impl RepositorioEventos for RepositorioEventosSqlite {
 
     fn listar_eventos_ordenados(&self) -> Result<Vec<EventoLibro>, String> {
         let conn = self.conexion.lock().map_err(|e| e.to_string())?;
-        Self::leer_eventos_ordenados_tx(&conn)
+        let perfil_id = crate::bd::exigir_perfil_activo(&conn)?;
+        Self::leer_eventos_perfil_tx(&conn, &perfil_id)
     }
 
     fn fusionar_lote_transaccional(
@@ -565,7 +679,8 @@ impl RepositorioEventos for RepositorioEventosSqlite {
 
     fn verificar_integridad(&self) -> Result<ReporteIntegridad, String> {
         let conn = self.conexion.lock().map_err(|e| e.to_string())?;
-        let eventos = Self::leer_eventos_ordenados_tx(&conn)?;
+        let perfil_id = crate::bd::exigir_perfil_activo(&conn)?;
+        let eventos = Self::leer_eventos_perfil_tx(&conn, &perfil_id)?;
 
         let mut saldos_esperados: HashMap<String, i64> = HashMap::new();
         let mut nombres_cuenta: HashMap<String, String> = HashMap::new();
@@ -662,10 +777,15 @@ impl RepositorioEventos for RepositorioEventosSqlite {
         }
 
         let mut stmt = conn
-            .prepare("SELECT id, nombre, saldo FROM cuenta")
+            .prepare(
+                "SELECT c.id, c.nombre, c.saldo
+                 FROM cuenta c
+                 LEFT JOIN cuenta_propietario cp ON cp.cuenta_id = c.id
+                 WHERE COALESCE(cp.perfil_id, 'perfil-legado') = ?1",
+            )
             .map_err(|e| e.to_string())?;
         let filas = stmt
-            .query_map([], |row| {
+            .query_map([&perfil_id], |row| {
                 Ok((
                     row.get::<_, String>(0)?,
                     row.get::<_, String>(1)?,

@@ -6,6 +6,8 @@ use contrato::patrimonio::SaldoCuentaDTO;
 use rusqlite::Connection;
 use rust_decimal::Decimal;
 
+use crate::bd;
+
 fn escalado_a_decimal(valor: i64) -> Decimal {
     Decimal::new(valor, 8).normalize()
 }
@@ -26,14 +28,18 @@ impl RepositorioPatrimonio for RepositorioPatrimonioSqlite {
     fn obtener_saldos_a_fecha(&self, fecha: NaiveDate) -> Result<Vec<SaldoCuentaDTO>, String> {
         let mut conn = self.conexion.lock().map_err(|e| e.to_string())?;
         let tx = conn.transaction().map_err(|e| e.to_string())?;
+        let perfil_id = bd::exigir_perfil_activo(&tx)?;
         let mut stmt = tx
             .prepare(
-                "SELECT id, nombre, moneda_codigo, saldo, creada_en
-                 FROM cuenta ORDER BY id",
+                "SELECT c.id, c.nombre, c.moneda_codigo, c.saldo, c.creada_en
+                 FROM cuenta c
+                 LEFT JOIN cuenta_propietario cp ON cp.cuenta_id = c.id
+                 WHERE COALESCE(cp.perfil_id, 'perfil-legado') = ?1
+                 ORDER BY c.id",
             )
             .map_err(|e| e.to_string())?;
         let cuentas = stmt
-            .query_map([], |row| {
+            .query_map([&perfil_id], |row| {
                 Ok((
                     row.get::<_, String>(0)?,
                     row.get::<_, String>(1)?,

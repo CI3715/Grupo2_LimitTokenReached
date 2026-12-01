@@ -18,6 +18,20 @@ export function obtenerPerfil() {
   return invoke<UsuarioDTO>("obtener_perfil");
 }
 
+export function obtenerPerfilLocal() {
+  return invoke<string | null>("obtener_perfil_local");
+}
+
+export function hayDatosHeredadosPendientes() {
+  return invoke<boolean>("hay_datos_heredados_pendientes");
+}
+
+export function resolverDatosHeredados(asignarAlPerfil: boolean) {
+  return invoke<void>("resolver_datos_heredados", {
+    asignar_al_perfil: asignarAlPerfil,
+  });
+}
+
 export function cerrarSesion() {
   return invoke<void>("cerrar_sesion");
 }

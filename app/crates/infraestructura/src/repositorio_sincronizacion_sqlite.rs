@@ -131,11 +131,12 @@ impl RepositorioSincronizacion for RepositorioSincronizacionSqlite {
         grupo_id: &str,
     ) -> Result<Option<contrato::CuentaGrupoSeleccionDTO>, String> {
         let conn = self.conexion.lock().map_err(|error| error.to_string())?;
+        let perfil_id = crate::bd::exigir_perfil_activo(&conn)?;
         conn.query_row(
             "SELECT grupo_id, cuenta_id, moneda
              FROM cuenta_por_grupo
-             WHERE grupo_id = ?1",
-            params![grupo_id],
+             WHERE perfil_id = ?1 AND grupo_id = ?2",
+            params![perfil_id, grupo_id],
             |row| {
                 Ok(contrato::CuentaGrupoSeleccionDTO {
                     grupo_id: row.get(0)?,
@@ -153,15 +154,26 @@ impl RepositorioSincronizacion for RepositorioSincronizacionSqlite {
         seleccion: &contrato::CuentaGrupoSeleccionDTO,
     ) -> Result<(), String> {
         let conn = self.conexion.lock().map_err(|error| error.to_string())?;
+        let perfil_id = crate::bd::exigir_perfil_activo(&conn)?;
+        if !crate::bd::cuenta_pertenece_a_perfil(&conn, &seleccion.cuenta_id, &perfil_id)
+            .map_err(|error| error.to_string())?
+        {
+            return Err("La cuenta seleccionada no pertenece a tu perfil.".to_string());
+        }
         conn.execute(
             "INSERT INTO cuenta_por_grupo
-             (grupo_id, cuenta_id, moneda, actualizada_en)
-             VALUES (?1, ?2, ?3, CURRENT_TIMESTAMP)
-             ON CONFLICT(grupo_id) DO UPDATE SET
+             (perfil_id, grupo_id, cuenta_id, moneda, actualizada_en)
+             VALUES (?1, ?2, ?3, ?4, CURRENT_TIMESTAMP)
+             ON CONFLICT(perfil_id, grupo_id) DO UPDATE SET
                 cuenta_id = excluded.cuenta_id,
                 moneda = excluded.moneda,
                 actualizada_en = excluded.actualizada_en",
-            params![seleccion.grupo_id, seleccion.cuenta_id, seleccion.moneda],
+            params![
+                perfil_id,
+                seleccion.grupo_id,
+                seleccion.cuenta_id,
+                seleccion.moneda
+            ],
         )
         .map_err(|error| error.to_string())?;
         Ok(())
