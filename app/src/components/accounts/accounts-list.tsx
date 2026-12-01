@@ -22,11 +22,11 @@ export function AccountsList({
           </p>
         </div>
       </div>
-      <div className="account-table-heading" aria-hidden="true">
-        <span>Cuenta</span>
-        <span>Moneda</span>
-        <span>Saldo disponible</span>
-      </div>
+        <div className="account-table-heading" aria-hidden="true">
+          <span>Cuenta</span>
+          <span>Moneda</span>
+          <span>Saldo disponible</span>
+        </div>
       {accounts.length ? (
         <ul>
           {accounts.map((account) => (
