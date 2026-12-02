@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::sync::Mutex;
 
 use argon2::{
@@ -5,11 +6,15 @@ use argon2::{
     password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString, rand_core::OsRng},
 };
 use chrono::Utc;
+use contrato::cuenta::{CuentaDTO, TipoCuentaDTO};
 use rusqlite::{Connection, OptionalExtension, params};
+use rust_decimal::Decimal;
+use serde_json::Value;
 use uuid::Uuid;
 
 use crate::autenticacion_http::UsuarioHttp;
 use crate::bd::{self, PERFIL_LEGADO_ID};
+use crate::repositorio_eventos_sqlite::RepositorioEventosSqlite;
 
 const CLAVE_SESION_LOCAL: &str = "sesion_local";
 const CLAVE_PERSISTIR_SESION: &str = "persistir_sesion";
@@ -85,6 +90,68 @@ fn perfil_autenticado(
         )
         .optional()
         .map_err(|e| e.to_string())
+}
+
+fn escalado_a_texto(valor: i64) -> String {
+    Decimal::new(valor, 8).normalize().to_string()
+}
+
+fn tipo_cuenta_desde_texto(tipo: &str) -> TipoCuentaDTO {
+    serde_json::from_str(&format!("\"{tipo}\"")).unwrap_or(TipoCuentaDTO::Efectivo)
+}
+
+fn registrar_revision(
+    conexion: &Connection,
+    perfil_id: &str,
+    resultado: &str,
+) -> Result<(), String> {
+    conexion
+        .execute(
+            "INSERT INTO revision_cuentas_default (perfil_id, revisada_en, resultado)
+             VALUES (?1, ?2, ?3)
+             ON CONFLICT(perfil_id) DO UPDATE SET
+                 revisada_en = excluded.revisada_en,
+                 resultado = excluded.resultado",
+            params![perfil_id, Utc::now().to_rfc3339(), resultado],
+        )
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
+struct EventoLegado {
+    id: String,
+    tipo: String,
+    datos: Value,
+}
+
+fn eventos_legado(conexion: &Connection) -> Result<Vec<EventoLegado>, String> {
+    let mut consulta = conexion
+        .prepare(
+            "SELECT e.id, e.tipo, e.datos
+             FROM eventos e
+             LEFT JOIN evento_perfil ep ON ep.evento_id = e.id
+             WHERE COALESCE(ep.perfil_id, ?1) = ?1
+             ORDER BY e.registrado_en, e.dispositivo, e.id",
+        )
+        .map_err(|e| e.to_string())?;
+    let filas = consulta
+        .query_map([PERFIL_LEGADO_ID], |fila| {
+            Ok((
+                fila.get::<_, String>(0)?,
+                fila.get::<_, String>(1)?,
+                fila.get::<_, String>(2)?,
+            ))
+        })
+        .map_err(|e| e.to_string())?;
+
+    let mut eventos = Vec::new();
+    for fila in filas {
+        let (id, tipo, crudo) = fila.map_err(|e| e.to_string())?;
+        let datos = serde_json::from_str(&crudo)
+            .map_err(|e| format!("El evento {id} tiene datos corruptos: {e}"))?;
+        eventos.push(EventoLegado { id, tipo, datos });
+    }
+    Ok(eventos)
 }
 
 pub struct RepositorioPerfilesSqlite {
@@ -343,6 +410,335 @@ impl RepositorioPerfilesSqlite {
             CLAVE_PERSISTIR_SESION,
             if valor { "1" } else { "0" },
         )
+    }
+
+    /// Lista las cuentas que todavía pertenecen al perfil default. Son las que
+    /// el usuario puede reclamar desde la ventana de adopción o desde el botón
+    /// "Traer cuentas locales".
+    pub fn listar_cuentas_default(&self) -> Result<Vec<CuentaDTO>, String> {
+        let conexion = self.conexion.lock().map_err(|e| e.to_string())?;
+        let perfil_id = bd::exigir_perfil_activo(&conexion)?;
+        if perfil_id == PERFIL_LEGADO_ID {
+            return Ok(Vec::new());
+        }
+
+        let mut consulta = conexion
+            .prepare(
+                "SELECT c.id, c.nombre, c.tipo, c.moneda_codigo, c.saldo,
+                        c.creada_en, c.activa
+                 FROM cuenta c
+                 LEFT JOIN cuenta_propietario cp ON cp.cuenta_id = c.id
+                 WHERE COALESCE(cp.perfil_id, ?1) = ?1
+                 ORDER BY c.creada_en, c.id",
+            )
+            .map_err(|e| e.to_string())?;
+        let filas = consulta
+            .query_map([PERFIL_LEGADO_ID], |fila| {
+                Ok(CuentaDTO {
+                    id: fila.get(0)?,
+                    nombre: fila.get(1)?,
+                    tipo: tipo_cuenta_desde_texto(&fila.get::<_, String>(2)?),
+                    moneda_codigo: fila.get(3)?,
+                    saldo: escalado_a_texto(fila.get(4)?),
+                    creada_en: fila.get(5)?,
+                    activa: fila.get::<_, i64>(6)? != 0,
+                })
+            })
+            .map_err(|e| e.to_string())?;
+
+        let mut cuentas = Vec::new();
+        for fila in filas {
+            cuentas.push(fila.map_err(|e| e.to_string())?);
+        }
+        Ok(cuentas)
+    }
+
+    /// Indica si corresponde ofrecer automáticamente la ventana de adopción.
+    /// Una vez registrada la decisión del perfil, no se vuelve a ofrecer sola.
+    pub fn hay_cuentas_default_pendientes(&self) -> Result<bool, String> {
+        let conexion = self.conexion.lock().map_err(|e| e.to_string())?;
+        let perfil_id = bd::exigir_perfil_activo(&conexion)?;
+        if perfil_id == PERFIL_LEGADO_ID {
+            return Ok(false);
+        }
+
+        let ya_revisada: i64 = conexion
+            .query_row(
+                "SELECT EXISTS(
+                    SELECT 1 FROM revision_cuentas_default WHERE perfil_id = ?1
+                 )",
+                [&perfil_id],
+                |fila| fila.get(0),
+            )
+            .map_err(|e| e.to_string())?;
+        if ya_revisada != 0 {
+            return Ok(false);
+        }
+
+        let hay_default: i64 = conexion
+            .query_row(
+                "SELECT EXISTS(
+                    SELECT 1
+                    FROM cuenta c
+                    LEFT JOIN cuenta_propietario cp ON cp.cuenta_id = c.id
+                    WHERE COALESCE(cp.perfil_id, ?1) = ?1
+                 )",
+                [PERFIL_LEGADO_ID],
+                |fila| fila.get(0),
+            )
+            .map_err(|e| e.to_string())?;
+        Ok(hay_default != 0)
+    }
+
+    /// Registra que el usuario decidió no adoptar ninguna cuenta por ahora.
+    pub fn omitir_cuentas_default(&self) -> Result<(), String> {
+        let mut conexion = self.conexion.lock().map_err(|e| e.to_string())?;
+        let transaccion = conexion.transaction().map_err(|e| e.to_string())?;
+        let perfil_id = bd::exigir_perfil_activo(&transaccion)?;
+        if perfil_id == PERFIL_LEGADO_ID {
+            return Err("Inicia sesión con un usuario antes de omitir cuentas.".to_string());
+        }
+        registrar_revision(&transaccion, &perfil_id, "omitida")?;
+        transaccion.commit().map_err(|e| e.to_string())
+    }
+
+    /// Mueve al perfil activo las cuentas default seleccionadas y todo lo que
+    /// de ellas depende: eventos, correcciones, categorías y presupuestos.
+    /// Los grupos siguen siendo online: solo se reasigna la cuenta elegida en
+    /// cada grupo.
+    pub fn adoptar_cuentas_default(&self, cuenta_ids: &[String]) -> Result<(), String> {
+        let mut conexion = self.conexion.lock().map_err(|e| e.to_string())?;
+        let transaccion = conexion.transaction().map_err(|e| e.to_string())?;
+        let perfil_id = bd::exigir_perfil_activo(&transaccion)?;
+        if perfil_id == PERFIL_LEGADO_ID {
+            return Err("Inicia sesión con un usuario antes de adoptar cuentas.".to_string());
+        }
+
+        let mut ids = Vec::new();
+        let mut vistos = HashSet::new();
+        for id in cuenta_ids {
+            let id = id.trim();
+            if !id.is_empty() && vistos.insert(id.to_string()) {
+                ids.push(id.to_string());
+            }
+        }
+
+        if ids.is_empty() {
+            registrar_revision(&transaccion, &perfil_id, "omitida")?;
+            transaccion.commit().map_err(|e| e.to_string())?;
+            return Ok(());
+        }
+
+        for id in &ids {
+            let existe: i64 = transaccion
+                .query_row("SELECT COUNT(*) FROM cuenta WHERE id = ?1", [id], |fila| {
+                    fila.get(0)
+                })
+                .map_err(|e| e.to_string())?;
+            if existe == 0 {
+                return Err(format!("La cuenta {id} ya no existe."));
+            }
+            let propietario: Option<String> = transaccion
+                .query_row(
+                    "SELECT perfil_id FROM cuenta_propietario WHERE cuenta_id = ?1",
+                    [id],
+                    |fila| fila.get(0),
+                )
+                .optional()
+                .map_err(|e| e.to_string())?;
+            if propietario.as_deref().unwrap_or(PERFIL_LEGADO_ID) != PERFIL_LEGADO_ID {
+                return Err(format!("La cuenta {id} ya pertenece a otro perfil."));
+            }
+        }
+
+        let seleccionadas: HashSet<String> = ids.iter().cloned().collect();
+        let eventos = eventos_legado(&transaccion)?;
+
+        let mut eventos_mover = HashSet::new();
+        let mut movimientos = HashSet::new();
+        let mut categorias_usadas = HashSet::new();
+
+        for evento in &eventos {
+            match evento.tipo.as_str() {
+                "CuentaCreada" | "CuentaRenombrada" | "CuentaArchivada" => {
+                    if evento.datos["id"]
+                        .as_str()
+                        .is_some_and(|id| seleccionadas.contains(id))
+                    {
+                        eventos_mover.insert(evento.id.clone());
+                    }
+                }
+                "MovimientoRegistrado" => {
+                    if let Some(cuenta_id) = evento.datos["cuenta_id"].as_str()
+                        && seleccionadas.contains(cuenta_id)
+                    {
+                        eventos_mover.insert(evento.id.clone());
+                        if let Some(movimiento_id) = evento.datos["id"].as_str() {
+                            movimientos.insert(movimiento_id.to_string());
+                        }
+                        if let Some(categoria_id) = evento.datos["categoria_id"].as_str() {
+                            categorias_usadas.insert(categoria_id.to_string());
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+
+        // Las correcciones pueden no traer `cuenta_id`; en ese caso se vinculan
+        // por el movimiento original. Los gastos de grupo se mueven con su
+        // movimiento, aunque la sincronización de grupos siga siendo online.
+        for evento in &eventos {
+            match evento.tipo.as_str() {
+                "MovimientoCorregido" => {
+                    let cuenta_propia = evento.datos["cuenta_id"]
+                        .as_str()
+                        .is_some_and(|id| seleccionadas.contains(id));
+                    let original = evento.datos["movimiento_original_id"]
+                        .as_str()
+                        .or_else(|| evento.datos["movimiento_id"].as_str())
+                        .is_some_and(|id| movimientos.contains(id));
+                    if cuenta_propia || original {
+                        eventos_mover.insert(evento.id.clone());
+                    }
+                }
+                "GastoDeGrupoAplicado" => {
+                    if evento.datos["movimiento_id"]
+                        .as_str()
+                        .is_some_and(|id| movimientos.contains(id))
+                    {
+                        eventos_mover.insert(evento.id.clone());
+                    }
+                }
+                _ => {}
+            }
+        }
+
+        // Una categoría propia del perfil default que también usan cuentas que
+        // se quedan no puede moverse sin romper la reconstrucción del perfil
+        // default. Es preferible pedir que se adopten también esas cuentas.
+        let mut categorias_compartidas = HashSet::new();
+        for evento in &eventos {
+            if evento.tipo != "MovimientoRegistrado" {
+                continue;
+            }
+            let cuenta_id = evento.datos["cuenta_id"].as_str().unwrap_or_default();
+            if seleccionadas.contains(cuenta_id) {
+                continue;
+            }
+            if let Some(categoria_id) = evento.datos["categoria_id"].as_str()
+                && categorias_usadas.contains(categoria_id)
+            {
+                categorias_compartidas.insert(categoria_id.to_string());
+            }
+        }
+        for categoria_id in &categorias_compartidas {
+            let propietario: Option<String> = transaccion
+                .query_row(
+                    "SELECT perfil_id FROM categoria_propietario WHERE categoria_id = ?1",
+                    [categoria_id],
+                    |fila| fila.get(0),
+                )
+                .optional()
+                .map_err(|e| e.to_string())?;
+            if propietario.as_deref() == Some(PERFIL_LEGADO_ID) {
+                let nombre: String = transaccion
+                    .query_row(
+                        "SELECT nombre FROM categoria WHERE id = ?1",
+                        [categoria_id],
+                        |fila| fila.get(0),
+                    )
+                    .unwrap_or_else(|_| categoria_id.clone());
+                return Err(format!(
+                    "La categoría \"{nombre}\" se comparte con cuentas que no seleccionaste. \
+                     Selecciona también esas cuentas o cambia esos movimientos de categoría."
+                ));
+            }
+        }
+
+        let categorias_movidas: HashSet<String> = categorias_usadas
+            .difference(&categorias_compartidas)
+            .cloned()
+            .collect();
+        for evento in &eventos {
+            match evento.tipo.as_str() {
+                "CategoriaCreada" => {
+                    if evento.datos["id"]
+                        .as_str()
+                        .is_some_and(|id| categorias_movidas.contains(id))
+                    {
+                        eventos_mover.insert(evento.id.clone());
+                    }
+                }
+                "PresupuestoDefinido" | "PresupuestoEliminado" => {
+                    if evento.datos["categoria_id"]
+                        .as_str()
+                        .is_some_and(|id| categorias_movidas.contains(id))
+                    {
+                        eventos_mover.insert(evento.id.clone());
+                    }
+                }
+                _ => {}
+            }
+        }
+
+        for cuenta_id in &ids {
+            transaccion
+                .execute(
+                    "INSERT INTO cuenta_propietario (cuenta_id, perfil_id)
+                     VALUES (?1, ?2)
+                     ON CONFLICT(cuenta_id) DO UPDATE SET perfil_id = excluded.perfil_id",
+                    params![cuenta_id, perfil_id],
+                )
+                .map_err(|e| e.to_string())?;
+        }
+
+        for categoria_id in &categorias_movidas {
+            transaccion
+                .execute(
+                    "UPDATE categoria_propietario
+                     SET perfil_id = ?1
+                     WHERE categoria_id = ?2 AND perfil_id = ?3",
+                    params![perfil_id, categoria_id, PERFIL_LEGADO_ID],
+                )
+                .map_err(|e| e.to_string())?;
+        }
+
+        for evento_id in &eventos_mover {
+            transaccion
+                .execute(
+                    "INSERT INTO evento_perfil (evento_id, perfil_id) VALUES (?1, ?2)
+                     ON CONFLICT(evento_id) DO UPDATE SET perfil_id = excluded.perfil_id",
+                    params![evento_id, perfil_id],
+                )
+                .map_err(|e| e.to_string())?;
+        }
+
+        for cuenta_id in &ids {
+            transaccion
+                .execute(
+                    "INSERT OR IGNORE INTO cuenta_por_grupo
+                     (perfil_id, grupo_id, cuenta_id, moneda, actualizada_en)
+                     SELECT ?1, grupo_id, cuenta_id, moneda, actualizada_en
+                     FROM cuenta_por_grupo
+                     WHERE perfil_id = ?2 AND cuenta_id = ?3",
+                    params![perfil_id, PERFIL_LEGADO_ID, cuenta_id],
+                )
+                .map_err(|e| e.to_string())?;
+            transaccion
+                .execute(
+                    "DELETE FROM cuenta_por_grupo
+                     WHERE perfil_id = ?1 AND cuenta_id = ?2",
+                    params![PERFIL_LEGADO_ID, cuenta_id],
+                )
+                .map_err(|e| e.to_string())?;
+        }
+
+        // Reconstruye las proyecciones y valida que ningún evento quedó
+        // apuntando a una cuenta o categoría de otro perfil.
+        RepositorioEventosSqlite::reconstruir_en_tx(&transaccion)?;
+        registrar_revision(&transaccion, &perfil_id, "adoptada")?;
+        transaccion.commit().map_err(|e| e.to_string())
     }
 
     pub fn hay_datos_heredados_pendientes(&self) -> Result<bool, String> {
