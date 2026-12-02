@@ -46,6 +46,23 @@
   font-size: 13px;
 }
 
+.form-stack .remember-session {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  color: #344840;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.remember-session input[type="checkbox"] {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  margin: 1px 0 0;
+  accent-color: #3b7165;
+}
+
 @media (max-width: 700px) {
   .auth-card {
     margin: 24px 0;

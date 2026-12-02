@@ -1,6 +1,6 @@
 "use client";
  
- import { useEffect, useState } from "react";
+ import { useCallback, useEffect, useState } from "react";
  import { useAuthSession } from "@/features/auth/useAuthSession";
  import type { Account, CreateAccountInput, Currency } from "@/types/accounts";
  import { createAccount } from "@/services/createAcount";
@@ -64,13 +64,27 @@
       return account;
     }
 
-    async function refresh() {
+    const refresh = useCallback(async () => {
       if (!perfilLocalId) return [];
       const nextAccounts = await listAccounts();
       setAccounts(nextAccounts);
       setAccountsProfileId(perfilLocalId);
       return nextAccounts;
-    }
+    }, [perfilLocalId]);
+
+    useEffect(() => {
+      if (authCargando || !perfilLocalId) return;
+      const recargarCuentas = () => {
+        void refresh().catch((error: unknown) => {
+          console.error("No se pudieron actualizar las cuentas.", error);
+          setAnnouncement("No se pudieron actualizar las cuentas.");
+        });
+      };
+      window.addEventListener("accounts-changed", recargarCuentas);
+      return () => {
+        window.removeEventListener("accounts-changed", recargarCuentas);
+      };
+    }, [authCargando, perfilLocalId, refresh]);
  
     return {
       accounts:

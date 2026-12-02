@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 
+import type { Account } from "@/types/accounts";
 import type {
   IniciarSesionRequest,
   RegistrarUsuarioRequest,
@@ -11,7 +12,10 @@ export function registrarUsuario(datos: RegistrarUsuarioRequest) {
 }
 
 export function iniciarSesion(datos: IniciarSesionRequest) {
-  return invoke<UsuarioDTO>("iniciar_sesion", { ...datos });
+  return invoke<UsuarioDTO>("iniciar_sesion", {
+    ...datos,
+    persistir_sesion: datos.persistir_sesion,
+  });
 }
 
 export function obtenerPerfil() {
@@ -20,6 +24,32 @@ export function obtenerPerfil() {
 
 export function obtenerPerfilLocal() {
   return invoke<string | null>("obtener_perfil_local");
+}
+
+export function obtenerPersistirSesion() {
+  return invoke<boolean>("obtener_persistir_sesion");
+}
+
+export function guardarPersistirSesion(persistirSesion: boolean) {
+  return invoke<void>("guardar_persistir_sesion", {
+    persistir_sesion: persistirSesion,
+  });
+}
+
+export function listarCuentasDefault() {
+  return invoke<Account[]>("listar_cuentas_default");
+}
+
+export function adoptarCuentasDefault(cuentaIds: string[]) {
+  return invoke<void>("adoptar_cuentas_default", { cuenta_ids: cuentaIds });
+}
+
+export function hayCuentasDefaultPendientes() {
+  return invoke<boolean>("hay_cuentas_default_pendientes");
+}
+
+export function omitirCuentasDefault() {
+  return invoke<void>("omitir_cuentas_default");
 }
 
 export function hayDatosHeredadosPendientes() {

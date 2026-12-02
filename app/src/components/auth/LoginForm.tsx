@@ -9,13 +9,24 @@ import "./auth.css";
 
 type LoginFormProps = {
   mensaje: string;
+  persistirSesion: boolean;
+  cargandoPreferencia: boolean;
+  errorPreferencia: string;
+  onPersistirSesionChange: (valor: boolean) => void;
   onSubmit: (
     datos: LoginFormValues,
     form: UseFormReturn<LoginFormValues>,
   ) => void | Promise<void>;
 };
 
-export function LoginForm({ mensaje, onSubmit }: LoginFormProps) {
+export function LoginForm({
+  mensaje,
+  persistirSesion,
+  cargandoPreferencia,
+  errorPreferencia,
+  onPersistirSesionChange,
+  onSubmit,
+}: LoginFormProps) {
   return (
     <section className="auth-card" aria-labelledby="login-title">
       <p className="breadcrumb">Cuenta</p>
@@ -49,6 +60,22 @@ export function LoginForm({ mensaje, onSubmit }: LoginFormProps) {
                 />
               )}
             </FormField>
+            <label className="remember-session">
+              <input
+                type="checkbox"
+                checked={persistirSesion}
+                disabled={cargandoPreferencia}
+                onChange={(event) =>
+                  onPersistirSesionChange(event.target.checked)
+                }
+              />
+              <span>Mantener sesión iniciada en este dispositivo</span>
+            </label>
+            {errorPreferencia && (
+              <p className="form-error" role="alert">
+                {errorPreferencia}
+              </p>
+            )}
             {mensaje && (
               <p className="form-error" role="alert">
                 {mensaje}
@@ -57,7 +84,7 @@ export function LoginForm({ mensaje, onSubmit }: LoginFormProps) {
             <button
               className="account-primary"
               type="submit"
-              disabled={form.formState.isSubmitting}
+              disabled={form.formState.isSubmitting || cargandoPreferencia}
             >
               {form.formState.isSubmitting ? "Conectando…" : "Iniciar sesión"}
             </button>

@@ -15,7 +15,7 @@ export type RegistroCompartido = CumpleContrato<
   typeof contratos.registro
 >;
 export type InicioCompartido = CumpleContrato<
-  IniciarSesionRequest,
+  Omit<IniciarSesionRequest, "persistir_sesion">,
   typeof contratos.inicio_sesion
 >;
 export type UsuarioCompartido = CumpleContrato<
