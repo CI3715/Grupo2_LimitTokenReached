@@ -41,13 +41,15 @@ export function useSocial(activo: boolean) {
       setError("");
       setRequiereSesionOnline(false);
     } catch (cause: unknown) {
-      const faltaSesion = cause === "No hay una sesión iniciada.";
-      setRequiereSesionOnline(faltaSesion);
-      if (!faltaSesion) {
+      const requiereAutenticacion =
+        cause === "No hay una sesión iniciada." ||
+        cause === "Tu sesión venció, inicia sesión de nuevo.";
+      setRequiereSesionOnline(requiereAutenticacion);
+      if (!requiereAutenticacion) {
         console.error("No se pudieron cargar las amistades.", cause);
       }
       setError(
-        faltaSesion
+        requiereAutenticacion
           ? "Inicia sesión con el servidor para cargar tus amistades."
           : mensajeDeError(cause, "No se pudieron cargar las amistades."),
       );

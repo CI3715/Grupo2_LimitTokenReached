@@ -30,6 +30,7 @@ const registro = {
 for (const [funcion, comando, datos, resultado] of [
   ['registrarUsuario', 'registrar_usuario', registro, { nombre_usuario: 'rosa.qa' }],
   ['iniciarSesion', 'iniciar_sesion', { correo: registro.correo, contrasena: registro.contrasena, persistir_sesion: false }, { nombre_usuario: 'rosa.qa' }],
+  ['iniciarSesionOnline', 'iniciar_sesion_online', { correo: registro.correo, contrasena: registro.contrasena }, { nombre_usuario: 'rosa.qa' }],
   ['obtenerPerfil', 'obtener_perfil', undefined, { nombre_usuario: 'rosa.qa' }],
   ['cerrarSesion', 'cerrar_sesion', undefined, undefined],
 ]) {

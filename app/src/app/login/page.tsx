@@ -39,17 +39,7 @@ export default function LoginPage() {
       setMensaje,
       () => {
         window.dispatchEvent(new Event("auth-session-changed"));
-        const returnTo = new URLSearchParams(window.location.search).get(
-          "returnTo",
-        );
-        const destinosPermitidos = new Set([
-          "/perfil",
-          "/grupos",
-          "/grupos/",
-        ]);
-        router.push(
-          returnTo && destinosPermitidos.has(returnTo) ? returnTo : "/",
-        );
+        router.push("/");
       },
     );
   }

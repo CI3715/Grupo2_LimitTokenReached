@@ -6,6 +6,7 @@ import type {
   RegistrarUsuarioRequest,
   UsuarioDTO,
 } from "@/types/autenticacion";
+import type { LoginFormValues } from "@/types/schemas";
 
 export function registrarUsuario(datos: RegistrarUsuarioRequest) {
   return invoke<UsuarioDTO>("registrar_usuario", { ...datos });
@@ -16,6 +17,10 @@ export function iniciarSesion(datos: IniciarSesionRequest) {
     ...datos,
     persistir_sesion: datos.persistir_sesion,
   });
+}
+
+export function iniciarSesionOnline(datos: LoginFormValues) {
+  return invoke<UsuarioDTO>("iniciar_sesion_online", { ...datos });
 }
 
 export function obtenerPerfil() {

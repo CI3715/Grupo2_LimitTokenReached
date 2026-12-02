@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { FormEvent } from "react";
 import type { UseFormReturn } from "react-hook-form";
@@ -9,12 +8,15 @@ import type { UseFormReturn } from "react-hook-form";
 import { AccountsSidebar } from "@/components/accounts/accounts-sidebar";
 import { LoginForm } from "@/components/auth/LoginForm";
 import { PersistirSesionCheckbox } from "@/components/auth/PersistirSesionCheckbox";
+import { ReautenticacionOnlineForm } from "@/components/auth/ReautenticacionOnlineForm";
 import { iniciarSesionDesdeFormulario } from "@/features/auth/login";
+import { reautenticarOnlineDesdeFormulario } from "@/features/auth/reautenticarOnline";
 import { usePersistirSesion } from "@/features/auth/usePersistirSesion";
 import { useSocial } from "@/features/social/useSocial";
 import { useAuthSession } from "@/features/auth/useAuthSession";
 import type { IniciarSesionRequest } from "@/types/autenticacion";
 import type { LoginFormValues } from "@/types/schemas";
+import type { ReautenticacionFormValues } from "@/types/schemas";
 import type { InvitacionAmistadDTO } from "@/types/social";
 import "./perfil.css";
 
@@ -90,6 +92,19 @@ export default function PerfilPage() {
     aceptar: boolean,
   ) {
     await responder(invitacion, aceptar);
+  }
+
+  function reautenticarOnline(
+    contrasena: string,
+    form: UseFormReturn<ReautenticacionFormValues>,
+  ) {
+    if (!usuario) return;
+    return reautenticarOnlineDesdeFormulario(
+      usuario.correo,
+      contrasena,
+      form,
+      recargarAmistades,
+    );
   }
 
   return (
@@ -301,15 +316,12 @@ export default function PerfilPage() {
                       <>
                         <p className="profile-social-error" role="alert">
                           {errorSocial}
-                          {requiereSesionOnline && (
-                            <>
-                              {" "}
-                              <Link href="/login?returnTo=%2Fperfil">
-                                Iniciar sesión ahora
-                              </Link>
-                            </>
-                          )}
                         </p>
+                        {requiereSesionOnline && (
+                          <ReautenticacionOnlineForm
+                            onSubmit={reautenticarOnline}
+                          />
+                        )}
                         <button
                           className="account-secondary profile-retry"
                           type="button"

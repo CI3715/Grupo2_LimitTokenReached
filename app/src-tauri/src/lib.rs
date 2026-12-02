@@ -133,6 +133,7 @@ pub fn run() {
             comandos::ping::ping_servidor,
             comandos::autenticacion::registrar_usuario,
             comandos::autenticacion::iniciar_sesion,
+            comandos::autenticacion::iniciar_sesion_online,
             comandos::autenticacion::obtener_perfil,
             comandos::autenticacion::obtener_perfil_local,
             comandos::autenticacion::obtener_persistir_sesion,

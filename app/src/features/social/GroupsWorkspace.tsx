@@ -1,15 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { UseFormReturn } from "react-hook-form";
 
 import { AccountsSidebar } from "@/components/accounts/accounts-sidebar";
 import { LoginForm } from "@/components/auth/LoginForm";
+import { ReautenticacionOnlineForm } from "@/components/auth/ReautenticacionOnlineForm";
 import { GroupDetail } from "@/components/social/GroupDetail";
 import { CreateGroupForm } from "@/components/social/GroupForms";
 import { iniciarSesionDesdeFormulario } from "@/features/auth/login";
+import { reautenticarOnlineDesdeFormulario } from "@/features/auth/reautenticarOnline";
 import { usePersistirSesion } from "@/features/auth/usePersistirSesion";
 import { useAuthSession } from "@/features/auth/useAuthSession";
 import { useGroupSync } from "@/features/social/useGroupSync";
@@ -22,6 +23,7 @@ import type {
 } from "@/types/social";
 import type { IniciarSesionRequest } from "@/types/autenticacion";
 import type { LoginFormValues } from "@/types/schemas";
+import type { ReautenticacionFormValues } from "@/types/schemas";
 
 function GroupCard({
   grupo,
@@ -101,6 +103,19 @@ export function GroupsWorkspace() {
         window.dispatchEvent(new Event("auth-session-changed"));
         router.push("/grupos/");
       },
+    );
+  }
+
+  function reautenticarOnline(
+    contrasena: string,
+    form: UseFormReturn<ReautenticacionFormValues>,
+  ) {
+    if (!usuario) return;
+    return reautenticarOnlineDesdeFormulario(
+      usuario.correo,
+      contrasena,
+      form,
+      amistades.recargar,
     );
   }
 
@@ -191,15 +206,12 @@ export function GroupsWorkspace() {
                 <div className="group-page-error" role="alert">
                   <p>
                     {amistades.error}
-                    {amistades.requiereSesionOnline && (
-                      <>
-                        {" "}
-                        <Link href="/login?returnTo=%2Fgrupos%2F">
-                          Iniciar sesión ahora
-                        </Link>
-                      </>
-                    )}
                   </p>
+                  {amistades.requiereSesionOnline && usuario && (
+                    <ReautenticacionOnlineForm
+                      onSubmit={reautenticarOnline}
+                    />
+                  )}
                   <button
                     className="account-secondary"
                     type="button"
