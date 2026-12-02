@@ -114,7 +114,7 @@ jobs:
 
       # Entrega 8: fusión de eventos y cifrado del respaldo (SQLite real, sin red).
       - name: Run merge and encryption suites
-        run: cargo test -p infraestructura --test escenario_26_fixture --test fusion_eventos --test cifrado_respaldo --test script_reconstruccion
+        run: cargo test -p infraestructura --test escenario_26_fixture --test fusion_eventos --test cifrado_respaldo --test script_reconstruccion --test sincronizacion_presupuestos_e9
 
   auto-merge:
     name: Auto-merge after CI

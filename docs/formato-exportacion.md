@@ -28,43 +28,46 @@ Ejemplo de una exportación con dos eventos (cada evento ocupa una línea):
 VERSION=1.0
 FECHA_EXPORTACION=2026-11-25T10:00:00Z
 TOTAL_EVENTOS=2
-CuentaCreada|00000000-0000-4000-8000-000000000001|2026-11-25T10:00:00Z|dispositivo-1|{"id":"cuenta-1","nombre":"Efectivo","tipo":"Efectivo","moneda_codigo":"USD","saldo_inicial":10000000000,"creada_en":"2026-11-25"}
-MovimientoRegistrado|00000000-0000-4000-8000-000000000002|2026-11-25T10:05:00Z|dispositivo-1|{"id":"movimiento-1","cuenta_id":"cuenta-1","tipo":"Gasto","monto":2000000000,"fecha":"2026-11-25","categoria_id":"categoria-1","nota":null}
+CuentaCreada|00000000-0000-4000-8000-000000000001|2026-11-25T10:00:00Z|dispositivo-1|{"id":"cuenta-1","nombre":"Efectivo","tipo":"Efectivo","moneda_codigo":"USD","saldo_inicial":"100.00","creada_en":"2026-11-25"}
+MovimientoRegistrado|00000000-0000-4000-8000-000000000002|2026-11-25T10:05:00Z|dispositivo-1|{"id":"movimiento-1","cuenta_id":"cuenta-1","tipo":"Gasto","monto":"20.00","fecha":"2026-11-25","categoria_id":"categoria-1","nota":null}
 ```
 
 ## 3. Tipos de eventos y datos
 
-Los nombres siguientes corresponden a los tipos que la proyección SQLite reconoce. La columna de datos muestra las claves JSON relevantes; los montos y valores decimales se representan como enteros multiplicados por 10^8 (i64) para mantener la precisión exacta sin errores de punto flotante (INV-03). Los campos adicionales pueden existir en eventos históricos.
+Los nombres siguientes corresponden a los tipos que la proyección SQLite reconoce. La columna de datos muestra las claves JSON relevantes; los montos de cuentas y movimientos y el valor de tasas se exportan como cadenas decimales. En `PresupuestoDefinido`, `limite` es un entero i64 multiplicado por 10^8. Esta distinción evita interpretar un límite como unidades monetarias completas (INV-03). Los campos adicionales pueden existir en eventos históricos.
 
 | `TIPO_EVENTO` | `DATOS_JSON` y comportamiento |
 | :--- | :--- |
-| `CuentaCreada` | `id`, `nombre`, `tipo`, `moneda_codigo`, `saldo_inicial` (i64), `creada_en`. Crea la cuenta y fija su saldo inicial. La proyección admite valores predeterminados para algunos campos históricos. |
+| `CuentaCreada` | `id`, `nombre`, `tipo`, `moneda_codigo`, `saldo_inicial` (cadena decimal), `creada_en`. Crea la cuenta y fija su saldo inicial. La proyección admite valores predeterminados para algunos campos históricos. |
 | `CuentaRenombrada` | `id`, `nombre`. Actualiza el nombre sin cambiar el saldo. |
 | `CuentaArchivada` | `id`. Marca la cuenta inactiva sin modificar su saldo. |
-| `MovimientoRegistrado` | `id`, `cuenta_id`, `tipo` (`Ingreso` o `Gasto`), `monto` (i64), `fecha`, `categoria_id`, `nota` (puede ser `null`). Un ingreso suma el monto; un gasto lo resta. |
-| `MovimientoCorregido` | `id`, `movimiento_original_id`, `cuenta_id`, `tipo_original`, `variacion_monto` (i64); `fecha` es opcional. La variación se suma para ingresos y se resta para gastos; puede ser negativa. Para históricos, la proyección admite `movimiento_id` como alternativa a `movimiento_original_id`. |
+| `MovimientoRegistrado` | `id`, `cuenta_id`, `tipo` (`Ingreso` o `Gasto`), `monto` (cadena decimal), `fecha`, `categoria_id`, `nota` (puede ser `null`). Un ingreso suma el monto; un gasto lo resta. |
+| `MovimientoCorregido` | `id`, `movimiento_original_id`, `cuenta_id`, `tipo_original`, `variacion_monto` (cadena decimal); `fecha` es opcional. La variación se suma para ingresos y se resta para gastos; puede ser negativa. Para históricos, la proyección admite `movimiento_id` como alternativa a `movimiento_original_id`. |
 | `GastoDeGrupoAplicado` | `id_evento`, `movimiento_id`, `grupo_id`, `gasto_id`. Registra la aplicación del gasto grupal; el efecto en dinero proviene del `MovimientoRegistrado` asociado, no de esta marca. |
 | `MonedaCreada` | `codigo`, `nombre`, `simbolo`, `decimales` (número entero); puede incluir `es_del_catalogo`. Actualiza el catálogo de monedas. |
 | `MonedaEliminada` | `codigo`. Elimina la moneda de la proyección del catálogo. |
-| `CategoriaCreada` | `id`, `nombre`, `tipo`, `padre_id` (null si es raíz, ID del padre si es subcategoría). Actualiza el catálogo de categorías con soporte de jerarquía de 2 niveles (Entrega 9). |
-| `CategoriaRenombrada` | `id`, `nuevo_nombre`. Actualiza el nombre de la categoría; los movimientos existentes muestran el nombre nuevo porque guardan la referencia, no el nombre. |
-| `CategoriaArchivada` | `id`. La categoría y sus subcategorías dejan de ofrecerse para movimientos nuevos y sugerencias, pero sus movimientos conservan la referencia y siguen apareciendo en informes. |
-| `CategoriaEliminada` | `id`. Solo permitido si la categoría nunca tuvo movimientos ni presupuesto. Si los tuvo, se rechaza y se ofrece archivarla (INV-04). |
-| `PresupuestoDefinido` | `id`, `categoria_id`, `limite` (i64 multiplicado por 10^8), `umbral_porcentaje` (1-99), `mes` (formato YYYY-MM). Define un límite de gasto mensual para una categoría o subcategoría de gasto. |
-| `PresupuestoModificado` | `id`, `nuevo_limite` (i64), `nuevo_umbral` (1-99). Cambia el límite o umbral; afecta al mes en curso y siguientes; los meses anteriores conservan el límite que tenían. |
-| `PresupuestoEliminado` | `id`. Elimina un presupuesto; los gastos del mes ya no se comparan contra este límite. |
-| `TasaRegistrada` | `tasa_id`, `moneda_origen`, `moneda_destino`, `valor` (i64), `fecha`, `fuente`. Registra una tasa para conversiones, sin sumar dinero por sí sola al saldo de una cuenta. |
+| `CategoriaCreada` | `id`, `nombre`, `tipo`, `creada_en`. La implementación actual crea categorías planas; la jerarquía y el campo del padre requieren integración. |
+| `CategoriaRenombrada` | Previsto para la Entrega 9; su emisión y sus campos aún no están integrados. |
+| `CategoriaArchivada` | Previsto para la Entrega 9; su emisión y sus campos aún no están integrados. |
+| `CategoriaEliminada` | Previsto para la Entrega 9; su emisión y sus campos aún no están integrados. |
+| `PresupuestoDefinido` | `categoria_id`, `mes` (`YYYY-MM`), `limite` (i64 escalado por 10^8), `umbral_porcentaje` (1-99), `moneda_base`. El ID está en `ID_EVENTO`. Cada definición o cambio crea un evento nuevo que rige desde `mes`. |
+| `PresupuestoModificado` | No se emite actualmente: un cambio se representa mediante otro `PresupuestoDefinido` con sus valores completos y mes de vigencia. |
+| `PresupuestoEliminado` | `categoria_id`, `mes` (`YYYY-MM`). Retira el límite desde ese mes; las consultas de meses anteriores conservan su historial. |
+| `TasaRegistrada` | `tasa_id`, `moneda_origen`, `moneda_destino`, `valor` (cadena decimal), `fecha`, `fuente`. Registra una tasa para conversiones, sin sumar dinero por sí sola al saldo de una cuenta. |
 | `TasaEliminada` | `tasa_id`. Marca la tasa como eliminada. |
 
 La proyección conserva los eventos de tipo desconocido en el historial, pero no les asigna un efecto en las proyecciones conocidas. El script independiente también acepta algunos alias históricos propios; eso no significa que la proyección SQLite traduzca esos alias.
 
-#### Ejemplo de nuevos eventos de la Entrega 9
+#### Ejemplo de eventos de presupuesto de la Entrega 9
+
+Cada línea es un evento independiente; el límite de 60.000 Bs se representa en unidades escaladas por 10^8:
 
 ```text
-CategoriaCreada|00000000-0000-4000-8000-000000000010|2026-11-25T10:00:00Z|dispositivo-1|{"id":"cat-alimentacion","nombre":"Alimentación","tipo":"Gasto","padre_id":null}
-CategoriaCreada|00000000-0000-4000-8000-000000000011|2026-11-25T10:05:00Z|dispositivo-1|{"id":"cat-mercado","nombre":"Mercado","tipo":"Gasto","padre_id":"cat-alimentacion"}
-PresupuestoDefinido|00000000-0000-4000-8000-000000000012|2026-11-25T10:10:00Z|dispositivo-1|{"id":"presup-1","categoria_id":"cat-alimentacion","limite":6000000000000,"umbral_porcentaje":80,"mes":"2026-11"}
+PresupuestoDefinido|00000000-0000-4000-8000-000000000012|2026-11-25T10:10:00Z|dispositivo-1|{"categoria_id":"00000000-0000-0000-0000-000000000001","limite":6000000000000,"umbral_porcentaje":80,"mes":"2026-11","moneda_base":"VES"}
+PresupuestoEliminado|00000000-0000-4000-8000-000000000013|2026-12-01T10:10:00Z|dispositivo-1|{"categoria_id":"00000000-0000-0000-0000-000000000001","mes":"2026-12"}
 ```
+
+El serializador transmite el contenido JSON del evento; la reconstrucción de presupuestos valida sus campos y la existencia de la categoría y de la moneda. Los eventos de jerarquía de categorías deberán documentarse con sus campos reales una vez integrados.
 
 ## 4. Reconstrucción determinista de saldos (RNF-04)
 
