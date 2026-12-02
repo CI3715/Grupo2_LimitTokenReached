@@ -233,3 +233,29 @@ fn se_puede_definir_un_presupuesto_con_perfil_local_sin_autenticacion() {
         "RNF-03 exige trabajar sin sesión: {resultado:?}"
     );
 }
+
+#[test]
+fn cambios_concurrentes_del_mismo_mes_convergen_en_ambos_ordenes() {
+    let temp = CarpetaTemporal::nueva();
+    let a = Dispositivo::nuevo(&temp.0.join("concurrente-a.sqlite"), "a");
+    let b = Dispositivo::nuevo(&temp.0.join("concurrente-b.sqlite"), "b");
+    a.definir(6_000_000_000_000, "2026-11");
+    b.definir(7_000_000_000_000, "2026-11");
+    let eventos_a = a.eventos.listar_eventos_ordenados().unwrap();
+    let eventos_b = b.eventos.listar_eventos_ordenados().unwrap();
+
+    let informe_a = a.eventos.fusionar_lote_transaccional(&eventos_b).unwrap();
+    let informe_b = b.eventos.fusionar_lote_transaccional(&eventos_a).unwrap();
+    assert!(informe_a.rechazados.is_empty());
+    assert!(informe_b.rechazados.is_empty());
+    assert_eq!(
+        a.eventos.listar_eventos_ordenados().unwrap(),
+        b.eventos.listar_eventos_ordenados().unwrap()
+    );
+    let a_estado = a.presupuestos.obtener_para_mes("2026-11").unwrap();
+    let b_estado = b.presupuestos.obtener_para_mes("2026-11").unwrap();
+    assert_eq!(a_estado.len(), 1);
+    assert_eq!(b_estado.len(), 1);
+    assert_eq!(a_estado[0].id, b_estado[0].id);
+    assert_eq!(a_estado[0].limite, b_estado[0].limite);
+}
