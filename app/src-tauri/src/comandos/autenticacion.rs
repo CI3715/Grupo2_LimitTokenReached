@@ -1,5 +1,5 @@
 use super::sesion::{borrar_token, guardar_token, leer_token};
-use aplicacion::puertos::RepositorioSincronizacion;
+use aplicacion::puertos::{RepositorioPreferencias, RepositorioSincronizacion};
 use contrato::cuenta::CuentaDTO;
 use infraestructura::{
     ClienteAutenticacionHttp, ErrorApi, InicioSesionHttp, RegistroUsuarioHttp,
@@ -18,12 +18,13 @@ fn es_error_de_red(error: &ErrorApi) -> bool {
 
 fn iniciar_sesion_local(
     repo_perfiles: &RepositorioPerfilesSqlite,
+    repo_preferencias: &dyn RepositorioPreferencias,
     correo: &str,
     contrasena: &str,
     persistir_sesion: bool,
 ) -> Result<UsuarioHttp, String> {
     let usuario = repo_perfiles.autenticar_local(correo, contrasena)?;
-    repo_perfiles.guardar_persistir_sesion(persistir_sesion)?;
+    repo_preferencias.guardar_persistir_sesion(persistir_sesion)?;
     Ok(usuario)
 }
 
@@ -50,6 +51,7 @@ pub async fn registrar_usuario(
 pub async fn iniciar_sesion(
     app: AppHandle,
     repo_sincronizacion: State<'_, Box<dyn RepositorioSincronizacion>>,
+    repo_preferencias: State<'_, Box<dyn RepositorioPreferencias>>,
     repo_perfiles: State<'_, RepositorioPerfilesSqlite>,
     correo: String,
     contrasena: String,
@@ -70,6 +72,7 @@ pub async fn iniciar_sesion(
             borrar_token(&app)?;
             return iniciar_sesion_local(
                 repo_perfiles.inner(),
+                repo_preferencias.inner().as_ref(),
                 &correo,
                 &contrasena,
                 persistir_sesion,
@@ -85,7 +88,10 @@ pub async fn iniciar_sesion(
                 borrar_token(&app)?;
                 return Err(error);
             }
-            repo_perfiles.guardar_persistir_sesion(persistir_sesion)?;
+            repo_preferencias
+                .inner()
+                .as_ref()
+                .guardar_persistir_sesion(persistir_sesion)?;
             repo_sincronizacion
                 .inner()
                 .as_ref()
@@ -96,6 +102,7 @@ pub async fn iniciar_sesion(
             borrar_token(&app)?;
             iniciar_sesion_local(
                 repo_perfiles.inner(),
+                repo_preferencias.inner().as_ref(),
                 &correo,
                 &contrasena,
                 persistir_sesion,
@@ -149,17 +156,23 @@ pub fn obtener_perfil_local(
 
 #[tauri::command]
 pub fn obtener_persistir_sesion(
-    repo_perfiles: State<'_, RepositorioPerfilesSqlite>,
+    repo_preferencias: State<'_, Box<dyn RepositorioPreferencias>>,
 ) -> Result<bool, String> {
-    repo_perfiles.obtener_persistir_sesion()
+    repo_preferencias
+        .inner()
+        .as_ref()
+        .obtener_persistir_sesion()
 }
 
 #[tauri::command(rename_all = "snake_case")]
 pub fn guardar_persistir_sesion(
     persistir_sesion: bool,
-    repo_perfiles: State<'_, RepositorioPerfilesSqlite>,
+    repo_preferencias: State<'_, Box<dyn RepositorioPreferencias>>,
 ) -> Result<(), String> {
-    repo_perfiles.guardar_persistir_sesion(persistir_sesion)
+    repo_preferencias
+        .inner()
+        .as_ref()
+        .guardar_persistir_sesion(persistir_sesion)
 }
 
 #[tauri::command]

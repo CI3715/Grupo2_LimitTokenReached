@@ -167,6 +167,14 @@ impl RepositorioPreferencias for RepositorioPreferenciasPrueba {
     fn guardar_moneda_base(&self, _codigo: &str) -> Result<(), String> {
         Ok(())
     }
+
+    fn obtener_persistir_sesion(&self) -> Result<bool, String> {
+        Ok(false)
+    }
+
+    fn guardar_persistir_sesion(&self, _valor: bool) -> Result<(), String> {
+        Ok(())
+    }
 }
 
 async fn consultar_con_fecha(

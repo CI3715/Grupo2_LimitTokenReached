@@ -180,6 +180,8 @@ pub trait RepositorioPatrimonio: Send + Sync {
 pub trait RepositorioPreferencias: Send + Sync {
     fn obtener_moneda_base(&self) -> Result<String, String>;
     fn guardar_moneda_base(&self, codigo: &str) -> Result<(), String>;
+    fn obtener_persistir_sesion(&self) -> Result<bool, String>;
+    fn guardar_persistir_sesion(&self, valor: bool) -> Result<(), String>;
 }
 
 pub trait RepositorioCategorias: Send + Sync {

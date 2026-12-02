@@ -1,4 +1,5 @@
-use infraestructura::{RepositorioPerfilesSqlite, UsuarioHttp, bd};
+use aplicacion::puertos::RepositorioPreferencias;
+use infraestructura::{RepositorioPerfilesSqlite, RepositorioPreferenciasSqlite, UsuarioHttp, bd};
 use rusqlite::{Connection, OpenFlags};
 use uuid::Uuid;
 
@@ -106,8 +107,9 @@ fn sin_un_login_online_previo_no_hay_credenciales_locales() {
 fn por_defecto_el_reinicio_vuelve_al_perfil_default_sin_sesion() {
     let (uri, _conexion) = base_de_pruebas();
     let perfiles = RepositorioPerfilesSqlite::new(abrir_compartida(&uri));
+    let preferencias = RepositorioPreferenciasSqlite::new(abrir_compartida(&uri));
 
-    assert!(!perfiles.obtener_persistir_sesion().unwrap());
+    assert!(!preferencias.obtener_persistir_sesion().unwrap());
     perfiles
         .guardar_sesion(&usuario_demo(), "Clave-segura-123")
         .unwrap();
@@ -124,19 +126,20 @@ fn por_defecto_el_reinicio_vuelve_al_perfil_default_sin_sesion() {
 fn si_se_pide_persistir_la_sesion_se_conserva_al_reiniciar() {
     let (uri, _conexion) = base_de_pruebas();
     let perfiles = RepositorioPerfilesSqlite::new(abrir_compartida(&uri));
+    let preferencias = RepositorioPreferenciasSqlite::new(abrir_compartida(&uri));
 
-    perfiles.guardar_persistir_sesion(true).unwrap();
+    preferencias.guardar_persistir_sesion(true).unwrap();
     let perfil_id = perfiles
         .guardar_sesion(&usuario_demo(), "Clave-segura-123")
         .unwrap();
 
     assert!(perfiles.preparar_inicio().unwrap());
+    assert_eq!(perfiles.obtener_perfil_activo().unwrap(), Some(perfil_id));
     assert_eq!(
-        perfiles.obtener_perfil_activo().unwrap(),
-        Some(perfil_id)
-    );
-    assert_eq!(
-        perfiles.perfil_local_autenticado().unwrap().map(|u| u.correo),
+        perfiles
+            .perfil_local_autenticado()
+            .unwrap()
+            .map(|u| u.correo),
         Some("ana@example.com".to_string())
     );
 }

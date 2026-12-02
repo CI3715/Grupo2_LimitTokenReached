@@ -398,20 +398,6 @@ impl RepositorioPerfilesSqlite {
         Ok(persistir)
     }
 
-    pub fn obtener_persistir_sesion(&self) -> Result<bool, String> {
-        let conexion = self.conexion.lock().map_err(|e| e.to_string())?;
-        leer_meta_booleana(&conexion, CLAVE_PERSISTIR_SESION)
-    }
-
-    pub fn guardar_persistir_sesion(&self, valor: bool) -> Result<(), String> {
-        let conexion = self.conexion.lock().map_err(|e| e.to_string())?;
-        guardar_meta(
-            &conexion,
-            CLAVE_PERSISTIR_SESION,
-            if valor { "1" } else { "0" },
-        )
-    }
-
     /// Lista las cuentas que todavía pertenecen al perfil default. Son las que
     /// el usuario puede reclamar desde la ventana de adopción o desde el botón
     /// "Traer cuentas locales".
