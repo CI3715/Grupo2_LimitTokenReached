@@ -1,11 +1,35 @@
+use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
 
-use dominio::libro::ResumenFusion;
+use dominio::libro::{EventoLibro, ResumenFusion};
 
 use crate::puertos::{
     CifradorRespaldo, MAGIA_RESPALDO_CIFRADO, RepositorioEventos, SerializadorLibro,
 };
+
+/// Quita copias exactas del mismo evento dentro del archivo importado.
+///
+/// Un archivo editado a mano puede repetir una línea idéntica. Eso no es un
+/// evento que ya existiera en la base: es una copia dentro del mismo archivo.
+/// Se elimina antes de fusionar para no contarla como `ignorados_duplicados`.
+/// Si el mismo `id` aparece con contenido distinto, se conserva y la fusión lo
+/// rechaza con su motivo de conflicto.
+fn quitar_copias_identicas(eventos: Vec<EventoLibro>) -> Vec<EventoLibro> {
+    let mut vistos: HashMap<String, Vec<EventoLibro>> = HashMap::with_capacity(eventos.len());
+    let mut unicos = Vec::with_capacity(eventos.len());
+
+    for evento in eventos {
+        let variantes = vistos.entry(evento.id.clone()).or_default();
+        if variantes.iter().any(|visto| visto.mismo_contenido(&evento)) {
+            continue;
+        }
+        variantes.push(evento.clone());
+        unicos.push(evento);
+    }
+
+    unicos
+}
 
 /// Descifra (si hace falta) y valida el archivo completo antes de tocar la base.
 ///
@@ -29,5 +53,6 @@ pub fn ejecutar(
     };
 
     let libro = serializador.deserializar_plano(&bytes_planos)?;
-    repo_eventos.fusionar_lote_transaccional(&libro.eventos)
+    let eventos = quitar_copias_identicas(libro.eventos);
+    repo_eventos.fusionar_lote_transaccional(&eventos)
 }

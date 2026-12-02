@@ -268,6 +268,29 @@ fn ida_y_vuelta_restaura_eventos_saldos_tasas_e_historial_identicos() {
     assert_eq!(en_meta, 0);
 }
 
+#[test]
+fn una_copia_identica_dentro_del_archivo_no_se_cuenta_como_ya_existente() {
+    let origen = Dispositivo::con_eventos(&libro_de_prueba());
+    let total = origen.contar_eventos();
+    let plano = texto_de(&exportar_plano(&origen));
+
+    // Se duplica a mano la última entrada y se ajusta TOTAL_EVENTOS, como
+    // haría alguien editando el archivo exportado sin cifrar.
+    let mut lineas: Vec<&str> = plano.lines().collect();
+    let copia = *lineas.last().expect("el libro de prueba tiene eventos");
+    lineas.push(copia);
+    let con_copia = format!("{}\n", lineas.join("\n"));
+    let editado = con_linea(&con_copia, "TOTAL_EVENTOS", &(total + 1).to_string());
+
+    let destino = Dispositivo::nuevo();
+    let resumen = importar(&destino, editado.as_bytes(), "").unwrap();
+
+    assert_eq!(resumen.insertados, total as usize);
+    assert_eq!(resumen.ignorados_duplicados, 0);
+    assert!(resumen.rechazados.is_empty(), "{:?}", resumen.rechazados);
+    assert_eq!(destino.contar_eventos(), total);
+}
+
 // casos negativos: la base no debe cambiar
 
 #[test]
