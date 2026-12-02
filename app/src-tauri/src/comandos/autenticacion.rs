@@ -2,8 +2,8 @@ use super::sesion::{borrar_token, guardar_token, leer_token};
 use aplicacion::puertos::{RepositorioPreferencias, RepositorioSincronizacion};
 use contrato::cuenta::CuentaDTO;
 use infraestructura::{
-    ClienteAutenticacionHttp, ErrorApi, InicioSesionHttp, RegistroUsuarioHttp,
-    RepositorioPerfilesSqlite, UsuarioHttp,
+    ClienteAutenticacionHttp, InicioSesionHttp, RegistroUsuarioHttp, RepositorioPerfilesSqlite,
+    UsuarioHttp,
 };
 use tauri::{AppHandle, State};
 
@@ -12,8 +12,8 @@ fn cliente_auth() -> ClienteAutenticacionHttp {
     ClienteAutenticacionHttp::new(url)
 }
 
-fn es_error_de_red(error: &ErrorApi) -> bool {
-    error.status().is_none()
+fn es_error_de_red(status: Option<u16>) -> bool {
+    status.is_none()
 }
 
 fn iniciar_sesion_local(
@@ -66,7 +66,7 @@ pub async fn iniciar_sesion(
         .await
     {
         Ok(sesion) => sesion,
-        Err(error) if es_error_de_red(&error) => {
+        Err(error) if es_error_de_red(error.status().map(|status| status.as_u16())) => {
             // Sin conexión solo se admite un inicio de sesión previo en este
             // dispositivo. El token anterior no sirve para otro perfil.
             borrar_token(&app)?;
@@ -98,7 +98,7 @@ pub async fn iniciar_sesion(
                 .guardar_sesion_vencida(false)?;
             Ok(usuario)
         }
-        Err(error) if es_error_de_red(&error) => {
+        Err(error) if es_error_de_red(error.status().map(|status| status.as_u16())) => {
             borrar_token(&app)?;
             iniciar_sesion_local(
                 repo_perfiles.inner(),
@@ -140,9 +140,11 @@ pub async fn obtener_perfil(
             repo_perfiles.cerrar_sesion_local()?;
             Err("Tu sesión venció, inicia sesión de nuevo.".to_string())
         }
-        Err(error) if es_error_de_red(&error) => repo_perfiles
-            .perfil_local_autenticado()?
-            .ok_or_else(|| error.mensaje_ui()),
+        Err(error) if es_error_de_red(error.status().map(|status| status.as_u16())) => {
+            repo_perfiles
+                .perfil_local_autenticado()?
+                .ok_or_else(|| error.mensaje_ui())
+        }
         Err(error) => Err(error.mensaje_ui()),
     }
 }
@@ -226,4 +228,16 @@ pub fn cerrar_sesion(
 ) -> Result<(), String> {
     repo_perfiles.cerrar_sesion_local()?;
     borrar_token(&app)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::es_error_de_red;
+
+    #[test]
+    fn un_401_no_habilita_el_fallback_de_credenciales_locales() {
+        assert!(es_error_de_red(None));
+        assert!(!es_error_de_red(Some(401)));
+        assert!(!es_error_de_red(Some(400)));
+    }
 }

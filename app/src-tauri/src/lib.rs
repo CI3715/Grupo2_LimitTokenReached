@@ -15,6 +15,18 @@ use infraestructura::{
 };
 use tauri::Manager;
 
+fn preparar_sesion_al_inicio(
+    repo_perfiles: &RepositorioPerfilesSqlite,
+    borrar_token: impl FnOnce() -> Result<(), String>,
+) -> Result<(), String> {
+    if !repo_perfiles.preparar_inicio()? {
+        if let Err(error) = borrar_token() {
+            log::warn!("No se pudo borrar la sesión persistida al iniciar: {error}");
+        }
+    }
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -81,11 +93,9 @@ pub fn run() {
             let repo_perfiles = RepositorioPerfilesSqlite::new(conn_perfiles);
             // Sin persistencia explícita, cada arranque vuelve al perfil
             // default y descarta la sesión guardada.
-            if !repo_perfiles.preparar_inicio()? {
-                if let Err(error) = comandos::sesion::borrar_token(app.handle()) {
-                    log::warn!("No se pudo borrar la sesión persistida al iniciar: {error}");
-                }
-            }
+            preparar_sesion_al_inicio(&repo_perfiles, || {
+                comandos::sesion::borrar_token(app.handle())
+            })?;
             app.manage(repo_perfiles);
 
             let state_cola: Box<dyn RepositorioColaGastos> =
@@ -180,4 +190,115 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("error al iniciar la aplicación");
+}
+
+#[cfg(test)]
+mod tests {
+    use std::{
+        cell::Cell,
+        path::{Path, PathBuf},
+        time::{SystemTime, UNIX_EPOCH},
+    };
+
+    use aplicacion::puertos::RepositorioPreferencias;
+    use infraestructura::{
+        RepositorioPerfilesSqlite, RepositorioPreferenciasSqlite, UsuarioHttp, bd,
+    };
+
+    use super::preparar_sesion_al_inicio;
+
+    fn ruta_temporal() -> PathBuf {
+        let nonce = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        std::env::temp_dir().join(format!("perfiles-inicio-{}-{nonce}.db", std::process::id()))
+    }
+
+    fn usuario_demo() -> UsuarioHttp {
+        UsuarioHttp {
+            id: "auth-inicio".to_string(),
+            nombre_usuario: "ana".to_string(),
+            nombre_visible: "Ana".to_string(),
+            correo: "ana@example.com".to_string(),
+            fecha_alta: "2026-12-01T00:00:00Z".to_string(),
+        }
+    }
+
+    fn limpiar_base(ruta: &Path) {
+        let _ = std::fs::remove_file(ruta);
+        for extension in ["-wal", "-shm"] {
+            let mut sidecar = ruta.as_os_str().to_os_string();
+            sidecar.push(extension);
+            let _ = std::fs::remove_file(PathBuf::from(sidecar));
+        }
+    }
+
+    #[test]
+    fn inicio_sin_persistencia_restaura_perfil_default_y_borra_token() {
+        let ruta = ruta_temporal();
+        let repo_perfiles = RepositorioPerfilesSqlite::new(bd::abrir(&ruta).unwrap());
+        let repo_preferencias = RepositorioPreferenciasSqlite::new(bd::abrir(&ruta).unwrap());
+        let perfil_id = repo_perfiles
+            .guardar_sesion(&usuario_demo(), "clave-de-prueba")
+            .unwrap();
+        assert_eq!(
+            repo_perfiles.obtener_perfil_activo().unwrap(),
+            Some(perfil_id)
+        );
+        let token_presente = Cell::new(true);
+
+        preparar_sesion_al_inicio(&repo_perfiles, || {
+            token_presente.set(false);
+            Ok(())
+        })
+        .unwrap();
+
+        assert!(!token_presente.get());
+        assert_eq!(
+            repo_perfiles.obtener_perfil_activo().unwrap().as_deref(),
+            Some(bd::PERFIL_LEGADO_ID)
+        );
+        assert!(repo_perfiles.perfil_local_autenticado().unwrap().is_none());
+        assert!(!repo_preferencias.obtener_persistir_sesion().unwrap());
+        drop(repo_preferencias);
+        drop(repo_perfiles);
+        limpiar_base(&ruta);
+    }
+
+    #[test]
+    fn inicio_con_persistencia_conserva_perfil_sesion_y_token() {
+        let ruta = ruta_temporal();
+        let repo_perfiles = RepositorioPerfilesSqlite::new(bd::abrir(&ruta).unwrap());
+        let repo_preferencias = RepositorioPreferenciasSqlite::new(bd::abrir(&ruta).unwrap());
+        repo_preferencias.guardar_persistir_sesion(true).unwrap();
+        let perfil_id = repo_perfiles
+            .guardar_sesion(&usuario_demo(), "clave-de-prueba")
+            .unwrap();
+        let token_presente = Cell::new(true);
+
+        preparar_sesion_al_inicio(&repo_perfiles, || {
+            token_presente.set(false);
+            Ok(())
+        })
+        .unwrap();
+
+        assert!(token_presente.get());
+        assert_eq!(
+            repo_perfiles.obtener_perfil_activo().unwrap(),
+            Some(perfil_id)
+        );
+        assert_eq!(
+            repo_perfiles
+                .perfil_local_autenticado()
+                .unwrap()
+                .unwrap()
+                .correo,
+            "ana@example.com"
+        );
+        assert!(repo_preferencias.obtener_persistir_sesion().unwrap());
+        drop(repo_preferencias);
+        drop(repo_perfiles);
+        limpiar_base(&ruta);
+    }
 }
