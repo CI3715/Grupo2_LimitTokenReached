@@ -91,49 +91,11 @@ impl RepositorioCategorias for RepositorioCategoriasSqlite {
     }
 
     fn listar_dtos(&self) -> Result<Vec<CategoriaDTO>, String> {
-        let conexion = self.conexion.lock().map_err(|e| e.to_string())?;
-        let perfil_id = bd::exigir_perfil_activo(&conexion)?;
-        let mut consulta = conexion
-            .prepare(
-                "SELECT c.id, c.nombre, c.tipo, c.padre_id, c.archivada, c.creada_en
-                 FROM categoria c
-                 LEFT JOIN categoria_propietario cp ON cp.categoria_id = c.id
-                 WHERE c.archivada = 0
-                   AND (cp.perfil_id IS NULL OR cp.perfil_id = ?1)
-                 ORDER BY c.tipo, c.nombre",
-            )
-            .map_err(|e| e.to_string())?;
-        let filas = consulta
-            .query_map([&perfil_id], |fila| {
-                let tipo: String = fila.get(2)?;
-                Ok((
-                    fila.get::<_, String>(0)?,
-                    fila.get::<_, String>(1)?,
-                    tipo,
-                    fila.get::<_, Option<String>>(3)?,
-                    fila.get::<_, i64>(4)? != 0,
-                    fila.get::<_, String>(5)?,
-                ))
-            })
-            .map_err(|e| e.to_string())?;
-        filas
-            .map(|fila| {
-                let (id, nombre, tipo, padre_id, archivada, creada_en) =
-                    fila.map_err(|e| e.to_string())?;
-                Ok(CategoriaDTO {
-                    id,
-                    nombre,
-                    tipo: match tipo.as_str() {
-                        "Gasto" => TipoCategoriaDTO::Gasto,
-                        "Ingreso" => TipoCategoriaDTO::Ingreso,
-                        _ => return Err(format!("Tipo de categoría inválido: {tipo}")),
-                    },
-                    padre_id,
-                    archivada,
-                    creada_en,
-                })
-            })
-            .collect()
+        self.listar_dtos_filtrados(false)
+    }
+
+    fn listar_dtos_incluyendo_archivadas(&self) -> Result<Vec<CategoriaDTO>, String> {
+        self.listar_dtos_filtrados(true)
     }
 
     fn guardar_categoria(&self, categoria: &Categoria) -> Result<CategoriaDTO, String> {
@@ -198,5 +160,59 @@ impl RepositorioCategorias for RepositorioCategoriasSqlite {
             archivada: false,
             creada_en,
         })
+    }
+}
+
+impl RepositorioCategoriasSqlite {
+    fn listar_dtos_filtrados(&self, incluir_archivadas: bool) -> Result<Vec<CategoriaDTO>, String> {
+        let conexion = self.conexion.lock().map_err(|e| e.to_string())?;
+        let perfil_id = bd::exigir_perfil_activo(&conexion)?;
+        let filtro_archivo = if incluir_archivadas {
+            ""
+        } else {
+            "AND c.archivada = 0"
+        };
+        let consulta_sql = format!(
+            "SELECT c.id, c.nombre, c.tipo, c.padre_id, c.archivada, c.creada_en
+             FROM categoria c
+             LEFT JOIN categoria_propietario cp ON cp.categoria_id = c.id
+             WHERE (cp.perfil_id IS NULL OR cp.perfil_id = ?1)
+               {filtro_archivo}
+             ORDER BY c.tipo, c.padre_id, c.nombre"
+        );
+        let mut consulta = conexion
+            .prepare(&consulta_sql)
+            .map_err(|e| e.to_string())?;
+        let filas = consulta
+            .query_map([&perfil_id], |fila| {
+                let tipo: String = fila.get(2)?;
+                Ok((
+                    fila.get::<_, String>(0)?,
+                    fila.get::<_, String>(1)?,
+                    tipo,
+                    fila.get::<_, Option<String>>(3)?,
+                    fila.get::<_, i64>(4)? != 0,
+                    fila.get::<_, String>(5)?,
+                ))
+            })
+            .map_err(|e| e.to_string())?;
+        filas
+            .map(|fila| {
+                let (id, nombre, tipo, padre_id, archivada, creada_en) =
+                    fila.map_err(|e| e.to_string())?;
+                Ok(CategoriaDTO {
+                    id,
+                    nombre,
+                    tipo: match tipo.as_str() {
+                        "Gasto" => TipoCategoriaDTO::Gasto,
+                        "Ingreso" => TipoCategoriaDTO::Ingreso,
+                        _ => return Err(format!("Tipo de categoría inválido: {tipo}")),
+                    },
+                    padre_id,
+                    archivada,
+                    creada_en,
+                })
+            })
+            .collect()
     }
 }

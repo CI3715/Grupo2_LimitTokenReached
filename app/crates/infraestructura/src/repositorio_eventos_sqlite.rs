@@ -2,6 +2,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::Mutex;
 
 use aplicacion::puertos::{ReporteIntegridad, RepositorioEventos};
+use chrono::NaiveDate;
 use dominio::libro::{EventoLibro, EventoRechazado, ResumenFusion, evaluar_fusion_lote};
 use rusqlite::{Connection, Transaction, params};
 use rust_decimal::Decimal;
@@ -181,6 +182,8 @@ impl RepositorioEventosSqlite {
             .map_err(|e| e.to_string())?;
         tx.execute("DELETE FROM movimiento", [])
             .map_err(|e| e.to_string())?;
+        tx.execute("DELETE FROM presupuesto_evento", [])
+            .map_err(|e| e.to_string())?;
         tx.execute("DELETE FROM cuenta", [])
             .map_err(|e| e.to_string())?;
 
@@ -190,6 +193,7 @@ impl RepositorioEventosSqlite {
         // 1. Catálogos primero: monedas y categorías deben existir antes de
         //    proyectar tasas, cuentas y movimientos que las referencian.
         let mut eventos_tasa: Vec<(&EventoLibro, Value)> = Vec::new();
+        let mut eventos_presupuesto: Vec<(&EventoLibro, Value)> = Vec::new();
         for ev in &eventos {
             let datos: Value = serde_json::from_str(&ev.datos_canonicos)
                 .map_err(|e| format!("Evento {} corrupto: {e}", ev.id))?;
@@ -244,6 +248,9 @@ impl RepositorioEventosSqlite {
                 "TasaRegistrada" | "TasaEliminada" => {
                     eventos_tasa.push((ev, datos));
                 }
+                "PresupuestoDefinido" | "PresupuestoEliminado" => {
+                    eventos_presupuesto.push((ev, datos));
+                }
                 _ => {}
             }
         }
@@ -286,6 +293,119 @@ impl RepositorioEventosSqlite {
                         params![tasa_id],
                     )
                     .map_err(|e| format!("Error proyectando TasaEliminada {}: {e}", ev.id))?;
+                }
+                _ => {}
+            }
+        }
+
+        for (ev, datos) in eventos_presupuesto {
+            let categoria_id = datos["categoria_id"]
+                .as_str()
+                .ok_or_else(|| format!("{} {} sin categoria_id", ev.tipo, ev.id))?;
+            let mes = datos["mes"]
+                .as_str()
+                .ok_or_else(|| format!("{} {} sin mes", ev.tipo, ev.id))?;
+            let fecha_mes = NaiveDate::parse_from_str(&format!("{mes}-01"), "%Y-%m-%d")
+                .map_err(|_| format!("{} {} con mes inválido", ev.tipo, ev.id))?;
+            if fecha_mes.format("%Y-%m").to_string() != mes {
+                return Err(format!("{} {} con mes inválido", ev.tipo, ev.id));
+            }
+            let perfil_id = crate::bd::perfil_de_evento(tx, &ev.id)?;
+            if !crate::bd::categoria_visible_para_perfil(tx, categoria_id, &perfil_id)
+                .map_err(|e| e.to_string())?
+            {
+                return Err(format!(
+                    "{} {} usa una categoría de otro perfil.",
+                    ev.tipo, ev.id
+                ));
+            }
+            let tipo_categoria: String = tx
+                .query_row(
+                    "SELECT tipo FROM categoria WHERE id = ?1",
+                    [categoria_id],
+                    |fila| fila.get(0),
+                )
+                .map_err(|_| {
+                    format!("{} {} referencia una categoría inexistente", ev.tipo, ev.id)
+                })?;
+            if tipo_categoria != "Gasto" {
+                return Err(format!(
+                    "{} {} requiere una categoría de gasto",
+                    ev.tipo, ev.id
+                ));
+            }
+
+            match ev.tipo.as_str() {
+                "PresupuestoDefinido" => {
+                    let limite = datos["limite"]
+                        .as_i64()
+                        .filter(|limite| *limite > 0)
+                        .ok_or_else(|| {
+                            format!("PresupuestoDefinido {} con límite inválido", ev.id)
+                        })?;
+                    let umbral = datos["umbral_porcentaje"]
+                        .as_u64()
+                        .filter(|umbral| (1..=99).contains(umbral))
+                        .ok_or_else(|| {
+                            format!("PresupuestoDefinido {} con umbral inválido", ev.id)
+                        })?;
+                    let moneda_base = datos["moneda_base"]
+                        .as_str()
+                        .ok_or_else(|| {
+                            format!("PresupuestoDefinido {} sin moneda_base", ev.id)
+                        })?;
+                    let moneda_existe: bool = tx
+                        .query_row(
+                            "SELECT EXISTS(SELECT 1 FROM moneda WHERE codigo = ?1)",
+                            [moneda_base],
+                            |fila| fila.get(0),
+                        )
+                        .map_err(|e| e.to_string())?;
+                    if !moneda_existe {
+                        return Err(format!(
+                            "PresupuestoDefinido {} referencia una moneda inexistente",
+                            ev.id
+                        ));
+                    }
+                    tx.execute(
+                        "INSERT INTO presupuesto_evento
+                         (evento_id, perfil_id, categoria_id, mes, accion, limite,
+                          umbral_porcentaje, moneda_base, registrado_en, dispositivo)
+                         VALUES (?1, ?2, ?3, ?4, 'definir', ?5, ?6, ?7, ?8, ?9)",
+                        params![
+                            ev.id,
+                            perfil_id,
+                            categoria_id,
+                            mes,
+                            limite,
+                            umbral,
+                            moneda_base,
+                            ev.registrado_en,
+                            ev.dispositivo,
+                        ],
+                    )
+                    .map_err(|e| {
+                        format!("Error proyectando PresupuestoDefinido {}: {e}", ev.id)
+                    })?;
+                }
+                "PresupuestoEliminado" => {
+                    tx.execute(
+                        "INSERT INTO presupuesto_evento
+                         (evento_id, perfil_id, categoria_id, mes, accion, limite,
+                          umbral_porcentaje, moneda_base, registrado_en, dispositivo)
+                         VALUES (?1, ?2, ?3, ?4, 'eliminar', NULL, NULL, NULL, ?5, ?6)",
+                        params![
+                            ev.id,
+                            perfil_id,
+                            categoria_id,
+                            mes,
+                            ev.registrado_en,
+                            ev.dispositivo,
+                        ],
+                    )
+                    .map_err(|e| {
+                        format!("Error proyectando PresupuestoEliminado {}: {e}", ev.id)
+                    })?;
                 }
                 _ => {}
             }

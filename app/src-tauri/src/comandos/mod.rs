@@ -4,6 +4,7 @@ pub mod cuentas;
 pub mod moneda;
 pub mod movimientos;
 pub mod patrimonio;
+pub mod presupuestos;
 pub mod ping;
 pub mod preferencias;
 pub mod previsualizacion;

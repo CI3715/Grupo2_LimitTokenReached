@@ -7,7 +7,11 @@ import { useAccountMovements } from "@/features/movements/useAccountMovements";
 import { useMovementCategories } from "@/features/movements/useMovementCategories";
 import { useAuthSession } from "@/features/auth/useAuthSession";
 import { AccountDetail } from "@/components/accounts/account-detail";
-import { registerMovementFromForm } from "@/features/movements/register-movement";
+import {
+  checkBudgetWarning,
+  registerMovementFromForm,
+  suggestCategoryFromHistory,
+} from "@/features/movements/register-movement";
 import { correctMovementFromForm } from "@/features/movements/correct-movement";
 import { createCategory } from "@/services/createCategory";
 import "./account.css";
@@ -44,9 +48,12 @@ function AccountDetailContent() {
       onCloseMovementForm={() => setFormOpen(false)}
       onMovementRegistered={async () => {
         await Promise.all([refreshMovements(), refreshAccounts()]);
-        setFormOpen(false);
       }}
       onRegister={registerMovementFromForm}
+      onSuggestCategory={(note) =>
+        Promise.resolve(suggestCategoryFromHistory(note, movements, categories))
+      }
+      onCheckBudget={checkBudgetWarning}
       onCorrect={correctMovementFromForm}
       categories={categories}
       categoriesLoading={categoriesLoading}

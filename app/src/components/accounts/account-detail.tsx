@@ -5,7 +5,7 @@ import { useState } from "react";
 import Decimal from "decimal.js";
 import { minorUnits } from "@/types/account-money";
 import type { Account, Currency } from "@/types/accounts";
-import type { MovimientoDTO } from "@/types/movements";
+import type { MovimientoDTO, MovementCategorySuggestion } from "@/types/movements";
 import { MovementForm } from "@/components/movements/movement-form";
 import { CorrectionMovementForm } from "@/components/movements/CorrectionMovementForm";
 import { AccountsSidebar } from "@/components/accounts/accounts-sidebar";
@@ -36,6 +36,8 @@ export function AccountDetail({
   onCloseMovementForm,
   onMovementRegistered,
   onRegister,
+  onSuggestCategory,
+  onCheckBudget,
   onCorrect,
   categories,
   categoriesLoading,
@@ -54,6 +56,8 @@ export function AccountDetail({
   onCloseMovementForm: () => void;
   onMovementRegistered: (movement: MovimientoDTO) => void | Promise<void>;
   onRegister: (request: RegistrarMovimientoRequest) => Promise<MovementResponse>;
+  onSuggestCategory: (note: string) => Promise<MovementCategorySuggestion | null>;
+  onCheckBudget: (date: string, categoryId: string) => Promise<string | null>;
   onCorrect: (request: CorregirMovimientoRequest) => Promise<MovementResponse>;
   categories: CategoriaDTO[];
   categoriesLoading: boolean;
@@ -117,6 +121,8 @@ export function AccountDetail({
                   onRetryCategories={onRetryCategories}
                   onCreateCategory={onCreateCategory}
                   onRegister={onRegister}
+                  onSuggestCategory={onSuggestCategory}
+                  onCheckBudget={onCheckBudget}
                   onCancel={onCloseMovementForm}
                   onRegistered={onMovementRegistered}
                 />

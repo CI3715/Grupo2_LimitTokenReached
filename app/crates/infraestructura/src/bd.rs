@@ -22,6 +22,7 @@ const MIGRACIONES: &[&str] = &[
     include_str!("../migrations/013_montos_enteros_escalados.sql"),
     include_str!("../migrations/014_eventos_y_dispositivo.sql"),
     include_str!("../migrations/015_perfiles_locales.sql"),
+    include_str!("../migrations/016_presupuestos.sql"),
 ];
 
 pub struct BaseDatos(pub Mutex<Connection>);

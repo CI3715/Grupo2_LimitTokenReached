@@ -4,6 +4,7 @@ use aplicacion::puertos::{
     CifradorRespaldo, ClienteSocial, Reloj, RepositorioCategorias, RepositorioColaGastos,
     RepositorioCuentas, RepositorioEventos, RepositorioMonedas, RepositorioMovimientos,
     RepositorioPatrimonio, RepositorioPreferencias, RepositorioSincronizacion, RepositorioTasas,
+    RepositorioPresupuestos,
     SerializadorLibro,
 };
 use infraestructura::{
@@ -11,7 +12,7 @@ use infraestructura::{
     RepositorioColaGastosSqlite, RepositorioCuentasSqlite, RepositorioEventosSqlite,
     RepositorioMonedasSqlite, RepositorioMovimientosSqlite, RepositorioPatrimonioSqlite,
     RepositorioPerfilesSqlite, RepositorioPreferenciasSqlite, RepositorioSincronizacionSqlite,
-    RepositorioTasasSqlite, SerializadorLibroPlano, bd,
+    RepositorioPresupuestosSqlite, RepositorioTasasSqlite, SerializadorLibroPlano, bd,
 };
 use tauri::Manager;
 
@@ -32,6 +33,7 @@ pub fn run() {
             let conn_tasas = bd::abrir(&ruta_db)?;
             let conn_patrimonio = bd::abrir(&ruta_db)?;
             let conn_preferencias = bd::abrir(&ruta_db)?;
+            let conn_presupuestos = bd::abrir(&ruta_db)?;
             let conn_sincronizacion = bd::abrir(&ruta_db)?;
             let conn_cola = bd::abrir(&ruta_db)?;
             let conn_perfiles = bd::abrir(&ruta_db)?;
@@ -68,6 +70,10 @@ pub fn run() {
             let state_preferencias: Box<dyn RepositorioPreferencias> =
                 Box::new(RepositorioPreferenciasSqlite::new(conn_preferencias));
             app.manage(state_preferencias);
+
+            let state_presupuestos: Box<dyn RepositorioPresupuestos> =
+                Box::new(RepositorioPresupuestosSqlite::new(conn_presupuestos));
+            app.manage(state_presupuestos);
 
             let state_sincronizacion: Box<dyn RepositorioSincronizacion> =
                 Box::new(RepositorioSincronizacionSqlite::new(conn_sincronizacion));
@@ -145,8 +151,14 @@ pub fn run() {
             comandos::tasas::listar_historial_tasas,
             comandos::patrimonio::consultar_patrimonio,
             comandos::preferencias::cambiar_moneda_base,
+            comandos::preferencias::consultar_moneda_base,
             comandos::categorias::crear_categoria,
             comandos::categorias::listar_categorias,
+            comandos::presupuestos::definir_presupuesto,
+            comandos::presupuestos::eliminar_presupuesto,
+            comandos::presupuestos::listar_presupuestos,
+            comandos::presupuestos::consultar_avances_presupuestos,
+            comandos::presupuestos::consultar_reporte_gasto_categorias,
             comandos::moneda::eliminar_moneda,
             comandos::previsualizacion::previsualizar_division,
             comandos::respaldo::exportar_libro,

@@ -14,6 +14,7 @@ export function AccountsSidebar({
     | "accounts"
     | "connection"
     | "patrimonio"
+    | "presupuestos"
     | "tasas"
     | "monedas"
     | "auth"
@@ -82,6 +83,14 @@ export function AccountsSidebar({
             onClick={() => setOpen(false)}
           >
             <span aria-hidden="true">🏛️</span> Patrimonio
+          </Link>
+          <Link
+            href="/presupuestos/"
+            aria-current={active === "presupuestos" ? "page" : undefined}
+            className={active === "presupuestos" ? "nav-current" : undefined}
+            onClick={() => setOpen(false)}
+          >
+            <span aria-hidden="true">▤</span> Presupuestos
           </Link>
           <Link
             href="/tasas/"

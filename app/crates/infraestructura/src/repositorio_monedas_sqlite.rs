@@ -58,6 +58,9 @@ impl RepositorioMonedas for RepositorioMonedasSqlite {
                     SELECT 1 FROM meta
                     WHERE clave = 'moneda_base' AND valor = ?1
                 )
+                OR EXISTS(
+                    SELECT 1 FROM presupuesto_evento WHERE moneda_base = ?1
+                )
             ",
                 [codigo],
                 |fila| fila.get(0),
@@ -66,7 +69,7 @@ impl RepositorioMonedas for RepositorioMonedasSqlite {
 
         if tiene_dependencias != 0 {
             return Err(format!(
-                "No se puede eliminar la moneda '{codigo}' porque una cuenta, una tasa o la moneda base la está utilizando."
+                "No se puede eliminar la moneda '{codigo}' porque una cuenta, una tasa o la moneda base la está utilizando, o porque está asociada a un presupuesto."
             ));
         }
 

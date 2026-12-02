@@ -55,8 +55,10 @@ pub use social::{
 };
 pub use tasa::{EliminarTasaRequest, RegistrarTasaRequest, TasaDTO};
 pub use presupuesto::{
-    DefinirPresupuestoRequest, EliminarPresupuestoRequest, EstadoPresupuesto, PresupuestoDTO,
-    ReporteAvanceDTO,
+    ConsultarReporteCategoriasRequest, DefinirPresupuestoRequest,
+    EliminarPresupuestoRequest, EstadoPresupuesto, GastoCategoriaDTO,
+    GastoSubcategoriaDTO, PresupuestoDTO, ReporteAvanceDTO,
+    ReporteGastoCategoriasDTO, TasaFaltantePresupuestoDTO,
 };
 pub use sugerencia::{SugerenciaCategoriaDTO, SugerirCategoriaRequest};
 pub use errores_e9::ErrorValidacionE9;
