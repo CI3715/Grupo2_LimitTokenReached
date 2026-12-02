@@ -28,21 +28,21 @@ Ejemplo de una exportación con dos eventos (cada evento ocupa una línea):
 VERSION=1.0
 FECHA_EXPORTACION=2026-11-25T10:00:00Z
 TOTAL_EVENTOS=2
-CuentaCreada|00000000-0000-4000-8000-000000000001|2026-11-25T10:00:00Z|dispositivo-1|{"id":"cuenta-1","nombre":"Efectivo","tipo":"Efectivo","moneda_codigo":"USD","saldo_inicial":10000000000,"creada_en":"2026-11-25"}
-MovimientoRegistrado|00000000-0000-4000-8000-000000000002|2026-11-25T10:05:00Z|dispositivo-1|{"id":"movimiento-1","cuenta_id":"cuenta-1","tipo":"Gasto","monto":2000000000,"fecha":"2026-11-25","categoria_id":"categoria-1","nota":null}
+CuentaCreada|00000000-0000-4000-8000-000000000001|2026-11-25T10:00:00Z|dispositivo-1|{"id":"cuenta-1","nombre":"Efectivo","tipo":"Efectivo","moneda_codigo":"USD","saldo_inicial":"100.00","creada_en":"2026-11-25"}
+MovimientoRegistrado|00000000-0000-4000-8000-000000000002|2026-11-25T10:05:00Z|dispositivo-1|{"id":"movimiento-1","cuenta_id":"cuenta-1","tipo":"Gasto","monto":"20.00","fecha":"2026-11-25","categoria_id":"categoria-1","nota":null}
 ```
 
 ## 3. Tipos de eventos y datos
 
-Los nombres siguientes corresponden a los tipos que la proyección SQLite reconoce. La columna de datos muestra las claves JSON relevantes; los montos y valores decimales se representan como enteros multiplicados por 10^8 (i64) para mantener la precisión exacta sin errores de punto flotante (INV-03). Los campos adicionales pueden existir en eventos históricos.
+Los nombres siguientes corresponden a los tipos que la proyección SQLite reconoce. La columna de datos muestra las claves JSON relevantes; los montos de cuentas y movimientos y el valor de tasas se exportan como cadenas decimales. En `PresupuestoDefinido`, `limite` es un entero i64 multiplicado por 10^8. Esta distinción evita interpretar un límite como unidades monetarias completas (INV-03). Los campos adicionales pueden existir en eventos históricos.
 
 | `TIPO_EVENTO` | `DATOS_JSON` y comportamiento |
 | :--- | :--- |
-| `CuentaCreada` | `id`, `nombre`, `tipo`, `moneda_codigo`, `saldo_inicial` (i64), `creada_en`. Crea la cuenta y fija su saldo inicial. La proyección admite valores predeterminados para algunos campos históricos. |
+| `CuentaCreada` | `id`, `nombre`, `tipo`, `moneda_codigo`, `saldo_inicial` (cadena decimal), `creada_en`. Crea la cuenta y fija su saldo inicial. La proyección admite valores predeterminados para algunos campos históricos. |
 | `CuentaRenombrada` | `id`, `nombre`. Actualiza el nombre sin cambiar el saldo. |
 | `CuentaArchivada` | `id`. Marca la cuenta inactiva sin modificar su saldo. |
-| `MovimientoRegistrado` | `id`, `cuenta_id`, `tipo` (`Ingreso` o `Gasto`), `monto` (i64), `fecha`, `categoria_id`, `nota` (puede ser `null`). Un ingreso suma el monto; un gasto lo resta. |
-| `MovimientoCorregido` | `id`, `movimiento_original_id`, `cuenta_id`, `tipo_original`, `variacion_monto` (i64); `fecha` es opcional. La variación se suma para ingresos y se resta para gastos; puede ser negativa. Para históricos, la proyección admite `movimiento_id` como alternativa a `movimiento_original_id`. |
+| `MovimientoRegistrado` | `id`, `cuenta_id`, `tipo` (`Ingreso` o `Gasto`), `monto` (cadena decimal), `fecha`, `categoria_id`, `nota` (puede ser `null`). Un ingreso suma el monto; un gasto lo resta. |
+| `MovimientoCorregido` | `id`, `movimiento_original_id`, `cuenta_id`, `tipo_original`, `variacion_monto` (cadena decimal); `fecha` es opcional. La variación se suma para ingresos y se resta para gastos; puede ser negativa. Para históricos, la proyección admite `movimiento_id` como alternativa a `movimiento_original_id`. |
 | `GastoDeGrupoAplicado` | `id_evento`, `movimiento_id`, `grupo_id`, `gasto_id`. Registra la aplicación del gasto grupal; el efecto en dinero proviene del `MovimientoRegistrado` asociado, no de esta marca. |
 | `MonedaCreada` | `codigo`, `nombre`, `simbolo`, `decimales` (número entero); puede incluir `es_del_catalogo`. Actualiza el catálogo de monedas. |
 | `MonedaEliminada` | `codigo`. Elimina la moneda de la proyección del catálogo. |
@@ -53,7 +53,7 @@ Los nombres siguientes corresponden a los tipos que la proyección SQLite recono
 | `PresupuestoDefinido` | `categoria_id`, `mes` (`YYYY-MM`), `limite` (i64 escalado por 10^8), `umbral_porcentaje` (1-99), `moneda_base`. El ID está en `ID_EVENTO`. Cada definición o cambio crea un evento nuevo que rige desde `mes`. |
 | `PresupuestoModificado` | No se emite actualmente: un cambio se representa mediante otro `PresupuestoDefinido` con sus valores completos y mes de vigencia. |
 | `PresupuestoEliminado` | `categoria_id`, `mes` (`YYYY-MM`). Retira el límite desde ese mes; las consultas de meses anteriores conservan su historial. |
-| `TasaRegistrada` | `tasa_id`, `moneda_origen`, `moneda_destino`, `valor` (i64), `fecha`, `fuente`. Registra una tasa para conversiones, sin sumar dinero por sí sola al saldo de una cuenta. |
+| `TasaRegistrada` | `tasa_id`, `moneda_origen`, `moneda_destino`, `valor` (cadena decimal), `fecha`, `fuente`. Registra una tasa para conversiones, sin sumar dinero por sí sola al saldo de una cuenta. |
 | `TasaEliminada` | `tasa_id`. Marca la tasa como eliminada. |
 
 La proyección conserva los eventos de tipo desconocido en el historial, pero no les asigna un efecto en las proyecciones conocidas. El script independiente también acepta algunos alias históricos propios; eso no significa que la proyección SQLite traduzca esos alias.
