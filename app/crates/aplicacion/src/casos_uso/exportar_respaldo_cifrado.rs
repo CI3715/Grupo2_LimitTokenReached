@@ -9,7 +9,7 @@ fn ruta_temporal_atomica(destino: &Path) -> PathBuf {
     PathBuf::from(temp)
 }
 
-fn escribir_atomico(destino: &Path, bytes: &[u8]) -> Result<(), String> {
+pub(super) fn escribir_atomico(destino: &Path, bytes: &[u8]) -> Result<(), String> {
     if let Some(padre) = destino.parent()
         && !padre.as_os_str().is_empty()
     {
