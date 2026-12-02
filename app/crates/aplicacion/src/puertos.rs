@@ -185,11 +185,31 @@ pub trait RepositorioPreferencias: Send + Sync {
 pub trait RepositorioCategorias: Send + Sync {
     fn obtener_categorias(&self) -> Result<Vec<Categoria>, String>;
     fn listar_dtos(&self) -> Result<Vec<contrato::categoria::CategoriaDTO>, String>;
+    fn listar_dtos_incluyendo_archivadas(
+        &self,
+    ) -> Result<Vec<contrato::categoria::CategoriaDTO>, String>;
 
     fn guardar_categoria(
         &self,
         categoria: &Categoria,
     ) -> Result<contrato::categoria::CategoriaDTO, String>;
+}
+
+pub trait RepositorioPresupuestos: Send + Sync {
+    fn definir(
+        &self,
+        request: &contrato::presupuesto::DefinirPresupuestoRequest,
+        moneda_base: &str,
+    ) -> Result<contrato::presupuesto::PresupuestoDTO, String>;
+    fn eliminar(
+        &self,
+        request: &contrato::presupuesto::EliminarPresupuestoRequest,
+        mes: &str,
+    ) -> Result<(), String>;
+    fn obtener_para_mes(
+        &self,
+        mes: &str,
+    ) -> Result<Vec<contrato::presupuesto::PresupuestoDTO>, String>;
 }
 
 pub trait RepositorioMovimientos: Send + Sync {

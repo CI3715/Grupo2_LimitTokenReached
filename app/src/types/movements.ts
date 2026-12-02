@@ -10,6 +10,16 @@ export interface CategoriaDTO {
   id: string;
   nombre: string;
   tipo: TipoMovimientoDTO;
+  padre_id?: string | null;
+  archivada?: boolean;
+  creada_en?: string;
+}
+
+export interface MovementCategorySuggestion {
+  categoriaId: string;
+  categoriaNombre: string;
+  nota: string;
+  motivo: string;
 }
 
 export type RegistrarMovimientoRequest = RegisterMovementFormValues;

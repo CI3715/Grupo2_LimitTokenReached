@@ -3,6 +3,19 @@ use contrato::{error_validacion::ErrorValidacionDTO, moneda::CambiarMonedaBaseRe
 use tauri::State;
 
 #[tauri::command]
+pub async fn consultar_moneda_base(
+    repo_preferencias: State<'_, Box<dyn RepositorioPreferencias>>,
+) -> Result<String, ErrorValidacionDTO> {
+    repo_preferencias
+        .inner()
+        .obtener_moneda_base()
+        .map_err(|mensaje| ErrorValidacionDTO {
+            campo: "general".to_string(),
+            mensaje,
+        })
+}
+
+#[tauri::command]
 pub async fn cambiar_moneda_base(
     datos: CambiarMonedaBaseRequest,
     repo_preferencias: State<'_, Box<dyn RepositorioPreferencias>>,

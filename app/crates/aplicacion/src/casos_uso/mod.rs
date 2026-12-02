@@ -15,6 +15,7 @@ pub mod listar_historial_tasas;
 pub mod listar_monedas;
 pub mod obtener_historial_movimientos;
 pub mod previsualizar_division;
+pub mod presupuestos;
 pub mod procesar_cola_gastos;
 pub mod registrar_movimiento;
 pub mod registrar_tasa;
