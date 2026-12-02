@@ -3,16 +3,15 @@ pub mod comandos;
 use aplicacion::puertos::{
     CifradorRespaldo, ClienteSocial, Reloj, RepositorioCategorias, RepositorioColaGastos,
     RepositorioCuentas, RepositorioEventos, RepositorioMonedas, RepositorioMovimientos,
-    RepositorioPatrimonio, RepositorioPreferencias, RepositorioSincronizacion, RepositorioTasas,
-    RepositorioPresupuestos,
-    SerializadorLibro,
+    RepositorioPatrimonio, RepositorioPreferencias, RepositorioPresupuestos,
+    RepositorioSincronizacion, RepositorioTasas, SerializadorLibro,
 };
 use infraestructura::{
     CifradorRespaldoAesGcm, ClienteSocialHttp, RelojSistema, RepositorioCategoriasSqlite,
     RepositorioColaGastosSqlite, RepositorioCuentasSqlite, RepositorioEventosSqlite,
     RepositorioMonedasSqlite, RepositorioMovimientosSqlite, RepositorioPatrimonioSqlite,
-    RepositorioPerfilesSqlite, RepositorioPreferenciasSqlite, RepositorioSincronizacionSqlite,
-    RepositorioPresupuestosSqlite, RepositorioTasasSqlite, SerializadorLibroPlano, bd,
+    RepositorioPerfilesSqlite, RepositorioPreferenciasSqlite, RepositorioPresupuestosSqlite,
+    RepositorioSincronizacionSqlite, RepositorioTasasSqlite, SerializadorLibroPlano, bd,
 };
 use tauri::Manager;
 
@@ -80,6 +79,13 @@ pub fn run() {
             app.manage(state_sincronizacion);
 
             let repo_perfiles = RepositorioPerfilesSqlite::new(conn_perfiles);
+            // Sin persistencia explícita, cada arranque vuelve al perfil
+            // default y descarta la sesión guardada.
+            if !repo_perfiles.preparar_inicio()? {
+                if let Err(error) = comandos::sesion::borrar_token(app.handle()) {
+                    log::warn!("No se pudo borrar la sesión persistida al iniciar: {error}");
+                }
+            }
             app.manage(repo_perfiles);
 
             let state_cola: Box<dyn RepositorioColaGastos> =
@@ -119,6 +125,12 @@ pub fn run() {
             comandos::autenticacion::iniciar_sesion,
             comandos::autenticacion::obtener_perfil,
             comandos::autenticacion::obtener_perfil_local,
+            comandos::autenticacion::obtener_persistir_sesion,
+            comandos::autenticacion::guardar_persistir_sesion,
+            comandos::autenticacion::listar_cuentas_default,
+            comandos::autenticacion::hay_cuentas_default_pendientes,
+            comandos::autenticacion::omitir_cuentas_default,
+            comandos::autenticacion::adoptar_cuentas_default,
             comandos::autenticacion::hay_datos_heredados_pendientes,
             comandos::autenticacion::resolver_datos_heredados,
             comandos::autenticacion::cerrar_sesion,
