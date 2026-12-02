@@ -7,6 +7,20 @@
   margin-top: 32px;
   color: #61736b;
 }
+.profile-session-setting {
+  display: grid;
+  gap: 12px;
+  margin: 20px 0;
+  padding: 18px;
+  border: 1px solid #dce7e1;
+  border-radius: 12px;
+  background: #fff;
+}
+.profile-session-setting h2 {
+  margin: 0;
+  color: #344840;
+  font-size: 16px;
+}
 .profile-floating-actions {
   position: relative;
   display: flex;

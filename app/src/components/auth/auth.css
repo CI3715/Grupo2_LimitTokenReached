@@ -46,7 +46,7 @@
   font-size: 13px;
 }
 
-.form-stack .remember-session {
+.remember-session {
   display: flex;
   align-items: flex-start;
   gap: 9px;

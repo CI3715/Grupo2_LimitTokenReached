@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { UseFormReturn } from "react-hook-form";
 
 import { GlobalForm, FormField } from "@/components/forms";
+import { PersistirSesionCheckbox } from "@/components/auth/PersistirSesionCheckbox";
 import { loginSchema, type LoginFormValues } from "@/types/schemas";
 import "./auth.css";
 
@@ -60,22 +61,13 @@ export function LoginForm({
                 />
               )}
             </FormField>
-            <label className="remember-session">
-              <input
-                type="checkbox"
-                checked={persistirSesion}
-                disabled={cargandoPreferencia}
-                onChange={(event) =>
-                  onPersistirSesionChange(event.target.checked)
-                }
-              />
-              <span>Mantener sesión iniciada en este dispositivo</span>
-            </label>
-            {errorPreferencia && (
-              <p className="form-error" role="alert">
-                {errorPreferencia}
-              </p>
-            )}
+            <PersistirSesionCheckbox
+              id="login-persist-session"
+              checked={persistirSesion}
+              disabled={cargandoPreferencia}
+              error={errorPreferencia}
+              onChange={onPersistirSesionChange}
+            />
             {mensaje && (
               <p className="form-error" role="alert">
                 {mensaje}

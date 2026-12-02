@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { UseFormReturn } from "react-hook-form";
 
@@ -9,6 +10,7 @@ import { LoginForm } from "@/components/auth/LoginForm";
 import { GroupDetail } from "@/components/social/GroupDetail";
 import { CreateGroupForm } from "@/components/social/GroupForms";
 import { iniciarSesionDesdeFormulario } from "@/features/auth/login";
+import { usePersistirSesion } from "@/features/auth/usePersistirSesion";
 import { useAuthSession } from "@/features/auth/useAuthSession";
 import { useGroupSync } from "@/features/social/useGroupSync";
 import { useGroups } from "@/features/social/useGroups";
@@ -18,6 +20,7 @@ import type {
   GrupoDTO,
   RegistrarGastoRequestDTO,
 } from "@/types/social";
+import type { IniciarSesionRequest } from "@/types/autenticacion";
 import type { LoginFormValues } from "@/types/schemas";
 
 function GroupCard({
@@ -60,6 +63,13 @@ export function GroupsWorkspace() {
   const amistades = useSocial(Boolean(usuario));
   const router = useRouter();
   const [mensajeLogin, setMensajeLogin] = useState("");
+  const {
+    persistirSesion,
+    cargandoPreferencia,
+    guardandoPreferencia,
+    errorPreferencia,
+    cambiarPersistirSesion,
+  } = usePersistirSesion();
   const sync = useGroupSync(
     grupos.detalle?.id ?? null,
     grupos.detalle?.moneda ?? "",
@@ -79,8 +89,12 @@ export function GroupsWorkspace() {
     form: UseFormReturn<LoginFormValues>,
   ) {
     setMensajeLogin("");
+    const request: IniciarSesionRequest = {
+      ...datos,
+      persistir_sesion: persistirSesion,
+    };
     return iniciarSesionDesdeFormulario(
-      datos,
+      request,
       form,
       setMensajeLogin,
       () => {
@@ -132,7 +146,18 @@ export function GroupsWorkspace() {
                   <p>Inicia sesión para dividir gastos compartidos.</p>
                 </div>
               </header>
-              <LoginForm mensaje={mensajeLogin} onSubmit={enviarLogin} />
+              <LoginForm
+                mensaje={mensajeLogin}
+                persistirSesion={persistirSesion}
+                cargandoPreferencia={
+                  cargandoPreferencia || guardandoPreferencia
+                }
+                errorPreferencia={errorPreferencia}
+                onPersistirSesionChange={(valor) =>
+                  void cambiarPersistirSesion(valor)
+                }
+                onSubmit={enviarLogin}
+              />
             </section>
           ) : (
             <>
@@ -157,10 +182,35 @@ export function GroupsWorkspace() {
                 </button>
               </header>
 
-              {(grupos.error || amistades.error) && (
+              {grupos.error && (
                 <p className="group-page-error" role="alert">
-                  {grupos.error || amistades.error}
+                  {grupos.error}
                 </p>
+              )}
+              {amistades.error && (
+                <div className="group-page-error" role="alert">
+                  <p>
+                    {amistades.error}
+                    {amistades.requiereSesionOnline && (
+                      <>
+                        {" "}
+                        <Link href="/login?returnTo=%2Fgrupos%2F">
+                          Iniciar sesión ahora
+                        </Link>
+                      </>
+                    )}
+                  </p>
+                  <button
+                    className="account-secondary"
+                    type="button"
+                    onClick={() => void amistades.recargar()}
+                    disabled={amistades.cargando}
+                  >
+                    {amistades.cargando
+                      ? "Revisando conexión…"
+                      : "Reintentar carga"}
+                  </button>
+                </div>
               )}
 
               <div className="groups-layout">

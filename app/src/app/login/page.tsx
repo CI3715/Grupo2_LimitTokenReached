@@ -7,8 +7,8 @@ import type { UseFormReturn } from "react-hook-form";
 import { AccountsSidebar } from "@/components/accounts/accounts-sidebar";
 import { LoginForm } from "@/components/auth/LoginForm";
 import { iniciarSesionDesdeFormulario } from "@/features/auth/login";
+import { usePersistirSesion } from "@/features/auth/usePersistirSesion";
 import { useAuthSession } from "@/features/auth/useAuthSession";
-import { obtenerPersistirSesion } from "@/services/autenticacion";
 import type { IniciarSesionRequest } from "@/types/autenticacion";
 import type { LoginFormValues } from "@/types/schemas";
 
@@ -16,33 +16,13 @@ export default function LoginPage() {
   const { usuario } = useAuthSession();
   const router = useRouter();
   const [mensaje, setMensaje] = useState("");
-  const [persistirSesion, setPersistirSesion] = useState(false);
-  const [cargandoPreferencia, setCargandoPreferencia] = useState(true);
-  const [errorPreferencia, setErrorPreferencia] = useState("");
-
-  useEffect(() => {
-    let activo = true;
-    void obtenerPersistirSesion()
-      .then((valor) => {
-        if (activo) setPersistirSesion(valor);
-      })
-      .catch((error: unknown) => {
-        if (activo) {
-          setErrorPreferencia(
-            typeof error === "string"
-              ? error
-              : "No se pudo consultar la preferencia de sesión.",
-          );
-        }
-      })
-      .finally(() => {
-        if (activo) setCargandoPreferencia(false);
-      });
-
-    return () => {
-      activo = false;
-    };
-  }, []);
+  const {
+    persistirSesion,
+    cargandoPreferencia,
+    guardandoPreferencia,
+    errorPreferencia,
+    cambiarPersistirSesion,
+  } = usePersistirSesion();
 
   function enviar(
     datos: LoginFormValues,
@@ -59,7 +39,17 @@ export default function LoginPage() {
       setMensaje,
       () => {
         window.dispatchEvent(new Event("auth-session-changed"));
-        router.push("/");
+        const returnTo = new URLSearchParams(window.location.search).get(
+          "returnTo",
+        );
+        const destinosPermitidos = new Set([
+          "/perfil",
+          "/grupos",
+          "/grupos/",
+        ]);
+        router.push(
+          returnTo && destinosPermitidos.has(returnTo) ? returnTo : "/",
+        );
       },
     );
   }
@@ -72,9 +62,13 @@ export default function LoginPage() {
           <LoginForm
             mensaje={mensaje}
             persistirSesion={persistirSesion}
-            cargandoPreferencia={cargandoPreferencia}
+            cargandoPreferencia={
+              cargandoPreferencia || guardandoPreferencia
+            }
             errorPreferencia={errorPreferencia}
-            onPersistirSesionChange={setPersistirSesion}
+            onPersistirSesionChange={(valor) =>
+              void cambiarPersistirSesion(valor)
+            }
             onSubmit={enviar}
           />
         </main>

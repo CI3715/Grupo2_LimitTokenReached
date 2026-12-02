@@ -1,15 +1,19 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { FormEvent } from "react";
 import type { UseFormReturn } from "react-hook-form";
 
 import { AccountsSidebar } from "@/components/accounts/accounts-sidebar";
 import { LoginForm } from "@/components/auth/LoginForm";
+import { PersistirSesionCheckbox } from "@/components/auth/PersistirSesionCheckbox";
 import { iniciarSesionDesdeFormulario } from "@/features/auth/login";
+import { usePersistirSesion } from "@/features/auth/usePersistirSesion";
 import { useSocial } from "@/features/social/useSocial";
 import { useAuthSession } from "@/features/auth/useAuthSession";
+import type { IniciarSesionRequest } from "@/types/autenticacion";
 import type { LoginFormValues } from "@/types/schemas";
 import type { InvitacionAmistadDTO } from "@/types/social";
 import "./perfil.css";
@@ -21,11 +25,20 @@ export default function PerfilPage() {
     usuarioEncontrado,
     cargando: cargandoAmistades,
     error: errorSocial,
+    requiereSesionOnline,
+    recargar: recargarAmistades,
     buscar,
     invitar,
     responder,
     eliminar,
   } = useSocial(Boolean(usuario));
+  const {
+    persistirSesion,
+    cargandoPreferencia,
+    guardandoPreferencia,
+    errorPreferencia,
+    cambiarPersistirSesion,
+  } = usePersistirSesion();
   const router = useRouter();
   const [mostrarNotificaciones, setMostrarNotificaciones] = useState(false);
   const [busquedaAmigo, setBusquedaAmigo] = useState("");
@@ -51,8 +64,12 @@ export default function PerfilPage() {
     form: UseFormReturn<LoginFormValues>,
   ) {
     setMensajeLogin("");
+    const request: IniciarSesionRequest = {
+      ...datos,
+      persistir_sesion: persistirSesion,
+    };
     return iniciarSesionDesdeFormulario(
-      datos,
+      request,
       form,
       setMensajeLogin,
       () => {
@@ -84,7 +101,18 @@ export default function PerfilPage() {
         />
         <main className="accounts-workspace">
           {!usuario ? (
-            <LoginForm mensaje={mensajeLogin} onSubmit={enviarLogin} />
+            <LoginForm
+              mensaje={mensajeLogin}
+              persistirSesion={persistirSesion}
+              cargandoPreferencia={
+                cargandoPreferencia || guardandoPreferencia
+              }
+              errorPreferencia={errorPreferencia}
+              onPersistirSesionChange={(valor) =>
+                void cambiarPersistirSesion(valor)
+              }
+              onSubmit={enviarLogin}
+            />
           ) : (
             <>
               <header className="accounts-header tasas-header">
@@ -105,6 +133,26 @@ export default function PerfilPage() {
                   Cerrar sesión
                 </button>
               </header>
+
+              <section
+                className="profile-session-setting"
+                aria-labelledby="profile-session-setting-title"
+              >
+                <h2 id="profile-session-setting-title">
+                  Preferencias de sesión
+                </h2>
+                <PersistirSesionCheckbox
+                  id="profile-persist-session"
+                  checked={persistirSesion}
+                  disabled={
+                    cargandoPreferencia || guardandoPreferencia
+                  }
+                  error={errorPreferencia}
+                  onChange={(valor) =>
+                    void cambiarPersistirSesion(valor)
+                  }
+                />
+              </section>
 
               {cargando ? (
                 <p className="profile-loading" role="status">
@@ -250,20 +298,35 @@ export default function PerfilPage() {
                       <h2 id="friends-title">Amigos</h2>
                     </div>
                     {errorSocial && (
-                      <p className="profile-social-error" role="alert">
-                        {errorSocial}
-                      </p>
+                      <>
+                        <p className="profile-social-error" role="alert">
+                          {errorSocial}
+                          {requiereSesionOnline && (
+                            <>
+                              {" "}
+                              <Link href="/login?returnTo=%2Fperfil">
+                                Iniciar sesión ahora
+                              </Link>
+                            </>
+                          )}
+                        </p>
+                        <button
+                          className="account-secondary profile-retry"
+                          type="button"
+                          onClick={() => void recargarAmistades()}
+                          disabled={cargandoAmistades}
+                        >
+                          {cargandoAmistades
+                            ? "Revisando conexión…"
+                            : "Reintentar carga"}
+                        </button>
+                      </>
                     )}
                     {cargandoAmistades ? (
                       <p className="profile-loading" role="status">
                         Cargando amistades…
                       </p>
-                    ) : amistades.amigos.length === 0 ? (
-                      <div className="friends-empty">
-                        <p>Aún no tienes amigos.</p>
-                        <span>Cuando agregues amigos, aparecerán aquí.</span>
-                      </div>
-                    ) : (
+                    ) : amistades.amigos.length > 0 ? (
                       <div className="friends-list">
                         {amistades.amigos.map((amigo) => (
                           <article
@@ -283,6 +346,11 @@ export default function PerfilPage() {
                             </button>
                           </article>
                         ))}
+                      </div>
+                    ) : errorSocial ? null : (
+                      <div className="friends-empty">
+                        <p>Aún no tienes amigos.</p>
+                        <span>Cuando agregues amigos, aparecerán aquí.</span>
                       </div>
                     )}
                   </section>

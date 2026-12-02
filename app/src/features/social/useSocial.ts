@@ -31,17 +31,25 @@ export function useSocial(activo: boolean) {
     useState<UsuarioResumenDTO | null>(null);
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState("");
+  const [requiereSesionOnline, setRequiereSesionOnline] = useState(false);
 
   const cargarAmistades = useCallback(async () => {
     if (!activo) return;
     setCargando(true);
-    setError("");
     try {
       setAmistades(await listarAmistades());
+      setError("");
+      setRequiereSesionOnline(false);
     } catch (cause: unknown) {
-      console.error("No se pudieron cargar las amistades.", cause);
+      const faltaSesion = cause === "No hay una sesión iniciada.";
+      setRequiereSesionOnline(faltaSesion);
+      if (!faltaSesion) {
+        console.error("No se pudieron cargar las amistades.", cause);
+      }
       setError(
-        mensajeDeError(cause, "No se pudieron cargar las amistades."),
+        faltaSesion
+          ? "Inicia sesión con el servidor para cargar tus amistades."
+          : mensajeDeError(cause, "No se pudieron cargar las amistades."),
       );
     } finally {
       setCargando(false);
@@ -49,8 +57,21 @@ export function useSocial(activo: boolean) {
   }, [activo]);
 
   useEffect(() => {
-    void Promise.resolve().then(cargarAmistades);
-  }, [cargarAmistades]);
+    if (!activo) return;
+
+    const reintentarCarga = () => {
+      void cargarAmistades();
+    };
+    void Promise.resolve().then(reintentarCarga);
+    window.addEventListener("auth-session-changed", reintentarCarga);
+    window.addEventListener("online", reintentarCarga);
+    window.addEventListener("focus", reintentarCarga);
+    return () => {
+      window.removeEventListener("auth-session-changed", reintentarCarga);
+      window.removeEventListener("online", reintentarCarga);
+      window.removeEventListener("focus", reintentarCarga);
+    };
+  }, [activo, cargarAmistades]);
 
   async function buscar(nombreUsuario: string) {
     setError("");
@@ -118,6 +139,7 @@ export function useSocial(activo: boolean) {
     usuarioEncontrado,
     cargando,
     error,
+    requiereSesionOnline,
     buscar,
     invitar,
     responder,
