@@ -471,6 +471,8 @@ impl RepositorioMovimientos for RepositorioMovimientosSqlite {
                         "Gasto" => TipoCategoria::Gasto,
                         otro => return Err(format!("Tipo de categoría inválido: {otro}")),
                     },
+                    padre_id: None,
+                    archivada: false,
                 })
             })
             .collect()

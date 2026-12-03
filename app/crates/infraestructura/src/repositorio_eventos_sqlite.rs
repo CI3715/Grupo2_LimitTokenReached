@@ -4,7 +4,7 @@ use std::sync::Mutex;
 use aplicacion::puertos::{ReporteIntegridad, RepositorioEventos};
 use chrono::NaiveDate;
 use dominio::libro::{EventoLibro, EventoRechazado, ResumenFusion, evaluar_fusion_lote};
-use rusqlite::{Connection, Transaction, params};
+use rusqlite::{Connection, OptionalExtension, Transaction, params};
 use rust_decimal::Decimal;
 use rust_decimal::prelude::ToPrimitive;
 use serde_json::Value;
@@ -230,11 +230,45 @@ impl RepositorioEventosSqlite {
                     ) {
                         let perfil_evento = crate::bd::perfil_de_evento(tx, &ev.id)?;
                         let creada_en = datos["creada_en"].as_str().unwrap_or(&ev.registrado_en);
+                        let padre_id = datos["padre_id"].as_str();
+                        if let Some(padre_id) = padre_id {
+                            let padre: Option<(String, Option<String>, i64)> = tx
+                                .query_row(
+                                    "SELECT tipo, padre_id, archivada FROM categoria WHERE id = ?1",
+                                    [padre_id],
+                                    |fila| {
+                                        Ok((fila.get(0)?, fila.get(1)?, fila.get(2)?))
+                                    },
+                                )
+                                .optional()
+                                .map_err(|e| e.to_string())?;
+                            let Some((tipo_padre, padre_del_padre, archivada)) = padre else {
+                                return Err(format!(
+                                    "CategoriaCreada {} referencia una categoría padre inexistente",
+                                    ev.id
+                                ));
+                            };
+                            if tipo_padre != tipo
+                                || padre_del_padre.is_some()
+                                || archivada != 0
+                            {
+                                return Err(format!(
+                                    "CategoriaCreada {} viola las reglas de jerarquía",
+                                    ev.id
+                                ));
+                            }
+                        }
                         tx.execute(
-                            "INSERT OR REPLACE INTO categoria
-                             (id, nombre, tipo, archivada, creada_en)
-                             VALUES (?1, ?2, ?3, 0, ?4)",
-                            params![id, nombre, tipo, creada_en],
+                            "INSERT INTO categoria
+                             (id, nombre, tipo, padre_id, archivada, creada_en)
+                             VALUES (?1, ?2, ?3, ?4, 0, ?5)
+                             ON CONFLICT(id) DO UPDATE SET
+                                nombre = excluded.nombre,
+                                tipo = excluded.tipo,
+                                padre_id = excluded.padre_id,
+                                archivada = 0,
+                                creada_en = excluded.creada_en",
+                            params![id, nombre, tipo, padre_id, creada_en],
                         )
                         .map_err(|e| format!("Error proyectando CategoriaCreada {}: {e}", ev.id))?;
                         tx.execute(
@@ -243,6 +277,74 @@ impl RepositorioEventosSqlite {
                             params![id, perfil_evento],
                         )
                         .map_err(|e| e.to_string())?;
+                    }
+                }
+                "CategoriaRenombrada" => {
+                    if let (Some(id), Some(nuevo_nombre)) =
+                        (datos["id"].as_str(), datos["nuevo_nombre"].as_str())
+                    {
+                        tx.execute(
+                            "UPDATE categoria SET nombre = ?1 WHERE id = ?2",
+                            params![nuevo_nombre, id],
+                        )
+                        .map_err(|e| {
+                            format!("Error proyectando CategoriaRenombrada {}: {e}", ev.id)
+                        })?;
+                    }
+                }
+                "CategoriaArchivada" => {
+                    if let Some(id) = datos["id"].as_str() {
+                        tx.execute(
+                            "WITH RECURSIVE arbol(id) AS (
+                                SELECT ?1
+                                UNION ALL
+                                SELECT hija.id FROM categoria hija
+                                JOIN arbol padre ON hija.padre_id = padre.id
+                             )
+                             UPDATE categoria SET archivada = 1
+                             WHERE id IN (SELECT id FROM arbol)",
+                            [id],
+                        )
+                        .map_err(|e| {
+                            format!("Error proyectando CategoriaArchivada {}: {e}", ev.id)
+                        })?;
+                    }
+                }
+                "CategoriaEliminada" => {
+                    if let Some(id) = datos["id"].as_str() {
+                        let ids_descendentes: Vec<String> = {
+                            let mut consulta = tx
+                                .prepare(
+                                    "WITH RECURSIVE arbol(id, profundidad) AS (
+                                        SELECT ?1, 0
+                                        UNION ALL
+                                        SELECT hija.id, arbol.profundidad + 1
+                                        FROM categoria hija
+                                        JOIN arbol ON hija.padre_id = arbol.id
+                                     )
+                                     SELECT id FROM arbol ORDER BY profundidad DESC",
+                                )
+                                .map_err(|e| e.to_string())?;
+                            consulta
+                                .query_map([id], |fila| fila.get(0))
+                                .map_err(|e| e.to_string())?
+                                .collect::<Result<Vec<_>, _>>()
+                                .map_err(|e| e.to_string())?
+                        };
+                        for categoria_id in ids_descendentes {
+                            tx.execute(
+                                "DELETE FROM categoria_propietario WHERE categoria_id = ?1",
+                                [&categoria_id],
+                            )
+                            .map_err(|e| e.to_string())?;
+                            tx.execute(
+                                "DELETE FROM categoria WHERE id = ?1",
+                                [&categoria_id],
+                            )
+                            .map_err(|e| {
+                                format!("Error proyectando CategoriaEliminada {}: {e}", ev.id)
+                            })?;
+                        }
                     }
                 }
                 "TasaRegistrada" | "TasaEliminada" => {

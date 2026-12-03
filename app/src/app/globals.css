@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "./accounts-shared.css";
+@import "./theme.css";
 
 * {
   box-sizing: border-box;
@@ -9,8 +10,8 @@ html,
 body {
   margin: 0;
   min-height: 100%;
-  background: #e8edeb;
-  color-scheme: light;
+  background: var(--cc-page);
+  color-scheme: var(--cc-color-scheme);
 }
 
 body {
@@ -35,7 +36,7 @@ body {
   align-content: start;
   gap: 7px;
 
-  color: #344840;
+  color: var(--cc-form-label);
   font-size: 12px;
   font-weight: 600;
 }
@@ -48,10 +49,10 @@ textarea {
   min-height: 42px;
   margin-top: 4px;
   padding: 9px 12px;
-  border: 1px solid #ccd8d2;
+  border: 1px solid var(--cc-form-border);
   border-radius: 10px;
-  background: #fbfdfc;
-  color: #1b2926;
+  background: var(--cc-input);
+  color: var(--cc-text);
   font: inherit;
   font-weight: 400;
 }
@@ -59,18 +60,18 @@ textarea {
 input:not([type="radio"]):not([type="checkbox"]):focus,
 select:focus,
 textarea:focus {
-  border-color: #3b7165;
+  border-color: var(--cc-accent);
 }
 
 input[aria-invalid="true"],
 select[aria-invalid="true"],
 textarea[aria-invalid="true"] {
-  border-color: #b83b3b;
+  border-color: var(--cc-input-danger);
 }
 
 .form-stack small,
 .form-grid small {
-  color: #6c8176;
+  color: var(--cc-form-muted);
   font-weight: 400;
 }
 
@@ -82,7 +83,7 @@ textarea[aria-invalid="true"] {
 
 .form-error {
   margin: 4px 0;
-  color: #a52e2e !important;
+  color: var(--cc-danger) !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

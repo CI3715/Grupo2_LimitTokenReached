@@ -1,0 +1,327 @@
+:root {
+  --cc-color-scheme: light;
+  --cc-page: #e8edeb;
+  --cc-app: #f1f5f3;
+  --cc-surface: #ffffff;
+  --cc-surface-raised: #f6f8f7;
+  --cc-surface-muted: #eef3ef;
+  --cc-input: #fbfdfc;
+  --cc-text: #1b2926;
+  --cc-muted: #667c71;
+  --cc-form-label: #344840;
+  --cc-form-muted: #6c8176;
+  --cc-form-border: #ccd8d2;
+  --cc-input-danger: #b83b3b;
+  --cc-border: #dce5df;
+  --cc-accent: #3b7165;
+  --cc-accent-hover: #4a8174;
+  --cc-on-accent: #ffffff;
+  --cc-danger: #a52e2e;
+  --cc-danger-surface: #fff0ef;
+  --cc-warning: #76520d;
+  --cc-warning-surface: #fff6df;
+  --cc-success: #1e613c;
+  --cc-success-surface: #e8f5ed;
+}
+
+:root[data-theme="dark"] {
+  --cc-color-scheme: dark;
+  --cc-page: #101714;
+  --cc-app: #141d19;
+  --cc-surface: #1b2721;
+  --cc-surface-raised: #202e27;
+  --cc-surface-muted: #28372f;
+  --cc-input: #141e19;
+  --cc-text: #e6eee9;
+  --cc-muted: #b2c2b9;
+  --cc-form-label: #e6eee9;
+  --cc-form-muted: #b2c2b9;
+  --cc-form-border: #394b40;
+  --cc-input-danger: #ffb4a9;
+  --cc-border: #394b40;
+  --cc-accent: #67a48d;
+  --cc-accent-hover: #78b49d;
+  --cc-on-accent: #101914;
+  --cc-danger: #ffb4a9;
+  --cc-danger-surface: #3b2422;
+  --cc-warning: #f3d17c;
+  --cc-warning-surface: #3b301b;
+  --cc-success: #a8e1b9;
+  --cc-success-surface: #1d3828;
+}
+
+html,
+body,
+.accounts-page,
+.accounts-shell,
+.accounts-workspace,
+.accounts-sidebar {
+  transition:
+    background-color 220ms ease,
+    color 220ms ease,
+    border-color 220ms ease;
+}
+
+.accounts-page * {
+  transition:
+    background-color 220ms ease,
+    color 220ms ease,
+    border-color 220ms ease,
+    box-shadow 220ms ease,
+    fill 220ms ease,
+    stroke 220ms ease,
+    transform 220ms cubic-bezier(0.2, 0.75, 0.25, 1);
+}
+
+.accounts-sidebar {
+  transition:
+    transform 200ms ease,
+    background-color 220ms ease,
+    color 220ms ease,
+    border-color 220ms ease;
+}
+
+:root[data-theme="dark"] .accounts-page,
+:root[data-theme="dark"] .accounts-shell,
+:root[data-theme="dark"] .accounts-workspace {
+  background: var(--cc-app);
+  color: var(--cc-text);
+}
+
+:root[data-theme="dark"] .accounts-sidebar {
+  border-color: var(--cc-border);
+  background: var(--cc-surface);
+  color: var(--cc-text);
+}
+
+:root[data-theme="dark"] .accounts-page * {
+  border-color: var(--cc-border);
+  background: transparent;
+  color: var(--cc-text);
+}
+
+:root[data-theme="dark"] .accounts-page :is(
+  [class*="-card"],
+  [class*="-panel"],
+  [class*="-modal"],
+  [class*="-dialog"],
+  [class*="-item"]
+) {
+  border-color: var(--cc-border);
+  background-color: var(--cc-surface);
+  color: var(--cc-text);
+}
+
+:root[data-theme="dark"] .accounts-page :is(
+  h1,
+  h2,
+  h3,
+  h4,
+  p,
+  label,
+  span,
+  strong,
+  small,
+  li,
+  legend,
+  th,
+  td,
+  a,
+  button
+) {
+  color: var(--cc-text);
+}
+
+:root[data-theme="dark"] .accounts-page :is(
+  .accounts-header,
+  .accounts-header h1,
+  .accounts-header p,
+  .breadcrumb,
+  .eyebrow,
+  .accounts-brand,
+  .accounts-brand small,
+  .section-heading p,
+  .account-card,
+  .accounts-feedback,
+  .category-list-header p,
+  .budget-card header p,
+  .report-controls p,
+  .report-currency
+) {
+  color: var(--cc-muted);
+}
+
+:root[data-theme="dark"] .accounts-page input:not([type="radio"]):not([type="checkbox"]),
+:root[data-theme="dark"] .accounts-page select,
+:root[data-theme="dark"] .accounts-page textarea {
+  border-color: var(--cc-border);
+  background-color: var(--cc-input);
+  color: var(--cc-text);
+}
+
+:root[data-theme="dark"] .accounts-page :is(input, select, textarea):focus {
+  border-color: var(--cc-accent);
+  outline-color: var(--cc-accent);
+}
+
+:root[data-theme="dark"] .accounts-page :is(
+  .accounts-sidebar nav button,
+  .theme-toggle,
+  .account-secondary,
+  .sidebar-toggle,
+  .budgets-tabs button
+) {
+  background-color: var(--cc-surface-muted);
+  color: var(--cc-text);
+}
+
+:root[data-theme="dark"] .accounts-page :is(
+  .accounts-sidebar nav a:hover,
+  .theme-toggle:hover,
+  .account-secondary:hover:not(:disabled)
+) {
+  background-color: var(--cc-surface-raised);
+}
+
+:root[data-theme="dark"] .accounts-page :is(
+  .account-primary,
+  .accounts-sidebar nav .nav-current,
+  .rate-delete-confirm
+) {
+  background-color: var(--cc-accent);
+  color: var(--cc-on-accent);
+}
+
+:root[data-theme="dark"] .accounts-page :is(
+  .account-primary:hover:not(:disabled),
+  .accounts-sidebar nav .nav-current:hover
+) {
+  background-color: var(--cc-accent-hover);
+}
+
+:root[data-theme="dark"] .accounts-page :is(
+  .form-error,
+  .movement-error,
+  .budgets-error,
+  .categories-error,
+  .category-delete
+) {
+  color: var(--cc-danger);
+}
+
+:root[data-theme="dark"] .accounts-page :is(
+  .budgets-error,
+  .categories-error,
+  .movement-error[role="alert"]
+) {
+  background-color: var(--cc-danger-surface);
+}
+
+:root[data-theme="dark"] .accounts-page :is(
+  .budgets-notice,
+  .categories-notice,
+  .movement-success
+) {
+  background-color: var(--cc-success-surface);
+  color: var(--cc-success);
+}
+
+:root[data-theme="dark"] .accounts-page :is(
+  .budget-missing,
+  .movement-warning,
+  .category-duplicate-warning,
+  .floating-notice,
+  [class*="warning"]
+) {
+  background-color: var(--cc-warning-surface);
+  color: var(--cc-warning);
+}
+
+:root[data-theme="dark"] .accounts-page :is([class*="error"], [class*="danger"]) {
+  color: var(--cc-danger);
+}
+
+:root[data-theme="dark"] .accounts-page [class*="success"] {
+  background-color: var(--cc-success-surface);
+  color: var(--cc-success);
+}
+
+:root[data-theme="dark"] .accounts-page :is(
+  .accounts-header,
+  .sidebar-divider,
+  .budgets-tabs,
+  .report-subcategory,
+  .category-children
+) {
+  border-color: var(--cc-border);
+}
+
+:root[data-theme="dark"] .accounts-page :is(
+  .budget-progress,
+  .category-type,
+  .category-archived-label
+) {
+  background-color: var(--cc-surface-muted);
+}
+
+:root[data-theme="dark"] .accounts-page .budget-progress span {
+  background-color: #63bd85;
+}
+
+:root[data-theme="dark"] .accounts-page .budget-progress.is-near span {
+  background-color: #e3b24d;
+}
+
+:root[data-theme="dark"] .accounts-page .budget-progress.is-exceeded span {
+  background-color: #ed827a;
+}
+
+:root[data-theme="dark"] .accounts-page .rate-delete-overlay,
+:root[data-theme="dark"] .accounts-page .sidebar-backdrop {
+  background-color: rgb(0 0 0 / 55%);
+}
+
+:root[data-theme="dark"] .accounts-page .rate-delete-confirm {
+  border-color: var(--cc-danger);
+  background-color: var(--cc-danger);
+  color: var(--cc-on-accent);
+}
+
+:root[data-theme="dark"] .accounts-page .theme-toggle-icon {
+  color: var(--cc-accent);
+}
+
+:root[data-theme="dark"] .accounts-page .theme-toggle .theme-switch-track {
+  background-color: #4a5b51;
+}
+
+:root[data-theme="dark"] .accounts-page .theme-toggle[aria-checked="true"] .theme-switch-track {
+  background-color: var(--cc-accent);
+}
+
+:root[data-theme="dark"] .accounts-page .theme-toggle .theme-switch-track > span {
+  background-color: #f5faf7;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 45%);
+}
+
+:root[data-theme="dark"] .sidebar-toggle {
+  border-color: var(--cc-border);
+  background-color: var(--cc-surface-muted);
+  color: var(--cc-text);
+}
+
+:root[data-theme="dark"] .sidebar-backdrop {
+  background-color: rgb(0 0 0 / 55%);
+}
+
+:root[data-theme="dark"] .accounts-page :disabled {
+  opacity: 0.62;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.001ms !important;
+  }
+}

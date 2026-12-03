@@ -28,6 +28,9 @@ pub enum ErrorDominio {
     #[error("Ya existe una categoría con ese nombre en ese tipo.")]
     CategoriaDuplicada,
 
+    #[error("No se permiten más de dos niveles de categorías.")]
+    CategoriaTercerNivel,
+
     #[error("El monto correcto no puede ser negativo.")]
     MontoCorreccionNegativo,
 
@@ -45,6 +48,7 @@ impl ErrorDominio {
             }
             Self::FechaFutura => "fecha",
             Self::NombreCategoriaVacio | Self::CategoriaDuplicada => "nombre",
+            Self::CategoriaTercerNivel => "padre_id",
             Self::MontoCorreccionNegativo | Self::CorreccionSinCambio => "monto_correcto",
         }
     }

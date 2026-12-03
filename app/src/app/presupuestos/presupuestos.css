@@ -158,10 +158,24 @@
 }
 
 .report-controls {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   align-items: end;
-  justify-content: space-between;
   gap: 1rem;
+}
+
+.report-controls > p {
+  grid-column: 1 / -1;
+}
+
+.report-controls input {
+  min-height: 2.8rem;
+  border: 1px solid #cbd5cf;
+  border-radius: 0.6rem;
+  background: #fff;
+  color: #1d2923;
+  padding: 0.55rem 0.7rem;
+  font: inherit;
 }
 
 .report-currency {
@@ -182,7 +196,10 @@
   }
 
   .report-controls {
-    align-items: stretch;
-    flex-direction: column;
+    grid-template-columns: 1fr;
+  }
+
+  .report-controls > p {
+    grid-column: auto;
   }
 }
