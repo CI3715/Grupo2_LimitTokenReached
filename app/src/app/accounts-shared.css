@@ -186,6 +186,14 @@
   border-bottom: 1px solid #e1e6e3;
 }
 
+.accounts-header-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
 .account-detail-actions {
   display: flex;
   align-items: center;
@@ -400,8 +408,9 @@
       align-items: flex-end;
       gap: 18px;
     }
-  .accounts-header > .account-primary {
+    .accounts-header-actions {
       margin-left: 52px;
+        justify-content: flex-start;
     }
   .account-detail-actions {
       margin-left: 52px;

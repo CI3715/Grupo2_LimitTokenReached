@@ -3,7 +3,9 @@
 import type { LoginFormValues, RegisterFormValues } from "./schemas";
 
 export type RegistrarUsuarioRequest = RegisterFormValues;
-export type IniciarSesionRequest = LoginFormValues;
+export type IniciarSesionRequest = LoginFormValues & {
+  persistir_sesion: boolean;
+};
 
 export interface UsuarioDTO {
   id: string;

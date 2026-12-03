@@ -1,8 +1,12 @@
 export function AccountsHeader({
   onCreateAccount,
+  onImportDefaultAccounts,
+  mostrarImportacionDefault,
   disabled,
 }: {
   onCreateAccount: () => void;
+  onImportDefaultAccounts: () => void;
+  mostrarImportacionDefault: boolean;
   disabled: boolean;
 }) {
   return (
@@ -14,13 +18,25 @@ export function AccountsHeader({
         <h1>Mis cuentas</h1>
         <p>Todo lo que tienes, organizado por moneda.</p>
       </div>
-      <button
-        className="account-primary"
-        onClick={onCreateAccount}
-        disabled={disabled}
-      >
-        <span aria-hidden="true">＋</span> Nueva cuenta
-      </button>
+      <div className="accounts-header-actions">
+        {mostrarImportacionDefault && (
+          <button
+            type="button"
+            className="account-secondary"
+            onClick={onImportDefaultAccounts}
+            disabled={disabled}
+          >
+            Traer cuentas locales
+          </button>
+        )}
+        <button
+          className="account-primary"
+          onClick={onCreateAccount}
+          disabled={disabled}
+        >
+          <span aria-hidden="true">＋</span> Nueva cuenta
+        </button>
+      </div>
     </header>
   );
 }

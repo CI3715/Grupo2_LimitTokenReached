@@ -6,9 +6,12 @@ import type { UseFormReturn } from "react-hook-form";
 
 import { AccountsSidebar } from "@/components/accounts/accounts-sidebar";
 import { LoginForm } from "@/components/auth/LoginForm";
+import { ReautenticacionOnlineForm } from "@/components/auth/ReautenticacionOnlineForm";
 import { GroupDetail } from "@/components/social/GroupDetail";
 import { CreateGroupForm } from "@/components/social/GroupForms";
 import { iniciarSesionDesdeFormulario } from "@/features/auth/login";
+import { reautenticarOnlineDesdeFormulario } from "@/features/auth/reautenticarOnline";
+import { usePersistirSesion } from "@/features/auth/usePersistirSesion";
 import { useAuthSession } from "@/features/auth/useAuthSession";
 import { useGroupSync } from "@/features/social/useGroupSync";
 import { useGroups } from "@/features/social/useGroups";
@@ -18,7 +21,9 @@ import type {
   GrupoDTO,
   RegistrarGastoRequestDTO,
 } from "@/types/social";
+import type { IniciarSesionRequest } from "@/types/autenticacion";
 import type { LoginFormValues } from "@/types/schemas";
+import type { ReautenticacionFormValues } from "@/types/schemas";
 
 function GroupCard({
   grupo,
@@ -60,6 +65,13 @@ export function GroupsWorkspace() {
   const amistades = useSocial(Boolean(usuario));
   const router = useRouter();
   const [mensajeLogin, setMensajeLogin] = useState("");
+  const {
+    persistirSesion,
+    cargandoPreferencia,
+    guardandoPreferencia,
+    errorPreferencia,
+    cambiarPersistirSesion,
+  } = usePersistirSesion();
   const sync = useGroupSync(
     grupos.detalle?.id ?? null,
     grupos.detalle?.moneda ?? "",
@@ -79,14 +91,31 @@ export function GroupsWorkspace() {
     form: UseFormReturn<LoginFormValues>,
   ) {
     setMensajeLogin("");
+    const request: IniciarSesionRequest = {
+      ...datos,
+      persistir_sesion: persistirSesion,
+    };
     return iniciarSesionDesdeFormulario(
-      datos,
+      request,
       form,
       setMensajeLogin,
       () => {
         window.dispatchEvent(new Event("auth-session-changed"));
         router.push("/grupos/");
       },
+    );
+  }
+
+  function reautenticarOnline(
+    contrasena: string,
+    form: UseFormReturn<ReautenticacionFormValues>,
+  ) {
+    if (!usuario) return;
+    return reautenticarOnlineDesdeFormulario(
+      usuario.correo,
+      contrasena,
+      form,
+      amistades.recargar,
     );
   }
 
@@ -132,7 +161,18 @@ export function GroupsWorkspace() {
                   <p>Inicia sesión para dividir gastos compartidos.</p>
                 </div>
               </header>
-              <LoginForm mensaje={mensajeLogin} onSubmit={enviarLogin} />
+              <LoginForm
+                mensaje={mensajeLogin}
+                persistirSesion={persistirSesion}
+                cargandoPreferencia={
+                  cargandoPreferencia || guardandoPreferencia
+                }
+                errorPreferencia={errorPreferencia}
+                onPersistirSesionChange={(valor) =>
+                  void cambiarPersistirSesion(valor)
+                }
+                onSubmit={enviarLogin}
+              />
             </section>
           ) : (
             <>
@@ -157,10 +197,32 @@ export function GroupsWorkspace() {
                 </button>
               </header>
 
-              {(grupos.error || amistades.error) && (
+              {grupos.error && (
                 <p className="group-page-error" role="alert">
-                  {grupos.error || amistades.error}
+                  {grupos.error}
                 </p>
+              )}
+              {amistades.error && (
+                <div className="group-page-error" role="alert">
+                  <p>
+                    {amistades.error}
+                  </p>
+                  {amistades.requiereSesionOnline && usuario && (
+                    <ReautenticacionOnlineForm
+                      onSubmit={reautenticarOnline}
+                    />
+                  )}
+                  <button
+                    className="account-secondary"
+                    type="button"
+                    onClick={() => void amistades.recargar()}
+                    disabled={amistades.cargando}
+                  >
+                    {amistades.cargando
+                      ? "Revisando conexión…"
+                      : "Reintentar carga"}
+                  </button>
+                </div>
               )}
 
               <div className="groups-layout">

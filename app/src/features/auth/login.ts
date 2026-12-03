@@ -1,12 +1,12 @@
 import type { UseFormReturn } from "react-hook-form";
 
 import { iniciarSesion } from "@/services/autenticacion";
-import type { UsuarioDTO } from "@/types/autenticacion";
+import type { IniciarSesionRequest, UsuarioDTO } from "@/types/autenticacion";
 import type { LoginFormValues } from "@/types/schemas";
 import { applyBackendValidationError } from "@/types/validation";
 
 export async function iniciarSesionDesdeFormulario(
-  datos: LoginFormValues,
+  datos: IniciarSesionRequest,
   form: UseFormReturn<LoginFormValues>,
   mostrarMensaje: (mensaje: string) => void,
   alIniciarSesion: (usuario: UsuarioDTO) => void,

@@ -10,14 +10,20 @@ import {
   type ReactNode,
 } from "react";
 
+import { AdoptarCuentasDefaultDialog } from "@/components/accounts/AdoptarCuentasDefaultDialog";
 import {
+  adoptarCuentasDefault,
+  hayCuentasDefaultPendientes,
   cerrarSesion,
   hayDatosHeredadosPendientes,
+  listarCuentasDefault,
   obtenerPerfil,
   obtenerPerfilLocal,
+  omitirCuentasDefault,
   resolverDatosHeredados,
 } from "@/services/autenticacion";
 import type { UsuarioDTO } from "@/types/autenticacion";
+import type { Account } from "@/types/accounts";
 
 type AuthSessionValue = {
   usuario: UsuarioDTO | null;
@@ -26,6 +32,7 @@ type AuthSessionValue = {
   errorPerfil: string;
   esAplicacionTauri: boolean;
   mensajeSesion: string;
+  abrirAdopcionCuentasDefault: () => void;
   cargarPerfil: () => void;
   salir: () => Promise<void>;
 };
@@ -39,11 +46,94 @@ export function AuthSessionProvider({ children }: { children: ReactNode }) {
   const [errorPerfil, setErrorPerfil] = useState("");
   const [esAplicacionTauri, setEsAplicacionTauri] = useState(false);
   const [mensajeSesion, setMensajeSesion] = useState("");
+  const [mostrarAdopcionDefault, setMostrarAdopcionDefault] = useState(false);
+  const [cuentasDefault, setCuentasDefault] = useState<Account[]>([]);
+  const [cargandoCuentasDefault, setCargandoCuentasDefault] = useState(false);
+  const [ocupadoAdopcionDefault, setOcupadoAdopcionDefault] = useState(false);
+  const [errorAdopcionDefault, setErrorAdopcionDefault] = useState("");
+
+  const abrirAdopcionCuentasDefault = useCallback(
+    () => {
+      setMostrarAdopcionDefault(true);
+      setCargandoCuentasDefault(true);
+      setErrorAdopcionDefault("");
+      setCuentasDefault([]);
+    },
+    [],
+  );
+  const cerrarAdopcionCuentasDefault = useCallback(
+    () => setMostrarAdopcionDefault(false),
+    [],
+  );
+
+  useEffect(() => {
+    if (!mostrarAdopcionDefault) return;
+    let activo = true;
+    void listarCuentasDefault()
+      .then((cuentas) => {
+        if (activo) setCuentasDefault(cuentas);
+      })
+      .catch((error: unknown) => {
+        if (activo) {
+          setErrorAdopcionDefault(
+            typeof error === "string"
+              ? error
+              : "No se pudieron cargar las cuentas locales.",
+          );
+        }
+      })
+      .finally(() => {
+        if (activo) setCargandoCuentasDefault(false);
+      });
+
+    return () => {
+      activo = false;
+    };
+  }, [mostrarAdopcionDefault]);
+
+  const adoptarCuentas = useCallback(
+    async (cuentaIds: string[]) => {
+      setOcupadoAdopcionDefault(true);
+      setErrorAdopcionDefault("");
+      try {
+        await adoptarCuentasDefault(cuentaIds);
+        window.dispatchEvent(new Event("accounts-changed"));
+        cerrarAdopcionCuentasDefault();
+      } catch (error: unknown) {
+        setErrorAdopcionDefault(
+          typeof error === "string"
+            ? error
+            : "No se pudieron traer las cuentas seleccionadas.",
+        );
+      } finally {
+        setOcupadoAdopcionDefault(false);
+      }
+    },
+    [cerrarAdopcionCuentasDefault],
+  );
+
+  const omitirAdopcionCuentas = useCallback(async () => {
+    setOcupadoAdopcionDefault(true);
+    setErrorAdopcionDefault("");
+    try {
+      await omitirCuentasDefault();
+      cerrarAdopcionCuentasDefault();
+    } catch (error: unknown) {
+      setErrorAdopcionDefault(
+        typeof error === "string"
+          ? error
+          : "No se pudo guardar la decisión.",
+      );
+    } finally {
+      setOcupadoAdopcionDefault(false);
+    }
+  }, [cerrarAdopcionCuentasDefault]);
 
   const cargarPerfil = useCallback(() => {
     setErrorPerfil("");
     setMensajeSesion("");
     setUsuario(null);
+    setMostrarAdopcionDefault(false);
     const disponible = isTauri();
     setEsAplicacionTauri(disponible);
     if (!disponible) {
@@ -69,19 +159,42 @@ export function AuthSessionProvider({ children }: { children: ReactNode }) {
       try {
         const perfil = await obtenerPerfil();
         setPerfilLocalId(await obtenerPerfilLocal());
+        let hayCuentasDefault = false;
+        let consultaCuentasExitosa = true;
+        let mensajeInformativo = "";
+        try {
+          hayCuentasDefault = await hayCuentasDefaultPendientes();
+        } catch (error: unknown) {
+          consultaCuentasExitosa = false;
+          mensajeInformativo =
+            typeof error === "string"
+              ? error
+              : "No se pudieron revisar las cuentas locales.";
+        }
+
         const hayHeredados = await hayDatosHeredadosPendientes();
         if (hayHeredados) {
-          const asignar = window.confirm(
-            "Este dispositivo tiene cuentas y categorías creadas antes de separar los datos por usuario. ¿Quieres asociarlas a tu perfil? Si eliges No, permanecerán separadas.",
-          );
-          await resolverDatosHeredados(asignar);
-          if (!asignar) {
-            setMensajeSesion(
-              "Los datos anteriores permanecen separados y no se mostrarán en este perfil.",
+          if (hayCuentasDefault) {
+            await resolverDatosHeredados(false);
+            mensajeInformativo =
+              "Las cuentas anteriores siguen en el perfil local; puedes elegir cuáles traer.";
+          } else if (consultaCuentasExitosa) {
+            const asignar = window.confirm(
+              "Este dispositivo tiene datos creados antes de separar los perfiles. ¿Quieres asociarlos a tu perfil? Si eliges No, permanecerán en el perfil local.",
             );
+            await resolverDatosHeredados(asignar);
+            if (!asignar) {
+              mensajeInformativo =
+                "Los datos anteriores permanecen en el perfil local.";
+            }
+          } else {
+            mensajeInformativo =
+              "No se pudieron revisar las cuentas locales; los datos anteriores permanecen en el perfil local.";
           }
         }
         setUsuario(perfil);
+        if (hayCuentasDefault) abrirAdopcionCuentasDefault();
+        if (mensajeInformativo) setMensajeSesion(mensajeInformativo);
       } catch (error: unknown) {
         const mensaje =
           errorPerfilLocal !== null
@@ -100,7 +213,7 @@ export function AuthSessionProvider({ children }: { children: ReactNode }) {
         setCargando(false);
       }
     })();
-  }, []);
+  }, [abrirAdopcionCuentasDefault]);
 
   useEffect(() => {
     void Promise.resolve().then(cargarPerfil);
@@ -112,6 +225,7 @@ export function AuthSessionProvider({ children }: { children: ReactNode }) {
     try {
       await cerrarSesion();
       setUsuario(null);
+      setMostrarAdopcionDefault(false);
       setErrorPerfil("");
       setMensajeSesion(
         perfilLocalId
@@ -135,11 +249,23 @@ export function AuthSessionProvider({ children }: { children: ReactNode }) {
         errorPerfil,
         esAplicacionTauri,
         mensajeSesion,
+        abrirAdopcionCuentasDefault,
         cargarPerfil,
         salir,
       }}
     >
       {children}
+      {mostrarAdopcionDefault && (
+        <AdoptarCuentasDefaultDialog
+          cuentas={cuentasDefault}
+          cargando={cargandoCuentasDefault}
+          ocupado={ocupadoAdopcionDefault}
+          error={errorAdopcionDefault}
+          onAdoptar={(cuentaIds) => void adoptarCuentas(cuentaIds)}
+          onOmitir={() => void omitirAdopcionCuentas()}
+          onClose={cerrarAdopcionCuentasDefault}
+        />
+      )}
     </AuthSessionContext.Provider>
   );
 }
