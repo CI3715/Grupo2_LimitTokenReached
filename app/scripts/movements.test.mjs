@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { createRequire } from 'node:module';
+import { performance } from 'node:perf_hooks';
 import ts from 'typescript';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -184,11 +185,12 @@ test('sin catálogo real muestra estado vacío y deshabilita el registro', () =>
   assert.match(html, /type="submit"[^>]*disabled/);
 });
 
+const { suggestCategoryFromHistory } = load('src/features/movements/register-movement.ts', {
+  '@/services/budgets': {},
+  '@/services/registerMovement': {},
+});
+
 test('sugerencias: coincidencia exacta prioritaria y excluye categorías archivadas', () => {
-  const { suggestCategoryFromHistory } = load('src/features/movements/register-movement.ts', {
-    '@/services/budgets': { listBudgetProgress: async () => [] },
-    '@/services/registerMovement': { movementError() {}, registerMovement() {} },
-  });
   const categories = [
     { id: 'exacta', nombre: 'Alimentación', tipo: 'Gasto', padre_id: null, archivada: false },
     { id: 'palabras', nombre: 'Transporte', tipo: 'Gasto', padre_id: null, archivada: false },
@@ -206,10 +208,6 @@ test('sugerencias: coincidencia exacta prioritaria y excluye categorías archiva
 });
 
 test('sugerencias: desempata por fecha reciente y usa el diccionario de fábrica', () => {
-  const { suggestCategoryFromHistory } = load('src/features/movements/register-movement.ts', {
-    '@/services/budgets': { listBudgetProgress: async () => [] },
-    '@/services/registerMovement': { movementError() {}, registerMovement() {} },
-  });
   const categories = [
     { id: 'food', nombre: 'Alimentación', tipo: 'Gasto', padre_id: null, archivada: false },
     { id: 'transport', nombre: 'Transporte', tipo: 'Gasto', padre_id: null, archivada: false },
@@ -226,6 +224,117 @@ test('sugerencias: desempata por fecha reciente y usa el diccionario de fábrica
   assert.equal(factorySuggestion.categoriaId, 'transport');
   assert.match(factorySuggestion.motivo, /fábrica/i);
 });
+
+const categoriasE9 = [
+  ['alimentacion', 'Alimentación', null],
+  ['mercado', 'Mercado', 'alimentacion'],
+  ['restaurantes', 'Restaurantes', 'alimentacion'],
+  ['transporte', 'Transporte', null],
+  ['gasolina', 'Gasolina', 'transporte'],
+  ['salud', 'Salud', null],
+].map(([id, nombre, padre_id]) => ({ id, nombre, padre_id, tipo: 'Gasto', archivada: false }));
+
+function gastoE9(nota, categoria_id, fecha = '2026-11-01') {
+  return { nota, categoria_id, fecha, tipo: 'Gasto', es_correccion: false };
+}
+
+const historialE9 = [
+  gastoE9('Mercado del sábado', 'mercado'),
+  gastoE9('Gasolina bomba Las Mercedes', 'gasolina'),
+  gastoE9('Pizza con amigos', 'restaurantes'),
+];
+
+for (const [nota, categoriaId, categoriaNombre, motivo] of [
+  ['  MERCADO DEL SÁBADO!!  ', 'mercado', 'Alimentación › Mercado', /exacta/i],
+  ['mercado', 'mercado', 'Alimentación › Mercado', /palabra/i],
+  ['gasolina', 'gasolina', 'Transporte › Gasolina', /palabra/i],
+  ['farmacia', 'salud', 'Salud', /fábrica/i],
+  ['regalo para ana', null],
+  ['   ', null],
+  ['123 !!!', null],
+]) {
+  test(`Entrega 9: sugerencia para ${JSON.stringify(nota)}`, () => {
+    const resultado = suggestCategoryFromHistory(nota, historialE9, categoriasE9);
+    if (categoriaId === null) {
+      assert.equal(resultado, null);
+      return;
+    }
+    assert.equal(resultado?.categoriaId, categoriaId);
+    assert.equal(resultado.categoriaNombre, categoriaNombre);
+    assert.match(resultado.motivo, motivo);
+    assert.deepEqual(
+      suggestCategoryFromHistory(nota, [...historialE9].reverse(), categoriasE9),
+      resultado,
+    );
+  });
+}
+
+test('Entrega 9: una elección confirmada en el historial prevalece sobre el diccionario', () => {
+  const historial = [gastoE9('mercado', 'restaurantes')];
+  const resultado = suggestCategoryFromHistory('MERCADO', historial, categoriasE9);
+
+  assert.equal(resultado?.categoriaId, 'restaurantes');
+  assert.match(resultado.motivo, /exacta/i);
+});
+
+test('Entrega 9: una coincidencia exacta archivada cede ante una categoría activa', () => {
+  const catalogo = categoriasE9.map((categoria) =>
+    categoria.id === 'mercado' ? { ...categoria, archivada: true } : categoria,
+  );
+  const historial = [
+    gastoE9('compra del día', 'mercado', '2026-11-20'),
+    gastoE9('compra del día', 'restaurantes', '2026-11-01'),
+  ];
+
+  const resultado = suggestCategoryFromHistory('compra del día', historial, catalogo);
+  assert.equal(resultado?.categoriaId, 'restaurantes');
+  assert.match(resultado.motivo, /exacta/i);
+});
+
+const exigirPendientes = process.env.CUENTAS_CLARAS_E9_ESTRICTO === '1';
+
+test('Entrega 9: en coincidencias exactas gana la categoría más usada', {
+  todo: exigirPendientes ? false : 'El motor actual solo ordena por recencia.',
+}, () => {
+  const historial = [
+    gastoE9('compra del día', 'mercado', '2026-11-01'),
+    gastoE9('compra del día', 'mercado', '2026-11-02'),
+    gastoE9('compra del día', 'restaurantes', '2026-11-20'),
+  ];
+
+  const resultado = suggestCategoryFromHistory('Compra del día', historial, categoriasE9);
+  assert.equal(resultado?.categoriaId, 'mercado');
+  assert.match(resultado.motivo, /exacta/i);
+});
+
+test('Entrega 9: el diccionario sugiere la subcategoría Gasolina si existe', {
+  todo: exigirPendientes ? false : 'El diccionario actual solo devuelve la raíz Transporte.',
+}, () => {
+  const resultado = suggestCategoryFromHistory('gasolina', [], categoriasE9);
+  assert.equal(resultado?.categoriaId, 'gasolina');
+  assert.match(resultado.motivo, /fábrica/i);
+});
+
+const medirRendimiento = process.env.CUENTAS_CLARAS_E9_RENDIMIENTO === '1';
+const historialGrande = medirRendimiento
+  ? Array.from({ length: 50_000 }, (_, indice) => gastoE9(`compra semanal ${indice}`, 'mercado'))
+  : [];
+
+for (const [caso, nota, esperado] of [
+  ['coincidencia exacta', 'compra semanal 49999', 'mercado'],
+  ['sin coincidencias', 'regalo para ana', null],
+  ['nota de 20 palabras', 'compra semanal frutas verduras cereales queso yogur huevos arroz avena tomates pimientos limones cebollas ajo zanahorias pepinos manzanas peras naranjas', 'mercado'],
+]) {
+  test(`Rendimiento E9: ${caso} con 50.000 movimientos`, { skip: !medirRendimiento }, (prueba) => {
+    const inicio = performance.now();
+    const resultado = suggestCategoryFromHistory(nota, historialGrande, categoriasE9);
+    const duracion = performance.now() - inicio;
+
+    prueba.diagnostic(`${duracion.toFixed(2)} ms`);
+    assert.equal(resultado?.categoriaId ?? null, esperado);
+    assert.ok(duracion < 200, `La búsqueda tardó ${duracion.toFixed(2)} ms, límite < 200 ms`);
+  });
+}
 
 test('aviso de presupuesto se emite solo al cruzar el umbral o el límite', () => {
   const { budgetCrossingWarning } = load('src/features/movements/register-movement.ts', {

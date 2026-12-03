@@ -1,15 +1,27 @@
 # Tabla de Casos: Sugerencia de Categoría (Entrega 9)
 
-Acá están los casos que se usan para probar la sugerencia automática de categoría (RF-INF-06, sección 2.4). Cada caso dice qué se escribe en la nota y qué debe pasar. Cuando el motor esté en main, cada línea se vuelve una prueba automática.
+Casos de aceptación para la sugerencia automática de categoría (RF-INF-06, sección 2.4). Las pruebas automatizadas en [`app/scripts/movements.test.mjs`](../app/scripts/movements.test.mjs) ejercitan el motor que usa el formulario de movimientos en esta rama. El formulario y la auditoría de red se verifican en el [flujo de QA](../qa/entrega9/README.md).
 
 ## Orden que sigue el motor
 1. Normalizar el texto (minúsculas, sin acentos ni signos, espacios simples).
-2. Buscar coincidencia exacta en el historial.
-3. Buscar palabras en común con el historial (3 letras o más, sin palabras vacías).
+2. Si hay coincidencias exactas en el historial, elegir la categoría más usada entre ellas.
+3. Buscar palabras en común con el historial (3 letras o más, sin palabras vacías) y elegir la categoría con más coincidencias.
 4. Buscar en el diccionario de fábrica.
 5. Si nada coincide, el campo queda vacío. No se adivina "Otros gastos".
 
 Los empates los gana la categoría usada más recientemente. Nunca se sugiere una categoría archivada y la sugerencia nunca se aplica sin confirmación.
+
+## Ejemplo de la sección 2.4
+
+Historial de partida: `Mercado del sábado` en **Mercado**, `Gasolina bomba Las Mercedes` en **Gasolina** y `Pizza con amigos` en **Restaurantes**.
+
+| Nota | Sugerencia esperada | Motivo |
+| --- | --- | --- |
+| `MERCADO DEL SÁBADO` | Alimentación › Mercado | Coincidencia exacta tras normalizar |
+| `mercado` | Alimentación › Mercado | Palabra en común |
+| `gasolina` | Transporte › Gasolina | Palabra en común |
+| `farmacia` | Salud | Diccionario de fábrica |
+| `regalo para ana` | Campo vacío | Sin coincidencias |
 
 ## Caso 1: Normalización
 1. Escribir `  MERCADO  `.
@@ -28,9 +40,11 @@ Historial: `mercado del sabado` en **Alimentación › Mercado**.
 2. Historial: `pizza` guardada en **Entretenimiento** (el usuario la corrigió). Escribir `pizza`.
    - *Resultado*: **Entretenimiento**, no Restaurantes. Gana el historial sobre el diccionario.
 3. Historial: `mercado` en **Mercado** (01/11) y en **Restaurantes** (20/11). Escribir `mercado`.
-   - *Resultado*: **Restaurantes**, por ser la más reciente.
+   - *Resultado*: **Restaurantes**, por ser la más reciente entre dos categorías con la misma frecuencia.
 4. Los mismos movimientos del punto 3, guardados en orden contrario.
    - *Validación*: el resultado es el mismo.
+5. Historial: `compra del día` en **Mercado** (01/11 y 02/11) y en **Restaurantes** (20/11).
+   - *Resultado*: **Mercado**, por tener dos coincidencias exactas frente a una.
 
 ## Caso 3: Palabras en común
 Historial: `compra de cafe en panaderia` en **Alimentación › Mercado**.
@@ -55,10 +69,10 @@ Sin historial. Escribir cada palabra:
 6. `cine` o `netflix` -> **Entretenimiento**.
 7. `luz` o `internet` -> **Servicios**.
 8. `pizzeria` -> sin sugerencia (se compara por palabra completa).
-   - *Validación*: en todos el motivo es "diccionario".
+   - *Validación*: cuando hay sugerencia, el motivo indica que viene del diccionario.
 
 ## Caso 5: Sin coincidencia
-1. Escribir `regalo para ana`, con o sin historial.
+1. Escribir `regalo para ana` sin coincidencias en el historial ni en el diccionario.
    - *Resultado*: sin sugerencia (campo vacío). No se sugiere "Otros gastos".
 
 ## Caso 6: Categorías archivadas
@@ -95,5 +109,37 @@ Con 50.000 movimientos en el historial:
 3. Escribir un texto largo (20 palabras).
    - *Resultado*: menos de 200 ms.
 
-La prueba va con `#[ignore]` y se corre aparte con `cargo test --release -- --ignored`, porque en debug es mucho más lenta y daría un fallo falso.
+Las mediciones usan el historial ya cargado en memoria y comprueban la categoría devuelta además del tiempo. La latencia percibida incluye también la carga de datos y la espera del formulario.
+
+Medición del motor TypeScript el 03/12/2026, con Windows y Node.js 22.23.4, sobre `e83ebaf` con estas pruebas:
+
+| Escenario | Tiempo | Umbral < 200 ms |
+| --- | ---: | --- |
+| Coincidencia exacta | 114,69 ms | Cumple |
+| Sin coincidencias | 205,14 ms | Superado |
+| Nota de 20 palabras | 1.633,54 ms | Superado |
+
+## Ejecución en PowerShell
+
+Desde `app`, con las dependencias instaladas:
+
+```powershell
+npm.cmd run test:movements
+```
+
+Los casos de frecuencia en coincidencias exactas y de subcategoría por diccionario se ejecutan como `TODO` por las discrepancias del motor actual. Para exigir estos resultados al validar la integración del motor:
+
+```powershell
+$env:CUENTAS_CLARAS_E9_ESTRICTO = '1'
+node --test --test-name-pattern 'Entrega 9:' scripts/movements.test.mjs
+Remove-Item Env:CUENTAS_CLARAS_E9_ESTRICTO
+```
+
+Para ejecutar solo las tres mediciones con 50.000 movimientos:
+
+```powershell
+$env:CUENTAS_CLARAS_E9_RENDIMIENTO = '1'
+node --test --test-name-pattern 'Rendimiento E9:' scripts/movements.test.mjs
+Remove-Item Env:CUENTAS_CLARAS_E9_RENDIMIENTO
+```
 

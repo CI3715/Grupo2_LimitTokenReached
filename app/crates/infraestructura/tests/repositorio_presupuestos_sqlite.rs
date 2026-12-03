@@ -1,10 +1,15 @@
-use aplicacion::puertos::{RepositorioEventos, RepositorioMonedas, RepositorioPresupuestos};
+use aplicacion::puertos::{
+    RepositorioCategorias, RepositorioEventos, RepositorioMonedas, RepositorioPresupuestos,
+};
 use contrato::{
+    categoria::EliminarCategoriaRequest,
     moneda::CrearMonedaRequest,
     presupuesto::{DefinirPresupuestoRequest, EliminarPresupuestoRequest},
 };
+use dominio::categoria::{Categoria, TipoCategoria};
 use infraestructura::{
-    RepositorioEventosSqlite, RepositorioMonedasSqlite, RepositorioPresupuestosSqlite, bd,
+    RepositorioCategoriasSqlite, RepositorioEventosSqlite, RepositorioMonedasSqlite,
+    RepositorioPresupuestosSqlite, bd,
 };
 use rusqlite::{Connection, OpenFlags};
 use uuid::Uuid;
@@ -105,6 +110,53 @@ fn eliminar_un_presupuesto_no_altera_los_meses_anteriores() {
     assert_eq!(repo.obtener_para_mes("2026-02").unwrap().len(), 1);
     assert!(repo.obtener_para_mes("2026-03").unwrap().is_empty());
     assert!(repo.obtener_para_mes("2026-12").unwrap().is_empty());
+}
+
+#[test]
+fn no_se_puede_eliminar_una_categoria_con_un_presupuesto_historico() {
+    let (uri, presupuestos) = repositorios();
+    let categorias = RepositorioCategoriasSqlite::new(abrir_compartida(&uri));
+    let categoria = Categoria {
+        id: Uuid::from_u128(5304),
+        nombre: "Mascotas".to_string(),
+        tipo: TipoCategoria::Gasto,
+        padre_id: None,
+        archivada: false,
+    };
+    categorias.guardar_categoria(&categoria).unwrap();
+
+    let categoria_id = categoria.id.to_string();
+    let presupuesto = presupuestos
+        .definir(&definicion(&categoria_id, "2026-01", 100_000_000_000), "USD")
+        .unwrap();
+    presupuestos
+        .eliminar(
+            &EliminarPresupuestoRequest {
+                presupuesto_id: presupuesto.id.clone(),
+            },
+            "2026-02",
+        )
+        .unwrap();
+    assert!(presupuestos.obtener_para_mes("2026-02").unwrap().is_empty());
+
+    let error = categorias
+        .eliminar_categoria(&EliminarCategoriaRequest {
+            categoria_id: categoria_id.clone(),
+        })
+        .unwrap_err();
+
+    assert!(error.contains("archivarla"), "{error}");
+    assert!(
+        categorias
+            .listar_dtos()
+            .unwrap()
+            .iter()
+            .any(|c| c.id == categoria_id)
+    );
+    assert_eq!(
+        presupuestos.obtener_para_mes("2026-01").unwrap()[0].id,
+        presupuesto.id
+    );
 }
 
 #[test]
