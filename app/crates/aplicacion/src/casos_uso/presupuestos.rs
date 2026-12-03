@@ -23,6 +23,13 @@ use uuid::Uuid;
 
 const ESCALA_MONTO: i64 = 100_000_000;
 
+struct ContextoAcumulacion<'a> {
+    desde: NaiveDate,
+    hasta: NaiveDate,
+    moneda_destino: &'a str,
+    tasas: &'a [TasaDTO],
+}
+
 pub async fn definir(
     request: DefinirPresupuestoRequest,
     repositorio: &dyn RepositorioPresupuestos,
@@ -189,17 +196,14 @@ fn calcular_reporte(
     for moneda in monedas_necesarias {
         let mut totales = BTreeMap::new();
         let mut faltantes = BTreeMap::new();
+        let contexto = ContextoAcumulacion {
+            desde,
+            hasta,
+            moneda_destino: &moneda,
+            tasas: &fin_tasas,
+        };
         for (cuenta, historial) in &historiales {
-            acumular_gastos(
-                historial,
-                cuenta,
-                desde,
-                hasta,
-                &moneda,
-                &fin_tasas,
-                &mut totales,
-                &mut faltantes,
-            )?;
+            acumular_gastos(historial, cuenta, &contexto, &mut totales, &mut faltantes)?;
         }
         totales_por_moneda.insert(moneda.clone(), totales);
         faltantes_por_moneda.insert(moneda, faltantes);
@@ -385,10 +389,7 @@ fn calcular_reporte(
 fn acumular_gastos(
     historial: &[MovimientoDTO],
     cuenta: &CuentaDTO,
-    desde: NaiveDate,
-    hasta: NaiveDate,
-    moneda_base: &str,
-    tasas: &[TasaDTO],
+    contexto: &ContextoAcumulacion<'_>,
     totales: &mut BTreeMap<String, Decimal>,
     faltantes: &mut BTreeMap<String, Vec<TasaFaltantePresupuestoDTO>>,
 ) -> Result<(), ErrorValidacionDTO> {
@@ -409,7 +410,7 @@ fn acumular_gastos(
             continue;
         }
         let fecha = parsear_fecha(&movimiento.fecha, "fecha")?;
-        if fecha < desde || fecha > hasta {
+        if fecha < contexto.desde || fecha > contexto.hasta {
             continue;
         }
         let Some(categoria_id) = movimiento.categoria_id.as_ref() else {
@@ -424,14 +425,14 @@ fn acumular_gastos(
         if monto.is_zero() {
             continue;
         }
-        let convertido = if cuenta.moneda_codigo == moneda_base {
+        let convertido = if cuenta.moneda_codigo == contexto.moneda_destino {
             Some(monto)
         } else {
             encontrar_conversion(
                 &cuenta.moneda_codigo,
-                moneda_base,
+                contexto.moneda_destino,
                 &fecha,
-                tasas,
+                contexto.tasas,
             )?
             .map(|factor| monto * factor)
         };
@@ -443,7 +444,7 @@ fn acumular_gastos(
                 .or_default()
                 .push(TasaFaltantePresupuestoDTO {
                     moneda_origen: cuenta.moneda_codigo.clone(),
-                    moneda_destino: moneda_base.to_string(),
+                    moneda_destino: contexto.moneda_destino.to_string(),
                     fecha_movimiento: fecha.to_string(),
                 });
         }
@@ -688,18 +689,14 @@ mod tests {
         };
         let mut totals = BTreeMap::new();
         let mut missing = BTreeMap::new();
+        let context = ContextoAcumulacion {
+            desde: NaiveDate::from_ymd_opt(2026, 3, 1).unwrap(),
+            hasta: NaiveDate::from_ymd_opt(2026, 3, 31).unwrap(),
+            moneda_destino: "USD",
+            tasas: &[],
+        };
 
-        acumular_gastos(
-            &history,
-            &account,
-            NaiveDate::from_ymd_opt(2026, 3, 1).unwrap(),
-            NaiveDate::from_ymd_opt(2026, 3, 31).unwrap(),
-            "USD",
-            &[],
-            &mut totals,
-            &mut missing,
-        )
-        .unwrap();
+        acumular_gastos(&history, &account, &context, &mut totals, &mut missing).unwrap();
 
         assert_eq!(
             totals.get("categoria"),
@@ -722,18 +719,14 @@ mod tests {
         };
         let mut totals = BTreeMap::new();
         let mut missing = BTreeMap::new();
+        let context = ContextoAcumulacion {
+            desde: NaiveDate::from_ymd_opt(2026, 3, 1).unwrap(),
+            hasta: NaiveDate::from_ymd_opt(2026, 3, 31).unwrap(),
+            moneda_destino: "USD",
+            tasas: &[],
+        };
 
-        acumular_gastos(
-            &history,
-            &account,
-            NaiveDate::from_ymd_opt(2026, 3, 1).unwrap(),
-            NaiveDate::from_ymd_opt(2026, 3, 31).unwrap(),
-            "USD",
-            &[],
-            &mut totals,
-            &mut missing,
-        )
-        .unwrap();
+        acumular_gastos(&history, &account, &context, &mut totals, &mut missing).unwrap();
 
         assert!(totals.is_empty());
         assert_eq!(missing["categoria"][0].fecha_movimiento, "2026-03-15");
