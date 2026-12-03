@@ -266,6 +266,16 @@ pub trait RepositorioSincronizacion: Send + Sync {
         seleccion: &contrato::CuentaGrupoSeleccionDTO,
     ) -> Result<(), String>;
 
+    fn obtener_categoria_grupo(
+        &self,
+        grupo_id: &str,
+    ) -> Result<Option<contrato::sincronizacion::CategoriaGrupoSeleccionDTO>, String>;
+
+    fn guardar_categoria_grupo(
+        &self,
+        seleccion: &contrato::sincronizacion::CategoriaGrupoSeleccionDTO,
+    ) -> Result<(), String>;
+
     fn obtener_sesion_vencida(&self) -> Result<bool, String>;
     fn guardar_sesion_vencida(&self, vencida: bool) -> Result<(), String>;
 
