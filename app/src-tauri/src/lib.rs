@@ -171,6 +171,7 @@ pub fn run() {
             comandos::movimientos::registrar_movimiento,
             comandos::movimientos::corregir_movimiento,
             comandos::movimientos::listar_historial_movimientos,
+            comandos::movimientos::sugerir_categoria,
             comandos::tasas::registrar_tasa,
             comandos::tasas::eliminar_tasa,
             comandos::tasas::listar_historial_tasas,

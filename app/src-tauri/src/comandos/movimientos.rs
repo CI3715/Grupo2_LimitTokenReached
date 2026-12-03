@@ -1,7 +1,34 @@
-use aplicacion::puertos::{Reloj, RepositorioCuentas, RepositorioMonedas, RepositorioMovimientos};
-use contrato::error_validacion::ErrorValidacionDTO;
-use contrato::movimiento::{CorregirMovimientoRequest, MovimientoDTO, RegistrarMovimientoRequest};
+use aplicacion::{
+    catalogo_categorias::CatalogoCategorias,
+    motor_sugerencias::MotorSugerencias,
+    puertos::{
+        Reloj, RepositorioCategorias, RepositorioCuentas, RepositorioMonedas,
+        RepositorioMovimientos,
+    },
+};
+use contrato::{
+    error_validacion::ErrorValidacionDTO,
+    movimiento::{CorregirMovimientoRequest, MovimientoDTO, RegistrarMovimientoRequest},
+    sugerencia::SugerenciaCategoriaDTO,
+};
 use tauri::State;
+
+#[tauri::command]
+pub fn sugerir_categoria(
+    texto: String,
+    repo_movimientos: State<'_, Box<dyn RepositorioMovimientos>>,
+    repo_categorias: State<'_, Box<dyn RepositorioCategorias>>,
+) -> Result<SugerenciaCategoriaDTO, String> {
+    let categorias = repo_categorias
+        .inner()
+        .listar_dtos_incluyendo_archivadas()?;
+    let catalogo = CatalogoCategorias::nuevo(categorias);
+    let historial = repo_movimientos
+        .inner()
+        .obtener_historial_para_sugerencias()?;
+
+    Ok(MotorSugerencias::nuevo(&catalogo, &historial).sugerir(&texto))
+}
 
 /// Comando Tauri para registrar un nuevo movimiento (ingreso o gasto).
 /// Recibe el formulario desde Next.js y delega al caso de uso correspondiente.

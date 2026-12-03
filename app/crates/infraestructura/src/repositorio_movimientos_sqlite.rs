@@ -8,7 +8,7 @@ use rust_decimal::prelude::ToPrimitive;
 use serde_json::json;
 use uuid::Uuid;
 
-use aplicacion::puertos::RepositorioMovimientos;
+use aplicacion::{motor_sugerencias::MovimientoHistorial, puertos::RepositorioMovimientos};
 use contrato::movimiento::{MovimientoDTO, TipoMovimientoDTO};
 use dominio::categoria::{Categoria, TipoCategoria};
 use dominio::movimiento::{Ajuste, Movimiento, TipoMovimiento};
@@ -140,6 +140,36 @@ impl RepositorioMovimientosSqlite {
 }
 
 impl RepositorioMovimientos for RepositorioMovimientosSqlite {
+    fn obtener_historial_para_sugerencias(&self) -> Result<Vec<MovimientoHistorial>, String> {
+        let conexion = self.conexion.lock().map_err(|e| e.to_string())?;
+        let perfil_id = crate::bd::exigir_perfil_activo(&conexion)?;
+        let mut consulta = conexion
+            .prepare(
+                "SELECT m.categoria_id, m.nota, m.fecha, m.rowid
+                 FROM movimiento m
+                 LEFT JOIN cuenta_propietario cp ON cp.cuenta_id = m.cuenta_id
+                 WHERE m.tipo = 'Gasto'
+                   AND m.nota IS NOT NULL
+                   AND length(trim(m.nota)) > 0
+                   AND COALESCE(cp.perfil_id, 'perfil-legado') = ?1
+                 ORDER BY m.fecha DESC, m.rowid DESC",
+            )
+            .map_err(|e| format!("No se pudo consultar el historial para sugerencias: {e}"))?;
+        let filas = consulta
+            .query_map([perfil_id], |fila| {
+                Ok(MovimientoHistorial {
+                    categoria_id: fila.get(0)?,
+                    nota: fila.get(1)?,
+                    fecha: fila.get(2)?,
+                    orden: fila.get(3)?,
+                })
+            })
+            .map_err(|e| format!("No se pudo leer el historial para sugerencias: {e}"))?;
+        filas
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|e| format!("No se pudo leer una fila del historial: {e}"))
+    }
+
     fn guardar_movimiento(&self, movimiento: &Movimiento) -> Result<MovimientoDTO, String> {
         let mut conn = self.conexion.lock().map_err(|e| e.to_string())?;
 

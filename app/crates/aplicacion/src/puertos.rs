@@ -1,3 +1,4 @@
+use crate::motor_sugerencias::MovimientoHistorial;
 use chrono::NaiveDate;
 use contrato::crear_cuenta::CrearCuentaRequest;
 use contrato::cuenta::CuentaDTO;
@@ -243,6 +244,7 @@ pub trait RepositorioMovimientos: Send + Sync {
         original_id: &Uuid,
     ) -> Result<Vec<dominio::movimiento::Ajuste>, String>;
     fn obtener_historial_de_cuenta(&self, cuenta_id: &Uuid) -> Result<Vec<MovimientoDTO>, String>;
+    fn obtener_historial_para_sugerencias(&self) -> Result<Vec<MovimientoHistorial>, String>;
     fn obtener_categorias(&self) -> Result<Vec<Categoria>, String>;
 }
 
