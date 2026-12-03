@@ -64,6 +64,8 @@ fn crear_categoria(repo: &RepositorioCategoriasSqlite, nombre: &str) -> String {
         id: Uuid::new_v4(),
         nombre: nombre.to_string(),
         tipo: TipoCategoria::Gasto,
+        padre_id: None,
+        archivada: false,
     })
     .unwrap()
     .id

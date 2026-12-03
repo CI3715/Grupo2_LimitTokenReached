@@ -25,8 +25,20 @@ pub enum ErrorDominio {
     #[error("El nombre de la categoría no puede estar vacío.")]
     NombreCategoriaVacio,
 
-    #[error("Ya existe una categoría con ese nombre en ese tipo.")]
+    #[error("Ya existe una categoría hermana activa con ese nombre y tipo.")]
     CategoriaDuplicada,
+
+    #[error("La categoría padre no existe.")]
+    CategoriaPadreInexistente,
+
+    #[error("La categoría padre está archivada.")]
+    CategoriaPadreArchivada,
+
+    #[error("No se puede crear una subcategoría dentro de otra subcategoría.")]
+    CategoriaPadreEsSubcategoria,
+
+    #[error("La subcategoría debe tener el mismo tipo que su categoría padre.")]
+    CategoriaTipoPadreIncorrecto,
 
     #[error("El monto correcto no puede ser negativo.")]
     MontoCorreccionNegativo,
@@ -45,6 +57,10 @@ impl ErrorDominio {
             }
             Self::FechaFutura => "fecha",
             Self::NombreCategoriaVacio | Self::CategoriaDuplicada => "nombre",
+            Self::CategoriaPadreInexistente
+            | Self::CategoriaPadreArchivada
+            | Self::CategoriaPadreEsSubcategoria
+            | Self::CategoriaTipoPadreIncorrecto => "padre_id",
             Self::MontoCorreccionNegativo | Self::CorreccionSinCambio => "monto_correcto",
         }
     }

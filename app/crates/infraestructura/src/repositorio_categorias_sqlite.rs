@@ -61,11 +61,10 @@ impl RepositorioCategorias for RepositorioCategoriasSqlite {
         let mut consulta = conexion
             .prepare(
                 "
-                SELECT c.id, c.nombre, c.tipo
+                SELECT c.id, c.nombre, c.tipo, c.padre_id, c.archivada
                 FROM categoria c
                 LEFT JOIN categoria_propietario cp ON cp.categoria_id = c.id
-                WHERE c.archivada = 0
-                  AND (cp.perfil_id IS NULL OR cp.perfil_id = ?1)
+                WHERE cp.perfil_id IS NULL OR cp.perfil_id = ?1
                 ORDER BY c.tipo, c.nombre
                 ",
             )
@@ -77,14 +76,20 @@ impl RepositorioCategorias for RepositorioCategoriasSqlite {
                 let nombre: String = fila.get(1)?;
                 let tipo: String = fila.get(2)?;
 
-                Ok((id, nombre, tipo))
+                Ok((
+                    id,
+                    nombre,
+                    tipo,
+                    fila.get::<_, Option<String>>(3)?,
+                    fila.get::<_, i64>(4)? != 0,
+                ))
             })
             .map_err(|e| format!("No se pudieron leer las categorías: {e}"))?;
 
         let mut categorias = Vec::new();
 
         for fila in filas {
-            let (id, nombre, tipo) =
+            let (id, nombre, tipo, padre_id, archivada) =
                 fila.map_err(|e| format!("No se pudo leer una categoría: {e}"))?;
 
             categorias.push(Categoria {
@@ -92,6 +97,11 @@ impl RepositorioCategorias for RepositorioCategoriasSqlite {
                     .map_err(|e| format!("El id de categoría no es válido: {e}"))?,
                 nombre,
                 tipo: texto_a_tipo(&tipo)?,
+                padre_id: padre_id
+                    .map(|id| Uuid::parse_str(&id))
+                    .transpose()
+                    .map_err(|e| format!("El id de categoría padre no es válido: {e}"))?,
+                archivada,
             });
         }
 
@@ -159,6 +169,7 @@ impl RepositorioCategorias for RepositorioCategoriasSqlite {
             "id": categoria.id.to_string(),
             "nombre": categoria.nombre,
             "tipo": tipo_a_texto(categoria.tipo),
+            "padre_id": categoria.padre_id.map(|id| id.to_string()),
             "creada_en": creada_en,
         });
 
@@ -168,13 +179,14 @@ impl RepositorioCategorias for RepositorioCategoriasSqlite {
         transaccion
             .execute(
                 "
-                INSERT INTO categoria (id, nombre, tipo, creada_en)
-                VALUES (?1, ?2, ?3, ?4)
+                INSERT INTO categoria (id, nombre, tipo, padre_id, archivada, creada_en)
+                VALUES (?1, ?2, ?3, ?4, 0, ?5)
                 ",
                 params![
                     categoria.id.to_string(),
                     categoria.nombre,
                     tipo_a_texto(categoria.tipo),
+                    categoria.padre_id.map(|id| id.to_string()),
                     creada_en,
                 ],
             )
@@ -205,7 +217,7 @@ impl RepositorioCategorias for RepositorioCategoriasSqlite {
             id: categoria.id.to_string(),
             nombre: categoria.nombre.clone(),
             tipo: tipo_a_dto(categoria.tipo),
-            padre_id: None,
+            padre_id: categoria.padre_id.map(|id| id.to_string()),
             archivada: false,
             creada_en,
         })

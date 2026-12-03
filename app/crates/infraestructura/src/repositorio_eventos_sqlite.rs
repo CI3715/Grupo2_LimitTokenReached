@@ -230,11 +230,12 @@ impl RepositorioEventosSqlite {
                     ) {
                         let perfil_evento = crate::bd::perfil_de_evento(tx, &ev.id)?;
                         let creada_en = datos["creada_en"].as_str().unwrap_or(&ev.registrado_en);
+                        let padre_id = datos["padre_id"].as_str();
                         tx.execute(
                             "INSERT OR REPLACE INTO categoria
-                             (id, nombre, tipo, archivada, creada_en)
-                             VALUES (?1, ?2, ?3, 0, ?4)",
-                            params![id, nombre, tipo, creada_en],
+                             (id, nombre, tipo, padre_id, archivada, creada_en)
+                             VALUES (?1, ?2, ?3, ?4, 0, ?5)",
+                            params![id, nombre, tipo, padre_id, creada_en],
                         )
                         .map_err(|e| format!("Error proyectando CategoriaCreada {}: {e}", ev.id))?;
                         tx.execute(

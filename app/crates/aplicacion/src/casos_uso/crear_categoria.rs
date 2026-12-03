@@ -23,21 +23,37 @@ pub async fn ejecutar(
             mensaje,
         })?;
 
-    let categoria = crear_categoria_dominio(&existentes, Uuid::new_v4(), &datos.nombre, tipo)
-        .map_err(|error| match error {
-            ErrorDominio::NombreCategoriaVacio => ErrorValidacionDTO {
-                campo: "nombre".to_string(),
-                mensaje: "El nombre de la categoría no puede estar vacío.".to_string(),
-            },
-            ErrorDominio::CategoriaDuplicada => ErrorValidacionDTO {
-                campo: "nombre".to_string(),
-                mensaje: "Ya existe una categoría con ese nombre para ese tipo.".to_string(),
-            },
-            error => ErrorValidacionDTO {
-                campo: error.campo().to_string(),
-                mensaje: error.to_string(),
-            },
+    let padre_id = datos
+        .padre_id
+        .as_deref()
+        .map(Uuid::parse_str)
+        .transpose()
+        .map_err(|_| ErrorValidacionDTO {
+            campo: "padre_id".to_string(),
+            mensaje: "El identificador de la categoría padre no es válido.".to_string(),
         })?;
+
+    let categoria = crear_categoria_dominio(
+        &existentes,
+        Uuid::new_v4(),
+        &datos.nombre,
+        tipo,
+        padre_id,
+    )
+    .map_err(|error| match error {
+        ErrorDominio::NombreCategoriaVacio => ErrorValidacionDTO {
+            campo: "nombre".to_string(),
+            mensaje: "El nombre de la categoría no puede estar vacío.".to_string(),
+        },
+        ErrorDominio::CategoriaDuplicada => ErrorValidacionDTO {
+            campo: "nombre".to_string(),
+            mensaje: "Ya existe una categoría hermana activa con ese nombre.".to_string(),
+        },
+        error => ErrorValidacionDTO {
+            campo: error.campo().to_string(),
+            mensaje: error.to_string(),
+        },
+    })?;
 
     repositorio
         .guardar_categoria(&categoria)

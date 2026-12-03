@@ -23,6 +23,8 @@ fn guarda_categoria_nueva() {
         id: Uuid::from_u128(5000),
         nombre: "Mascotas".to_string(),
         tipo: TipoCategoria::Gasto,
+        padre_id: None,
+        archivada: false,
     };
 
     let dto = repositorio
@@ -54,19 +56,24 @@ fn obtiene_categoria_archivada_por_id_con_su_padre() {
         id: Uuid::from_u128(5100),
         nombre: "Padre de prueba".to_string(),
         tipo: TipoCategoria::Gasto,
+        padre_id: None,
+        archivada: false,
     };
     let hija = Categoria {
         id: Uuid::from_u128(5101),
         nombre: "Hija de prueba".to_string(),
         tipo: TipoCategoria::Gasto,
+        padre_id: Some(padre.id),
+        archivada: false,
     };
 
     repositorio
         .guardar_categoria(&padre)
         .expect("El padre debería guardarse");
-    repositorio
+    let hija_dto = repositorio
         .guardar_categoria(&hija)
         .expect("La hija debería guardarse");
+    assert_eq!(hija_dto.padre_id, Some(padre.id.to_string()));
 
     {
         let conexion = repositorio.conexion.lock().unwrap();
@@ -89,6 +96,13 @@ fn obtiene_categoria_archivada_por_id_con_su_padre() {
     assert_eq!(dto.tipo, TipoCategoriaDTO::Gasto);
     assert_eq!(dto.padre_id, Some(padre.id.to_string()));
     assert!(dto.archivada);
+    assert!(
+        repositorio
+            .obtener_categorias()
+            .unwrap()
+            .iter()
+            .any(|categoria| categoria.id == hija.id && categoria.archivada)
+    );
 
     assert!(
         repositorio
@@ -106,12 +120,16 @@ fn sqlite_rechaza_mismo_nombre_ignorando_mayusculas_en_mismo_tipo() {
         id: Uuid::from_u128(5001),
         nombre: "Mascotas".to_string(),
         tipo: TipoCategoria::Gasto,
+        padre_id: None,
+        archivada: false,
     };
 
     let segunda = Categoria {
         id: Uuid::from_u128(5002),
         nombre: "mascotas".to_string(),
         tipo: TipoCategoria::Gasto,
+        padre_id: None,
+        archivada: false,
     };
 
     repositorio
@@ -131,12 +149,16 @@ fn permite_mismo_nombre_en_tipos_diferentes() {
         id: Uuid::from_u128(5003),
         nombre: "Premio".to_string(),
         tipo: TipoCategoria::Gasto,
+        padre_id: None,
+        archivada: false,
     };
 
     let ingreso = Categoria {
         id: Uuid::from_u128(5004),
         nombre: "premio".to_string(),
         tipo: TipoCategoria::Ingreso,
+        padre_id: None,
+        archivada: false,
     };
 
     repositorio

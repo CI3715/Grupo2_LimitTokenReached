@@ -470,7 +470,7 @@ impl RepositorioMovimientos for RepositorioMovimientosSqlite {
         let mut stmt = conn
             .prepare(
                 "
-            SELECT c.id, c.nombre, c.tipo
+            SELECT c.id, c.nombre, c.tipo, c.padre_id, c.archivada
             FROM categoria c
             LEFT JOIN categoria_propietario cp ON cp.categoria_id = c.id
             WHERE c.archivada = 0
@@ -485,13 +485,15 @@ impl RepositorioMovimientos for RepositorioMovimientosSqlite {
                     row.get::<_, String>(0)?,
                     row.get::<_, String>(1)?,
                     row.get::<_, String>(2)?,
+                    row.get::<_, Option<String>>(3)?,
+                    row.get::<_, i64>(4)? != 0,
                 ))
             })
             .map_err(|e| e.to_string())?;
 
         filas
             .map(|fila| {
-                let (id, nombre, tipo) = fila.map_err(|e| e.to_string())?;
+                let (id, nombre, tipo, padre_id, archivada) = fila.map_err(|e| e.to_string())?;
 
                 Ok(Categoria {
                     id: Uuid::parse_str(&id).map_err(|e| e.to_string())?,
@@ -501,6 +503,11 @@ impl RepositorioMovimientos for RepositorioMovimientosSqlite {
                         "Gasto" => TipoCategoria::Gasto,
                         otro => return Err(format!("Tipo de categoría inválido: {otro}")),
                     },
+                    padre_id: padre_id
+                        .map(|id| Uuid::parse_str(&id))
+                        .transpose()
+                        .map_err(|e| format!("El id de categoría padre no es válido: {e}"))?,
+                    archivada,
                 })
             })
             .collect()

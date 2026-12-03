@@ -240,6 +240,8 @@ fn listar_dtos_expone_solo_las_categorias_visibles_del_perfil() {
         id: Uuid::new_v4(),
         nombre: "Personal de Ana".to_string(),
         tipo: TipoCategoria::Gasto,
+        padre_id: None,
+        archivada: false,
     };
     categorias.guardar_categoria(&categoria).unwrap();
 
