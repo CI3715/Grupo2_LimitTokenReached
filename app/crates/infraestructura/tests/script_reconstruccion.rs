@@ -261,7 +261,10 @@ fn el_script_reconstruye_los_mismos_saldos_que_la_app() {
 
     let cuentas = cuentas_de_la_app(&app.lectura);
     assert_eq!(cuentas.len(), 2);
-    assert_eq!(resultado["saldos"].as_object().unwrap().len(), cuentas.len());
+    assert_eq!(
+        resultado["saldos"].as_object().unwrap().len(),
+        cuentas.len()
+    );
     for cuenta in &cuentas {
         let del_script = &resultado["saldos"][cuenta.id.as_str()];
         assert_eq!(del_script["nombre"].as_str(), Some(cuenta.nombre.as_str()));
