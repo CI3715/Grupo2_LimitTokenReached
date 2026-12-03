@@ -646,7 +646,7 @@ impl RepositorioPerfilesSqlite {
             .collect();
         for evento in &eventos {
             match evento.tipo.as_str() {
-                "CategoriaCreada" => {
+                "CategoriaCreada" | "CategoriaRenombrada" | "CategoriaArchivada" => {
                     if evento.datos["id"]
                         .as_str()
                         .is_some_and(|id| categorias_movidas.contains(id))

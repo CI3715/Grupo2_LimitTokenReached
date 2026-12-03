@@ -11,6 +11,7 @@ import { CorrectionMovementForm } from "@/components/movements/CorrectionMovemen
 import { AccountsSidebar } from "@/components/accounts/accounts-sidebar";
 import type { CategoriaDTO } from "@/types/movements";
 import type { CrearCategoriaRequest } from "@/types/categories";
+import type { ReporteAvance } from "@/types/budgets";
 import type {
   CorregirMovimientoRequest,
   RegistrarMovimientoRequest,
@@ -38,6 +39,7 @@ export function AccountDetail({
   onRegister,
   onSuggestCategory,
   onCheckBudget,
+  onBudgetCrossed,
   onCorrect,
   categories,
   categoriesLoading,
@@ -57,7 +59,11 @@ export function AccountDetail({
   onMovementRegistered: (movement: MovimientoDTO) => void | Promise<void>;
   onRegister: (request: RegistrarMovimientoRequest) => Promise<MovementResponse>;
   onSuggestCategory: (note: string) => Promise<MovementCategorySuggestion | null>;
-  onCheckBudget: (date: string, categoryId: string) => Promise<string | null>;
+  onCheckBudget: (date: string, categoryId: string) => Promise<ReporteAvance | null>;
+  onBudgetCrossed: (
+    before: ReporteAvance | null,
+    after: ReporteAvance | null,
+  ) => string | null;
   onCorrect: (request: CorregirMovimientoRequest) => Promise<MovementResponse>;
   categories: CategoriaDTO[];
   categoriesLoading: boolean;
@@ -123,6 +129,7 @@ export function AccountDetail({
                   onRegister={onRegister}
                   onSuggestCategory={onSuggestCategory}
                   onCheckBudget={onCheckBudget}
+                  onBudgetCrossed={onBudgetCrossed}
                   onCancel={onCloseMovementForm}
                   onRegistered={onMovementRegistered}
                 />

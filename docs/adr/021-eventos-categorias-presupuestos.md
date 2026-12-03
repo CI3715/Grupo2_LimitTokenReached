@@ -37,7 +37,7 @@ El estado actual (la "proyección") se calculará leyendo y aplicando estos even
 - Requiere manejar conflictos de sincronización (ej. dos hermanas con el mismo nombre creadas offline), lo cual se resuelve conservando ambas y señalándolo en la UI.
 
 ## Verificación (QA / CI)
-- [ ] El archivo `docs/formato-exportacion.md` incluye los 7 nuevos eventos de la Entrega 9.
+- [x] El archivo `docs/formato-exportacion.md` incluye los 7 nuevos eventos de la Entrega 9.
 - [ ] Prueba de sincronización: crear una categoría en el dispositivo A y verificar que aparece en el dispositivo B tras la sincronización.
 - [ ] Prueba de exportación: el archivo `.txt` exportado contiene los eventos `CategoriaCreada` y `PresupuestoDefinido`.
 

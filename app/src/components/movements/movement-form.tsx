@@ -14,6 +14,7 @@ import {
   type TipoRegistroMovimiento,
 } from "@/types/movements";
 import type { CrearCategoriaRequest } from "@/types/categories";
+import type { ReporteAvance } from "@/types/budgets";
 import { clearAmountInput } from "@/types/account-money";
 import { registerMovementSchema, type RegisterMovementFormValues } from "@/types/schemas";
 import { applyBackendValidationError } from "@/types/validation";
@@ -32,7 +33,11 @@ export interface MovementFormProps {
   onCreateCategory: (request: CrearCategoriaRequest) => Promise<CategoriaDTO>;
   onRegister: (request: RegistrarMovimientoRequest) => Promise<MovimientoDTO>;
   onSuggestCategory?: (note: string) => Promise<MovementCategorySuggestion | null>;
-  onCheckBudget?: (date: string, categoryId: string) => Promise<string | null>;
+  onCheckBudget?: (date: string, categoryId: string) => Promise<ReporteAvance | null>;
+  onBudgetCrossed?: (
+    before: ReporteAvance | null,
+    after: ReporteAvance | null,
+  ) => string | null;
   onRegistered: (movement: MovimientoDTO) => void | Promise<void>;
   onCancel: () => void;
 }
@@ -61,6 +66,7 @@ export function MovementForm({
   onRegister,
   onSuggestCategory,
   onCheckBudget,
+  onBudgetCrossed,
   onRegistered,
   onCancel,
 }: MovementFormProps) {
@@ -170,6 +176,15 @@ export function MovementForm({
     setBudgetWarning("");
     setConfirmation(null);
 
+    let budgetBefore: ReporteAvance | null = null;
+    if (request.tipo === "Gasto" && request.categoria_id && onCheckBudget) {
+      try {
+        budgetBefore = await onCheckBudget(request.fecha, request.categoria_id);
+      } catch (caught: unknown) {
+        console.warn("No se pudo consultar el presupuesto antes del gasto.", caught);
+      }
+    }
+
     let movement: MovimientoDTO;
     try {
       movement = await onRegister(request);
@@ -203,7 +218,9 @@ export function MovementForm({
     setSaved(movement);
     if (request.tipo === "Gasto" && request.categoria_id && onCheckBudget) {
       void onCheckBudget(request.fecha, request.categoria_id)
-        .then((warning) => setBudgetWarning(warning ?? ""))
+        .then((budgetAfter) =>
+          setBudgetWarning(onBudgetCrossed?.(budgetBefore, budgetAfter) ?? ""),
+        )
         .catch((caught: unknown) => {
           console.warn("No se pudo comprobar el presupuesto del gasto ya guardado.", caught);
           setBudgetWarning("Gasto guardado. No se pudo comprobar el presupuesto.");
@@ -372,7 +389,9 @@ export function MovementForm({
             <option value={CREATE_CATEGORY_VALUE}>+ Crear nueva categoría</option>
             {available.map((category) => (
               <option key={category.id} value={category.id}>
-                {category.nombre}
+                {category.padre_id
+                  ? `${categories.find((parent) => parent.id === category.padre_id)?.nombre ?? ""} › ${category.nombre}`
+                  : category.nombre}
               </option>
             ))}
           </select>
