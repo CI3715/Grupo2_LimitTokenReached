@@ -47,6 +47,7 @@ async fn ejecutar_sincronizacion(app: &AppHandle) -> Result<u64, String> {
     let repo_sincronizacion = app.state::<Box<dyn RepositorioSincronizacion>>();
     let repo_cuentas = app.state::<Box<dyn RepositorioCuentas>>();
     let repo_cola = app.state::<Box<dyn RepositorioColaGastos>>();
+    let repo_categorias = app.state::<Box<dyn RepositorioCategorias>>();
 
     let resultado_cola = aplicacion::casos_uso::procesar_cola_gastos::ejecutar(
         cliente.inner().as_ref(),
@@ -71,6 +72,7 @@ async fn ejecutar_sincronizacion(app: &AppHandle) -> Result<u64, String> {
         token,
         repo_sincronizacion.inner().as_ref(),
         repo_cuentas.inner().as_ref(),
+        repo_categorias.inner().as_ref(),
     )
     .await;
 
@@ -138,6 +140,7 @@ pub async fn elegir_cuenta_grupo(
     repo_sincronizacion: State<'_, Box<dyn RepositorioSincronizacion>>,
     repo_movimientos: State<'_, Box<dyn RepositorioMovimientos>>,
     repo_cuentas: State<'_, Box<dyn RepositorioCuentas>>,
+    repo_categorias: State<'_, Box<dyn RepositorioCategorias>>,
 ) -> Result<usize, String> {
     aplicacion::casos_uso::elegir_cuenta_grupo::ejecutar(
         seleccion,
@@ -146,6 +149,7 @@ pub async fn elegir_cuenta_grupo(
         repo_sincronizacion.inner().as_ref(),
         repo_movimientos.inner().as_ref(),
         repo_cuentas.inner().as_ref(),
+        repo_categorias.inner().as_ref(),
     )
 }
 

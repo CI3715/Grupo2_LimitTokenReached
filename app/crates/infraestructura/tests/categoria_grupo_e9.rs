@@ -1,7 +1,12 @@
 //! Integración de la categoría por defecto de un grupo (Entrega 9).
 
+use aplicacion::casos_uso::aplicar_eventos_grupo::{
+    ResultadoPreparacion, preparar_evento_con_categoria,
+};
 use aplicacion::casos_uso::elegir_categoria_grupo;
+use aplicacion::puertos::{RepositorioCuentas, RepositorioSincronizacion};
 use contrato::sincronizacion::CategoriaGrupoSeleccionDTO;
+use contrato::{CuentaDTO, CuentaGrupoSeleccionDTO, EventoCambioDTO, TipoCuentaDTO};
 use infraestructura::{RepositorioCategoriasSqlite, RepositorioSincronizacionSqlite, bd};
 use rusqlite::{Connection, OpenFlags, params};
 use uuid::Uuid;
@@ -22,7 +27,11 @@ fn abrir_compartida(uri: &str) -> Connection {
     conexion
 }
 
-fn repositorios() -> (RepositorioSincronizacionSqlite, RepositorioCategoriasSqlite) {
+fn repositorios_y_conexion() -> (
+    RepositorioSincronizacionSqlite,
+    RepositorioCategoriasSqlite,
+    Connection,
+) {
     let uri = format!(
         "file:categoria-grupo-{}?mode=memory&cache=shared",
         Uuid::new_v4()
@@ -33,7 +42,13 @@ fn repositorios() -> (RepositorioSincronizacionSqlite, RepositorioCategoriasSqli
     (
         RepositorioSincronizacionSqlite::new(abrir_compartida(&uri)),
         RepositorioCategoriasSqlite::new(abrir_compartida(&uri)),
+        conexion,
     )
+}
+
+fn repositorios() -> (RepositorioSincronizacionSqlite, RepositorioCategoriasSqlite) {
+    let (sync, categorias, _) = repositorios_y_conexion();
+    (sync, categorias)
 }
 
 fn seleccion(grupo_id: &str, categoria_id: &str) -> CategoriaGrupoSeleccionDTO {
@@ -141,4 +156,76 @@ fn usa_otros_gastos_cuando_la_categoria_elegida_se_archiva() {
         .expect("Debería caer en Otros gastos");
 
     assert_eq!(categoria.id, OTROS_GASTOS);
+}
+
+#[test]
+fn aplica_la_categoria_configurada_al_gasto_del_grupo() {
+    let (sync, _, conexion) = repositorios_y_conexion();
+    conexion
+        .execute(
+            "INSERT INTO cuenta
+             (id, nombre, tipo, moneda_codigo, saldo, creada_en, activa)
+             VALUES ('00000000-0000-4000-8000-000000000010', 'Cuenta USD', 'Banco', 'USD',
+                     10000000000, '2026-11-16', 1)",
+            [],
+        )
+        .unwrap();
+    sync.guardar_cuenta_grupo(&CuentaGrupoSeleccionDTO {
+        grupo_id: "grupo-1".to_string(),
+        cuenta_id: "00000000-0000-4000-8000-000000000010".to_string(),
+        moneda: "USD".to_string(),
+    })
+    .unwrap();
+
+    let evento = EventoCambioDTO {
+        id_evento: "evento-hotel".to_string(),
+        tipo: "GastoDeGrupoRegistrado".to_string(),
+        grupo_id: "grupo-1".to_string(),
+        gasto_id: "gasto-hotel".to_string(),
+        concepto: "Hotel".to_string(),
+        fecha: "2026-11-16T00:00:00Z".to_string(),
+        moneda: "USD".to_string(),
+        monto_parte: "33.34".to_string(),
+        incluye_redondeo: true,
+        posicion_cursor: 7,
+    };
+    let categoria_id = Uuid::parse_str(ALIMENTACION).unwrap();
+
+    let resultado =
+        preparar_evento_con_categoria(&evento, Some("Viaje"), categoria_id, &sync, &CuentasPrueba)
+            .unwrap();
+
+    match resultado {
+        ResultadoPreparacion::Aplicar { movimiento, .. } => {
+            assert_eq!(movimiento.categoria_id, categoria_id);
+        }
+        _ => panic!("Se esperaba un movimiento aplicable"),
+    }
+}
+
+struct CuentasPrueba;
+
+impl RepositorioCuentas for CuentasPrueba {
+    fn guardar_cuenta(&self, _request: &contrato::CrearCuentaRequest) -> Result<CuentaDTO, String> {
+        Err("No implementado".to_string())
+    }
+
+    fn obtener_cuentas(&self) -> Result<Vec<CuentaDTO>, String> {
+        Ok(vec![CuentaDTO {
+            id: "00000000-0000-4000-8000-000000000010".to_string(),
+            nombre: "Cuenta USD".to_string(),
+            tipo: TipoCuentaDTO::Banco,
+            moneda_codigo: "USD".to_string(),
+            saldo: "100.00".to_string(),
+            creada_en: "2026-11-16T00:00:00Z".to_string(),
+            activa: true,
+        }])
+    }
+
+    fn obtener_cuenta_por_id(&self, id: &str) -> Result<CuentaDTO, String> {
+        self.obtener_cuentas()?
+            .into_iter()
+            .find(|cuenta| cuenta.id == id)
+            .ok_or_else(|| "Cuenta no encontrada".to_string())
+    }
 }
