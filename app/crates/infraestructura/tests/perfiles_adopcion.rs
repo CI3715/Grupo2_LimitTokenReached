@@ -347,7 +347,7 @@ fn adopcion_es_atomica_si_una_de_las_cuentas_no_es_default() {
 }
 
 #[test]
-fn adopcion_mueve_todos_los_eventos_relevantes_y_reconstruye_sus_proyecciones() {
+fn adopcion_mueve_eventos_y_perfiles_de_proyeccion_sin_reconstruir() {
     let (uri, conexion) = base_de_pruebas();
     let cuentas = RepositorioCuentasSqlite::new(abrir_compartida(&uri));
     let categorias = RepositorioCategoriasSqlite::new(abrir_compartida(&uri));
@@ -381,6 +381,13 @@ fn adopcion_mueve_todos_los_eventos_relevantes_y_reconstruye_sus_proyecciones() 
         }),
     )
     .unwrap();
+    conexion
+        .execute(
+            "INSERT INTO eventos_grupo_aplicados (id_evento, movimiento_id, aplicado_en)
+             VALUES (?1, ?2, '2026-12-01T00:00:00Z')",
+            params!["evento-grupo-1", movimiento],
+        )
+        .unwrap();
 
     let presupuesto = presupuestos
         .definir(
@@ -399,6 +406,50 @@ fn adopcion_mueve_todos_los_eventos_relevantes_y_reconstruye_sus_proyecciones() 
                 presupuesto_id: presupuesto.id,
             },
             "2026-12",
+        )
+        .unwrap();
+
+    conexion
+        .execute(
+            "UPDATE cuenta SET nombre = 'Cuenta renombrada', activa = 0 WHERE id = ?1",
+            [&cuenta.id],
+        )
+        .unwrap();
+
+    // Simula un movimiento importado cuyo evento precede al de creación de
+    // la cuenta. Adoptar no debe reconstruir las proyecciones desde ese orden.
+    let movimiento_importado = Uuid::new_v4().to_string();
+    let evento_importado = Uuid::new_v4().to_string();
+    bd::insertar_evento_con_id(
+        &conexion,
+        &evento_importado,
+        "MovimientoRegistrado",
+        "2000-01-01T00:00:00Z",
+        "dispositivo-importado",
+        &serde_json::json!({
+            "id": movimiento_importado,
+            "cuenta_id": cuenta.id,
+            "tipo": "Gasto",
+            "monto": "0.01",
+            "fecha": "2000-01-01",
+            "categoria_id": "00000000-0000-0000-0000-000000000001",
+            "nota": null
+        }),
+    )
+    .unwrap();
+    conexion
+        .execute(
+            "INSERT INTO movimiento
+             (id, cuenta_id, tipo, monto, fecha, categoria_id, nota)
+             VALUES (?1, ?2, 'Gasto', 1000000, '2000-01-01',
+                     '00000000-0000-0000-0000-000000000001', NULL)",
+            params![movimiento_importado, cuenta.id],
+        )
+        .unwrap();
+    conexion
+        .execute(
+            "UPDATE cuenta SET saldo = saldo - 1000000 WHERE id = ?1",
+            [&cuenta.id],
         )
         .unwrap();
 
@@ -436,6 +487,15 @@ fn adopcion_mueve_todos_los_eventos_relevantes_y_reconstruye_sus_proyecciones() 
     assert_eq!(cuenta_reconstruida.nombre, "Cuenta renombrada");
     assert!(!cuenta_reconstruida.activa);
     assert!(presupuestos.obtener_para_mes("2026-12").unwrap().is_empty());
+    let presupuestos_movidos: i64 = conexion
+        .query_row(
+            "SELECT COUNT(*) FROM presupuesto_evento
+             WHERE categoria_id = ?1 AND perfil_id = ?2",
+            params![categoria, perfil],
+            |fila| fila.get(0),
+        )
+        .unwrap();
+    assert_eq!(presupuestos_movidos, 2);
 
     let aplicados: i64 = conexion
         .query_row(

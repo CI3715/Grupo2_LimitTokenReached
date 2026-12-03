@@ -14,7 +14,6 @@ use uuid::Uuid;
 
 use crate::autenticacion_http::UsuarioHttp;
 use crate::bd::{self, PERFIL_LEGADO_ID};
-use crate::repositorio_eventos_sqlite::RepositorioEventosSqlite;
 
 const CLAVE_SESION_LOCAL: &str = "sesion_local";
 const CLAVE_PERSISTIR_SESION: &str = "persistir_sesion";
@@ -601,8 +600,7 @@ impl RepositorioPerfilesSqlite {
         }
 
         // Una categoría propia del perfil default que también usan cuentas que
-        // se quedan no puede moverse sin romper la reconstrucción del perfil
-        // default. Es preferible pedir que se adopten también esas cuentas.
+        // se quedan no puede moverse sin ocultársela al perfil default.
         let mut categorias_compartidas = HashSet::new();
         for evento in &eventos {
             if evento.tipo != "MovimientoRegistrado" {
@@ -698,6 +696,14 @@ impl RepositorioPerfilesSqlite {
                     params![evento_id, perfil_id],
                 )
                 .map_err(|e| e.to_string())?;
+            // Los presupuestos almacenan su perfil en la proyección; las
+            // proyecciones de cuentas y movimientos derivan visibilidad del propietario.
+            transaccion
+                .execute(
+                    "UPDATE presupuesto_evento SET perfil_id = ?1 WHERE evento_id = ?2",
+                    params![perfil_id, evento_id],
+                )
+                .map_err(|e| e.to_string())?;
         }
 
         for cuenta_id in &ids {
@@ -720,9 +726,6 @@ impl RepositorioPerfilesSqlite {
                 .map_err(|e| e.to_string())?;
         }
 
-        // Reconstruye las proyecciones y valida que ningún evento quedó
-        // apuntando a una cuenta o categoría de otro perfil.
-        RepositorioEventosSqlite::reconstruir_en_tx(&transaccion)?;
         registrar_revision(&transaccion, &perfil_id, "adoptada")?;
         transaccion.commit().map_err(|e| e.to_string())
     }
