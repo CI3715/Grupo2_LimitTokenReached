@@ -5,6 +5,7 @@ pub mod corregir_movimiento;
 pub mod crear_categoria;
 pub mod crear_moneda;
 pub mod crear_nueva_cuenta;
+pub mod elegir_categoria_grupo;
 pub mod elegir_cuenta_grupo;
 pub mod eliminar_moneda;
 pub mod eliminar_tasa;

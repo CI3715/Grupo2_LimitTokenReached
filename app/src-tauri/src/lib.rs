@@ -159,6 +159,8 @@ pub fn run() {
             comandos::sync::sincronizar_grupos,
             comandos::sync::elegir_cuenta_grupo,
             comandos::sync::obtener_cuenta_grupo,
+            comandos::sync::elegir_categoria_grupo,
+            comandos::sync::obtener_categoria_grupo,
             comandos::sync::listar_partes_grupo_pendientes,
             comandos::sync::listar_cola_gastos_grupo,
             comandos::sync::estado_sincronizacion,
