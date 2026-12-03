@@ -46,10 +46,10 @@ Los nombres siguientes corresponden a los tipos que la proyección SQLite recono
 | `GastoDeGrupoAplicado` | `id_evento`, `movimiento_id`, `grupo_id`, `gasto_id`. Registra la aplicación del gasto grupal; el efecto en dinero proviene del `MovimientoRegistrado` asociado, no de esta marca. |
 | `MonedaCreada` | `codigo`, `nombre`, `simbolo`, `decimales` (número entero); puede incluir `es_del_catalogo`. Actualiza el catálogo de monedas. |
 | `MonedaEliminada` | `codigo`. Elimina la moneda de la proyección del catálogo. |
-| `CategoriaCreada` | `id`, `nombre`, `tipo`, `creada_en`. La implementación actual crea categorías planas; la jerarquía y el campo del padre requieren integración. |
-| `CategoriaRenombrada` | Previsto para la Entrega 9; su emisión y sus campos aún no están integrados. |
-| `CategoriaArchivada` | Previsto para la Entrega 9; su emisión y sus campos aún no están integrados. |
-| `CategoriaEliminada` | Previsto para la Entrega 9; su emisión y sus campos aún no están integrados. |
+| `CategoriaCreada` | `id`, `nombre`, `tipo`, `padre_id` (puede ser `null` para una raíz), `creada_en`. Se admiten raíces y subcategorías; no se admite un tercer nivel. |
+| `CategoriaRenombrada` | `id`, `nuevo_nombre`. Cambia el nombre proyectado sin reescribir eventos anteriores. |
+| `CategoriaArchivada` | `id`. Archiva la categoría y sus subcategorías, que dejan de estar disponibles para nuevos gastos pero permanecen visibles en el historial. |
+| `CategoriaEliminada` | `id`. Elimina físicamente la categoría y sus subcategorías solo si ninguna tiene movimientos ni eventos de historial que las referencien. El evento de eliminación permanece en el libro. |
 | `PresupuestoDefinido` | `categoria_id`, `mes` (`YYYY-MM`), `limite` (i64 escalado por 10^8), `umbral_porcentaje` (1-99), `moneda_base`. El ID está en `ID_EVENTO`. Cada definición o cambio crea un evento nuevo que rige desde `mes`. |
 | `PresupuestoModificado` | No se emite actualmente: un cambio se representa mediante otro `PresupuestoDefinido` con sus valores completos y mes de vigencia. |
 | `PresupuestoEliminado` | `categoria_id`, `mes` (`YYYY-MM`). Retira el límite desde ese mes; las consultas de meses anteriores conservan su historial. |
@@ -57,6 +57,19 @@ Los nombres siguientes corresponden a los tipos que la proyección SQLite recono
 | `TasaEliminada` | `tasa_id`. Marca la tasa como eliminada. |
 
 La proyección conserva los eventos de tipo desconocido en el historial, pero no les asigna un efecto en las proyecciones conocidas. El script independiente también acepta algunos alias históricos propios; eso no significa que la proyección SQLite traduzca esos alias.
+
+#### Ejemplo de eventos de categorías y presupuesto de la Entrega 9
+
+`padre_id` identifica la categoría raíz para una subcategoría y es `null` en una raíz. Cada línea representa una transición independiente del estado:
+
+```text
+CategoriaCreada|00000000-0000-4000-8000-000000000021|2026-11-25T10:06:00Z|dispositivo-1|{"id":"00000000-0000-4000-8000-000000000101","nombre":"Casa","tipo":"Gasto","padre_id":null,"creada_en":"2026-11-25T10:06:00Z"}
+CategoriaCreada|00000000-0000-4000-8000-000000000022|2026-11-25T10:07:00Z|dispositivo-1|{"id":"00000000-0000-4000-8000-000000000102","nombre":"Servicios","tipo":"Gasto","padre_id":"00000000-0000-4000-8000-000000000101","creada_en":"2026-11-25T10:07:00Z"}
+CategoriaRenombrada|00000000-0000-4000-8000-000000000023|2026-11-25T10:08:00Z|dispositivo-1|{"id":"00000000-0000-4000-8000-000000000102","nuevo_nombre":"Servicios del hogar"}
+CategoriaArchivada|00000000-0000-4000-8000-000000000024|2026-11-25T10:09:00Z|dispositivo-1|{"id":"00000000-0000-4000-8000-000000000101"}
+```
+
+La creación y el renombrado rechazan nombres vacíos o repetidos entre hermanas del mismo tipo. Al archivar una raíz se archiva también todo su árbol. La eliminación de una raíz elimina el árbol completo después de comprobar el historial de cada descendiente; al eliminar una subcategoría solo se comprueba su propio subárbol.
 
 #### Ejemplo de eventos de presupuesto de la Entrega 9
 
@@ -67,7 +80,7 @@ PresupuestoDefinido|00000000-0000-4000-8000-000000000012|2026-11-25T10:10:00Z|di
 PresupuestoEliminado|00000000-0000-4000-8000-000000000013|2026-12-01T10:10:00Z|dispositivo-1|{"categoria_id":"00000000-0000-0000-0000-000000000001","mes":"2026-12"}
 ```
 
-El serializador transmite el contenido JSON del evento; la reconstrucción de presupuestos valida sus campos y la existencia de la categoría y de la moneda. Los eventos de jerarquía de categorías deberán documentarse con sus campos reales una vez integrados.
+El serializador transmite el contenido JSON del evento. La reconstrucción aplica los eventos de categoría en el orden del libro y valida la existencia, el tipo y el nivel del padre; la reconstrucción de presupuestos valida además la existencia de la categoría y de la moneda.
 
 ## 4. Reconstrucción determinista de saldos (RNF-04)
 

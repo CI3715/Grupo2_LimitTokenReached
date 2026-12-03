@@ -1,7 +1,7 @@
 use crate::puertos::RepositorioCategorias;
 use contrato::categoria::{CategoriaDTO, CrearCategoriaRequest, TipoCategoriaDTO};
 use contrato::error_validacion::ErrorValidacionDTO;
-use dominio::categoria::{TipoCategoria, crear_categoria as crear_categoria_dominio};
+use dominio::categoria::{crear_categoria_jerarquica as crear_categoria_dominio, TipoCategoria};
 use dominio::errores::ErrorDominio;
 use uuid::Uuid;
 
@@ -17,27 +17,85 @@ pub async fn ejecutar(
     };
 
     let existentes = repositorio
-        .obtener_categorias()
+        .listar_dtos_incluyendo_archivadas()
         .map_err(|mensaje| ErrorValidacionDTO {
             campo: "general".to_string(),
             mensaje,
+        })?
+        .into_iter()
+        .map(|categoria| {
+            let id = Uuid::parse_str(&categoria.id).map_err(|e| ErrorValidacionDTO {
+                campo: "general".to_string(),
+                mensaje: format!("El id de categoría no es válido: {e}"),
+            })?;
+            let padre_id = categoria
+                .padre_id
+                .as_deref()
+                .map(Uuid::parse_str)
+                .transpose()
+                .map_err(|e| ErrorValidacionDTO {
+                    campo: "general".to_string(),
+                    mensaje: format!("El id de categoría padre no es válido: {e}"),
+                })?;
+            let tipo = match categoria.tipo {
+                TipoCategoriaDTO::Gasto => TipoCategoria::Gasto,
+                TipoCategoriaDTO::Ingreso => TipoCategoria::Ingreso,
+            };
+            Ok(dominio::categoria::Categoria {
+                id,
+                nombre: categoria.nombre,
+                tipo,
+                padre_id,
+                archivada: categoria.archivada,
+            })
+        })
+        .collect::<Result<Vec<_>, ErrorValidacionDTO>>()?;
+
+    let padre_id = datos
+        .padre_id
+        .as_deref()
+        .map(Uuid::parse_str)
+        .transpose()
+        .map_err(|_| ErrorValidacionDTO {
+            campo: "padre_id".to_string(),
+            mensaje: "La categoría padre no es válida.".to_string(),
         })?;
 
-    let categoria = crear_categoria_dominio(&existentes, Uuid::new_v4(), &datos.nombre, tipo)
-        .map_err(|error| match error {
-            ErrorDominio::NombreCategoriaVacio => ErrorValidacionDTO {
-                campo: "nombre".to_string(),
-                mensaje: "El nombre de la categoría no puede estar vacío.".to_string(),
-            },
-            ErrorDominio::CategoriaDuplicada => ErrorValidacionDTO {
-                campo: "nombre".to_string(),
-                mensaje: "Ya existe una categoría con ese nombre para ese tipo.".to_string(),
-            },
-            error => ErrorValidacionDTO {
-                campo: error.campo().to_string(),
-                mensaje: error.to_string(),
-            },
-        })?;
+    let categoria = crear_categoria_dominio(
+        &existentes,
+        Uuid::new_v4(),
+        &datos.nombre,
+        tipo,
+        padre_id,
+    )
+    .map_err(|error| match error {
+        ErrorDominio::NombreCategoriaVacio => ErrorValidacionDTO {
+            campo: "nombre".to_string(),
+            mensaje: "El nombre de la categoría no puede estar vacío.".to_string(),
+        },
+        ErrorDominio::CategoriaDuplicada => ErrorValidacionDTO {
+            campo: "nombre".to_string(),
+            mensaje: "Ya existe una categoría con ese nombre bajo la misma categoría padre."
+                .to_string(),
+        },
+        ErrorDominio::CategoriaInexistente => ErrorValidacionDTO {
+            campo: "padre_id".to_string(),
+            mensaje: "La categoría padre no existe o está archivada.".to_string(),
+        },
+        ErrorDominio::CategoriaTipoIncorrecto => ErrorValidacionDTO {
+            campo: "padre_id".to_string(),
+            mensaje: "La subcategoría debe ser del mismo tipo que su categoría padre."
+                .to_string(),
+        },
+        ErrorDominio::CategoriaTercerNivel => ErrorValidacionDTO {
+            campo: "padre_id".to_string(),
+            mensaje: ErrorDominio::CategoriaTercerNivel.to_string(),
+        },
+        error => ErrorValidacionDTO {
+            campo: error.campo().to_string(),
+            mensaje: error.to_string(),
+        },
+    })?;
 
     repositorio
         .guardar_categoria(&categoria)

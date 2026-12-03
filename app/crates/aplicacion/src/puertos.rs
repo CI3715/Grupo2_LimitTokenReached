@@ -195,6 +195,18 @@ pub trait RepositorioCategorias: Send + Sync {
         &self,
         categoria: &Categoria,
     ) -> Result<contrato::categoria::CategoriaDTO, String>;
+    fn renombrar_categoria(
+        &self,
+        request: &contrato::categoria::RenombrarCategoriaRequest,
+    ) -> Result<contrato::categoria::CategoriaDTO, String>;
+    fn archivar_categoria(
+        &self,
+        request: &contrato::categoria::ArchivarCategoriaRequest,
+    ) -> Result<contrato::categoria::CategoriaDTO, String>;
+    fn eliminar_categoria(
+        &self,
+        request: &contrato::categoria::EliminarCategoriaRequest,
+    ) -> Result<(), String>;
 }
 
 pub trait RepositorioPresupuestos: Send + Sync {

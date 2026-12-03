@@ -2,6 +2,8 @@
 
 import type { ReactNode } from "react";
 import { AuthSessionProvider } from "@/features/auth/useAuthSession";
+import Script from "next/script";
+import { ThemeProvider, themeBootstrapScript } from "@/components/theme/theme-provider";
 
 import "./globals.css";
 
@@ -20,9 +22,14 @@ export default function RootLayout({ children }: RootLayoutProps) {
   return (
     <html lang="es" suppressHydrationWarning>
       <body>
-        <AuthSessionProvider>
-          {children}
-        </AuthSessionProvider>
+        <Script
+          id="theme-bootstrap"
+          strategy="beforeInteractive"
+          dangerouslySetInnerHTML={{ __html: themeBootstrapScript }}
+        />
+        <ThemeProvider>
+          <AuthSessionProvider>{children}</AuthSessionProvider>
+        </ThemeProvider>
       </body>
     </html>
   );
