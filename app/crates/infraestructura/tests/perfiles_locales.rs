@@ -178,12 +178,39 @@ fn la_migracion_heredada_requiere_decision_explicita_y_transfiere_solo_al_confir
     let (uri, conexion) = nueva_bd();
     let cuenta_legada = Uuid::new_v4().to_string();
     insertar_cuenta(&conexion, &cuenta_legada, bd::PERFIL_LEGADO_ID);
+    let categorias = RepositorioCategoriasSqlite::new(abrir_compartida(&uri));
+    let categoria_legada = Uuid::new_v4().to_string();
+    categorias
+        .guardar_categoria(&Categoria {
+            id: Uuid::parse_str(&categoria_legada).unwrap(),
+            nombre: "Categoría legada".to_string(),
+            tipo: TipoCategoria::Gasto,
+            padre_id: None,
+            archivada: false,
+        })
+        .unwrap();
+    conexion
+        .execute(
+            "INSERT INTO categoria_por_grupo
+             (perfil_id, grupo_id, categoria_id, actualizada_en)
+             VALUES (?1, 'grupo-legado', ?2, '2026-12-01T00:00:00Z')",
+            params![bd::PERFIL_LEGADO_ID, categoria_legada],
+        )
+        .unwrap();
 
     let perfiles = RepositorioPerfilesSqlite::new(abrir_compartida(&uri));
     let perfil_a = perfiles.activar_usuario("auth-a").unwrap();
     assert!(perfiles.hay_datos_heredados_pendientes().unwrap());
     perfiles.resolver_datos_heredados(false).unwrap();
     assert!(!perfiles.hay_datos_heredados_pendientes().unwrap());
+    let perfil_categoria: String = conexion
+        .query_row(
+            "SELECT perfil_id FROM categoria_por_grupo WHERE grupo_id = 'grupo-legado'",
+            [],
+            |fila| fila.get(0),
+        )
+        .unwrap();
+    assert_eq!(perfil_categoria, bd::PERFIL_LEGADO_ID);
 
     let perfil_b = perfiles.activar_usuario("auth-b").unwrap();
     assert_ne!(perfil_a, perfil_b);
@@ -199,6 +226,14 @@ fn la_migracion_heredada_requiere_decision_explicita_y_transfiere_solo_al_confir
         )
         .unwrap();
     assert_eq!(propietario, perfil_b);
+    let perfil_categoria: String = conexion
+        .query_row(
+            "SELECT perfil_id FROM categoria_por_grupo WHERE grupo_id = 'grupo-legado'",
+            [],
+            |fila| fila.get(0),
+        )
+        .unwrap();
+    assert_eq!(perfil_categoria, perfil_b);
 }
 
 #[test]

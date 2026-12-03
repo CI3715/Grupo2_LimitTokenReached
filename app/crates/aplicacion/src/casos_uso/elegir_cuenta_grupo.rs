@@ -1,10 +1,12 @@
 use crate::puertos::{
-    AplicacionGastoPlan, LoteSincronizacionPlan, RepositorioCuentas, RepositorioMovimientos,
-    RepositorioSincronizacion,
+    AplicacionGastoPlan, LoteSincronizacionPlan, RepositorioCategorias, RepositorioCuentas,
+    RepositorioMovimientos, RepositorioSincronizacion,
 };
 use contrato::CuentaGrupoSeleccionDTO;
+use uuid::Uuid;
 
-use super::aplicar_eventos_grupo::{ResultadoPreparacion, preparar_evento};
+use super::aplicar_eventos_grupo::{ResultadoPreparacion, preparar_evento_con_categoria};
+use super::elegir_categoria_grupo::categoria_efectiva;
 
 pub fn obtener_cuenta_grupo(
     grupo_id: &str,
@@ -20,6 +22,7 @@ pub fn ejecutar(
     repo_sincronizacion: &dyn RepositorioSincronizacion,
     repo_movimientos: &dyn RepositorioMovimientos,
     repo_cuentas: &dyn RepositorioCuentas,
+    repo_categorias: &dyn RepositorioCategorias,
 ) -> Result<usize, String> {
     if seleccion.moneda != moneda_grupo {
         return Err("La cuenta elegida no tiene la moneda del grupo.".to_string());
@@ -34,6 +37,9 @@ pub fn ejecutar(
     }
 
     repo_sincronizacion.guardar_cuenta_grupo(&seleccion)?;
+    let categoria = categoria_efectiva(&seleccion.grupo_id, repo_sincronizacion, repo_categorias)?;
+    let categoria_id = Uuid::parse_str(&categoria.id)
+        .map_err(|_| "La categoría de gastos de grupo no es válida.".to_string())?;
     let pendientes =
         repo_movimientos.listar_partes_grupo_pendientes_por_grupo(&seleccion.grupo_id)?;
 
@@ -52,7 +58,13 @@ pub fn ejecutar(
             posicion_cursor: parte.posicion_cursor,
         };
 
-        match preparar_evento(&evento, nombre_grupo, repo_sincronizacion, repo_cuentas)? {
+        match preparar_evento_con_categoria(
+            &evento,
+            nombre_grupo,
+            categoria_id,
+            repo_sincronizacion,
+            repo_cuentas,
+        )? {
             ResultadoPreparacion::Aplicar {
                 movimiento,
                 evento,

@@ -179,6 +179,64 @@ impl RepositorioSincronizacion for RepositorioSincronizacionSqlite {
         Ok(())
     }
 
+    fn obtener_categoria_grupo(
+        &self,
+        grupo_id: &str,
+    ) -> Result<Option<contrato::sincronizacion::CategoriaGrupoSeleccionDTO>, String> {
+        let conn = self.conexion.lock().map_err(|error| error.to_string())?;
+        let perfil_id = crate::bd::exigir_perfil_activo(&conn)?;
+        conn.query_row(
+            "SELECT grupo_id, categoria_id
+             FROM categoria_por_grupo
+             WHERE perfil_id = ?1 AND grupo_id = ?2",
+            params![perfil_id, grupo_id],
+            |row| {
+                Ok(contrato::sincronizacion::CategoriaGrupoSeleccionDTO {
+                    grupo_id: row.get(0)?,
+                    categoria_id: row.get(1)?,
+                })
+            },
+        )
+        .optional()
+        .map_err(|error| error.to_string())
+    }
+
+    fn guardar_categoria_grupo(
+        &self,
+        seleccion: &contrato::sincronizacion::CategoriaGrupoSeleccionDTO,
+    ) -> Result<(), String> {
+        let conn = self.conexion.lock().map_err(|error| error.to_string())?;
+        let perfil_id = crate::bd::exigir_perfil_activo(&conn)?;
+        let categoria_visible: bool = conn
+            .query_row(
+                "SELECT EXISTS (
+                    SELECT 1
+                    FROM categoria c
+                    LEFT JOIN categoria_propietario cp ON cp.categoria_id = c.id
+                    WHERE c.id = ?1
+                      AND (cp.perfil_id IS NULL OR cp.perfil_id = ?2)
+                )",
+                params![seleccion.categoria_id, perfil_id],
+                |row| row.get(0),
+            )
+            .map_err(|error| error.to_string())?;
+        if !categoria_visible {
+            return Err("La categoría seleccionada no pertenece a tu perfil.".to_string());
+        }
+
+        conn.execute(
+            "INSERT INTO categoria_por_grupo
+             (perfil_id, grupo_id, categoria_id, actualizada_en)
+             VALUES (?1, ?2, ?3, CURRENT_TIMESTAMP)
+             ON CONFLICT(perfil_id, grupo_id) DO UPDATE SET
+                categoria_id = excluded.categoria_id,
+                actualizada_en = excluded.actualizada_en",
+            params![perfil_id, seleccion.grupo_id, seleccion.categoria_id],
+        )
+        .map_err(|error| error.to_string())?;
+        Ok(())
+    }
+
     fn obtener_sesion_vencida(&self) -> Result<bool, String> {
         let conn = self.conexion.lock().map_err(|error| error.to_string())?;
         let valor: Option<String> = conn
@@ -377,5 +435,110 @@ impl RepositorioSincronizacion for RepositorioSincronizacionSqlite {
 
         tx.commit().map_err(|error| error.to_string())?;
         Ok(aplicados)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::RepositorioSincronizacionSqlite;
+    use crate::bd;
+    use aplicacion::puertos::RepositorioSincronizacion;
+    use contrato::sincronizacion::CategoriaGrupoSeleccionDTO;
+    use rusqlite::Connection;
+
+    const OTROS_GASTOS: &str = "00000000-0000-0000-0000-000000000007";
+    const ALIMENTACION: &str = "00000000-0000-0000-0000-000000000001";
+
+    fn repositorio() -> RepositorioSincronizacionSqlite {
+        let mut conexion = Connection::open_in_memory().unwrap();
+        bd::migrar(&mut conexion).unwrap();
+        RepositorioSincronizacionSqlite::new(conexion)
+    }
+
+    fn seleccion(grupo_id: &str, categoria_id: &str) -> CategoriaGrupoSeleccionDTO {
+        CategoriaGrupoSeleccionDTO {
+            grupo_id: grupo_id.to_string(),
+            categoria_id: categoria_id.to_string(),
+        }
+    }
+
+    #[test]
+    fn guarda_y_recupera_categoria_por_grupo() {
+        let repositorio = repositorio();
+        assert_eq!(
+            repositorio.obtener_categoria_grupo("grupo-1").unwrap(),
+            None
+        );
+
+        repositorio
+            .guardar_categoria_grupo(&seleccion("grupo-1", OTROS_GASTOS))
+            .expect("La selección debería guardarse");
+
+        assert_eq!(
+            repositorio.obtener_categoria_grupo("grupo-1").unwrap(),
+            Some(seleccion("grupo-1", OTROS_GASTOS))
+        );
+        assert_eq!(
+            repositorio.obtener_categoria_grupo("grupo-2").unwrap(),
+            None
+        );
+    }
+
+    #[test]
+    fn actualiza_la_categoria_sin_duplicar_el_grupo() {
+        let repositorio = repositorio();
+        repositorio
+            .guardar_categoria_grupo(&seleccion("grupo-1", OTROS_GASTOS))
+            .unwrap();
+        repositorio
+            .guardar_categoria_grupo(&seleccion("grupo-1", ALIMENTACION))
+            .unwrap();
+
+        assert_eq!(
+            repositorio.obtener_categoria_grupo("grupo-1").unwrap(),
+            Some(seleccion("grupo-1", ALIMENTACION))
+        );
+    }
+
+    #[test]
+    fn rechaza_categoria_inexistente() {
+        let repositorio = repositorio();
+        let error = repositorio
+            .guardar_categoria_grupo(&seleccion("grupo-1", "no-existe"))
+            .expect_err("La categoría inexistente debería rechazarse");
+
+        assert!(error.contains("no pertenece a tu perfil"));
+        assert_eq!(
+            repositorio.obtener_categoria_grupo("grupo-1").unwrap(),
+            None
+        );
+    }
+
+    #[test]
+    fn rechaza_categoria_de_otro_perfil() {
+        let repositorio = repositorio();
+        {
+            let conexion = repositorio.conexion.lock().unwrap();
+            conexion
+                .execute(
+                    "INSERT INTO perfiles_locales (id, usuario_auth_id, creado_en)
+                     VALUES ('otro-perfil', 'auth-otro', '2026-01-01T00:00:00Z')",
+                    [],
+                )
+                .unwrap();
+            conexion
+                .execute(
+                    "INSERT INTO categoria_propietario (categoria_id, perfil_id)
+                     VALUES (?1, 'otro-perfil')",
+                    [OTROS_GASTOS],
+                )
+                .unwrap();
+        }
+
+        let error = repositorio
+            .guardar_categoria_grupo(&seleccion("grupo-1", OTROS_GASTOS))
+            .expect_err("La categoría de otro perfil debería rechazarse");
+
+        assert!(error.contains("no pertenece a tu perfil"));
     }
 }

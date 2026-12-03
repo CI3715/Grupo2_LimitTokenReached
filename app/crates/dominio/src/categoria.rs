@@ -1,3 +1,4 @@
+use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
 use uuid::Uuid;
 
 use crate::errores::ErrorDominio;
@@ -30,7 +31,12 @@ const GASTOS_DE_FABRICA: [&str; 7] = [
 const INGRESOS_DE_FABRICA: [&str; 4] = ["Salario", "Ventas", "Regalos", "Otros ingresos"];
 
 fn normalizar(nombre: &str) -> String {
-    nombre.trim().to_lowercase()
+    nombre
+        .trim()
+        .to_lowercase()
+        .nfd()
+        .filter(|caracter| !is_combining_mark(*caracter))
+        .collect()
 }
 
 /// Categorías incluidas de fábrica. Los ids son fijos para que sean
@@ -54,8 +60,8 @@ pub fn catalogo_de_fabrica() -> Vec<Categoria> {
         .collect()
 }
 
-/// Valida y construye una categoría nueva. El id llega de afuera
-/// para que el dominio siga siendo puro y fácil de probar.
+/// Construye una categoría raíz. El id llega de afuera para que el dominio
+/// siga siendo puro y fácil de probar.
 pub fn crear_categoria(
     existentes: &[Categoria],
     id: Uuid,
@@ -65,8 +71,8 @@ pub fn crear_categoria(
     crear_categoria_jerarquica(existentes, id, nombre, tipo, None)
 }
 
-/// Valida una categoría raíz o subcategoría. La jerarquía admite dos niveles
-/// y cada nombre debe ser único entre las hermanas del mismo tipo.
+/// Valida una categoría raíz o subcategoría. El padre debe ser una categoría
+/// raíz activa del mismo tipo; los nombres son únicos entre hermanas activas.
 pub fn crear_categoria_jerarquica(
     existentes: &[Categoria],
     id: Uuid,
@@ -83,7 +89,7 @@ pub fn crear_categoria_jerarquica(
         let padre = existentes
             .iter()
             .find(|categoria| categoria.id == id_padre && !categoria.archivada)
-            .ok_or(ErrorDominio::CategoriaInexistente)?;
+            .ok_or(ErrorDominio::CategoriaPadreInexistente)?;
         if padre.tipo != tipo {
             return Err(ErrorDominio::CategoriaTipoIncorrecto);
         }
@@ -94,7 +100,8 @@ pub fn crear_categoria_jerarquica(
 
     let buscado = normalizar(limpio);
     let repetida = existentes.iter().any(|categoria| {
-        categoria.tipo == tipo
+        !categoria.archivada
+            && categoria.tipo == tipo
             && categoria.padre_id == padre_id
             && normalizar(&categoria.nombre) == buscado
     });
@@ -170,6 +177,134 @@ mod tests {
         )
         .unwrap();
         assert_eq!(nueva.nombre, "Mascotas");
+        assert_eq!(nueva.padre_id, None);
+        assert!(!nueva.archivada);
+    }
+
+    #[test]
+    fn nombres_de_hermanas_se_comparan_sin_mayusculas_ni_acentos() {
+        let existentes = vec![Categoria {
+            id: Uuid::from_u128(200),
+            nombre: "Café".to_string(),
+            tipo: TipoCategoria::Gasto,
+            padre_id: None,
+            archivada: false,
+        }];
+        let error = crear_categoria_jerarquica(
+            &existentes,
+            Uuid::from_u128(201),
+            "CAFE",
+            TipoCategoria::Gasto,
+            None,
+        )
+        .unwrap_err();
+        assert_eq!(error, ErrorDominio::CategoriaDuplicada);
+    }
+
+    #[test]
+    fn permite_repetir_nombre_en_otra_rama_o_si_la_hermana_esta_archivada() {
+        let padre_a = Categoria {
+            id: Uuid::from_u128(300),
+            nombre: "Alimentación".to_string(),
+            tipo: TipoCategoria::Gasto,
+            padre_id: None,
+            archivada: false,
+        };
+        let padre_b = Categoria {
+            id: Uuid::from_u128(301),
+            nombre: "Transporte".to_string(),
+            tipo: TipoCategoria::Gasto,
+            padre_id: None,
+            archivada: false,
+        };
+        let hija_archivada = Categoria {
+            id: Uuid::from_u128(302),
+            nombre: "Café".to_string(),
+            tipo: TipoCategoria::Gasto,
+            padre_id: Some(padre_a.id),
+            archivada: true,
+        };
+        let existentes = vec![padre_a.clone(), padre_b.clone(), hija_archivada];
+
+        assert!(
+            crear_categoria_jerarquica(
+                &existentes,
+                Uuid::from_u128(303),
+                "Cafe",
+                TipoCategoria::Gasto,
+                Some(padre_a.id),
+            )
+            .is_ok()
+        );
+        assert!(
+            crear_categoria_jerarquica(
+                &existentes,
+                Uuid::from_u128(304),
+                "Café",
+                TipoCategoria::Gasto,
+                Some(padre_b.id),
+            )
+            .is_ok()
+        );
+    }
+
+    #[test]
+    fn exige_padre_existente_activo_y_de_nivel_raiz() {
+        let archivado = Categoria {
+            id: Uuid::from_u128(400),
+            nombre: "Archivada".to_string(),
+            tipo: TipoCategoria::Gasto,
+            padre_id: None,
+            archivada: true,
+        };
+        let padre = Categoria {
+            id: Uuid::from_u128(401),
+            nombre: "Padre".to_string(),
+            tipo: TipoCategoria::Gasto,
+            padre_id: None,
+            archivada: false,
+        };
+        let hija = Categoria {
+            id: Uuid::from_u128(402),
+            nombre: "Hija".to_string(),
+            tipo: TipoCategoria::Gasto,
+            padre_id: Some(padre.id),
+            archivada: false,
+        };
+        let existentes = vec![archivado, padre.clone(), hija];
+
+        for (padre_id, esperado) in [
+            (
+                Uuid::from_u128(499),
+                ErrorDominio::CategoriaPadreInexistente,
+            ),
+            (
+                Uuid::from_u128(400),
+                ErrorDominio::CategoriaPadreInexistente,
+            ),
+            (Uuid::from_u128(402), ErrorDominio::CategoriaTercerNivel),
+        ] {
+            let error = crear_categoria_jerarquica(
+                &existentes,
+                Uuid::from_u128(403),
+                "Nueva",
+                TipoCategoria::Gasto,
+                Some(padre_id),
+            )
+            .unwrap_err();
+            assert_eq!(error, esperado);
+            assert_eq!(error.campo(), "padre_id");
+        }
+
+        let error = crear_categoria_jerarquica(
+            &existentes,
+            Uuid::from_u128(404),
+            "Nueva",
+            TipoCategoria::Ingreso,
+            Some(padre.id),
+        )
+        .unwrap_err();
+        assert_eq!(error, ErrorDominio::CategoriaTipoIncorrecto);
     }
 
     #[test]
@@ -263,7 +398,7 @@ mod tests {
                 Some(padre_archivado),
             )
             .unwrap_err(),
-            ErrorDominio::CategoriaInexistente
+            ErrorDominio::CategoriaPadreInexistente
         );
     }
 

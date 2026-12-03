@@ -16,6 +16,9 @@ pub enum ErrorDominio {
     #[error("La categoría elegida no existe.")]
     CategoriaInexistente,
 
+    #[error("La categoría padre no existe o está archivada.")]
+    CategoriaPadreInexistente,
+
     #[error("La categoría no corresponde al tipo de movimiento.")]
     CategoriaTipoIncorrecto,
 
@@ -25,7 +28,7 @@ pub enum ErrorDominio {
     #[error("El nombre de la categoría no puede estar vacío.")]
     NombreCategoriaVacio,
 
-    #[error("Ya existe una categoría con ese nombre en ese tipo.")]
+    #[error("Ya existe una categoría hermana activa con ese nombre y tipo.")]
     CategoriaDuplicada,
 
     #[error("No se permiten más de dos niveles de categorías.")]
@@ -48,7 +51,7 @@ impl ErrorDominio {
             }
             Self::FechaFutura => "fecha",
             Self::NombreCategoriaVacio | Self::CategoriaDuplicada => "nombre",
-            Self::CategoriaTercerNivel => "padre_id",
+            Self::CategoriaPadreInexistente | Self::CategoriaTercerNivel => "padre_id",
             Self::MontoCorreccionNegativo | Self::CorreccionSinCambio => "monto_correcto",
         }
     }

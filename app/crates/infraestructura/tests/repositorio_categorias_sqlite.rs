@@ -2,11 +2,11 @@ use rusqlite::{Connection, params};
 
 use aplicacion::puertos::{RepositorioCategorias, RepositorioEventos};
 use contrato::categoria::{
-    ArchivarCategoriaRequest, EliminarCategoriaRequest, RenombrarCategoriaRequest,
+    ArchivarCategoriaRequest, EliminarCategoriaRequest, RenombrarCategoriaRequest, TipoCategoriaDTO,
 };
 use dominio::categoria::{Categoria, TipoCategoria};
-use infraestructura::{RepositorioCategoriasSqlite, RepositorioEventosSqlite};
 use infraestructura::bd;
+use infraestructura::{RepositorioCategoriasSqlite, RepositorioEventosSqlite};
 use uuid::Uuid;
 
 fn crear_repositorio() -> RepositorioCategoriasSqlite {
@@ -51,7 +51,71 @@ fn guarda_categoria_nueva() {
 }
 
 #[test]
-fn sqlite_rechaza_mismo_nombre_ignorando_mayusculas_en_mismo_tipo() {
+fn obtiene_categoria_archivada_por_id_con_su_padre() {
+    let repositorio = crear_repositorio();
+
+    let padre = Categoria {
+        id: Uuid::from_u128(5100),
+        nombre: "Padre de prueba".to_string(),
+        tipo: TipoCategoria::Gasto,
+        padre_id: None,
+        archivada: false,
+    };
+    let hija = Categoria {
+        id: Uuid::from_u128(5101),
+        nombre: "Hija de prueba".to_string(),
+        tipo: TipoCategoria::Gasto,
+        padre_id: Some(padre.id),
+        archivada: false,
+    };
+
+    repositorio
+        .guardar_categoria(&padre)
+        .expect("El padre debería guardarse");
+    let hija_dto = repositorio
+        .guardar_categoria(&hija)
+        .expect("La hija debería guardarse");
+    assert_eq!(hija_dto.padre_id, Some(padre.id.to_string()));
+
+    {
+        let conexion = repositorio.conexion.lock().unwrap();
+        conexion
+            .execute(
+                "UPDATE categoria
+                 SET padre_id = ?1, archivada = 1
+                 WHERE id = ?2",
+                params![padre.id.to_string(), hija.id.to_string()],
+            )
+            .expect("La categoría debería actualizarse");
+    }
+
+    let dto = repositorio
+        .obtener_dto_por_id(&hija.id.to_string())
+        .expect("La consulta debería funcionar")
+        .expect("La categoría debería existir");
+
+    assert_eq!(dto.nombre, "Hija de prueba");
+    assert_eq!(dto.tipo, TipoCategoriaDTO::Gasto);
+    assert_eq!(dto.padre_id, Some(padre.id.to_string()));
+    assert!(dto.archivada);
+    assert!(
+        repositorio
+            .obtener_categorias()
+            .unwrap()
+            .iter()
+            .any(|categoria| categoria.id == hija.id && categoria.archivada)
+    );
+
+    assert!(
+        repositorio
+            .obtener_dto_por_id(&Uuid::from_u128(9999).to_string())
+            .expect("La consulta debería funcionar")
+            .is_none()
+    );
+}
+
+#[test]
+fn sqlite_permite_duplicados_de_categoria_por_nombre() {
     let repositorio = crear_repositorio();
 
     let primera = Categoria {
@@ -74,9 +138,19 @@ fn sqlite_rechaza_mismo_nombre_ignorando_mayusculas_en_mismo_tipo() {
         .guardar_categoria(&primera)
         .expect("La primera categoría debería guardarse");
 
-    let resultado = repositorio.guardar_categoria(&segunda);
+    repositorio
+        .guardar_categoria(&segunda)
+        .expect("La proyección SQLite debe permitir nombres duplicados");
 
-    assert!(resultado.is_err());
+    let conexion = repositorio.conexion.lock().unwrap();
+    let cantidad: i64 = conexion
+        .query_row(
+            "SELECT COUNT(*) FROM categoria WHERE nombre IN ('Mascotas', 'mascotas')",
+            [],
+            |fila| fila.get(0),
+        )
+        .unwrap();
+    assert_eq!(cantidad, 2);
 }
 
 #[test]
@@ -257,10 +331,7 @@ fn renombrar_actualiza_la_proyeccion_y_registra_el_evento() {
 
 #[test]
 fn reconstruye_eventos_de_ciclo_de_vida_de_categoria() {
-    let ruta = std::env::temp_dir().join(format!(
-        "categorias-eventos-{}.db",
-        Uuid::new_v4()
-    ));
+    let ruta = std::env::temp_dir().join(format!("categorias-eventos-{}.db", Uuid::new_v4()));
     let categorias = RepositorioCategoriasSqlite::new(bd::abrir(&ruta).unwrap());
     let archivada = Categoria {
         id: Uuid::from_u128(5260),
@@ -408,7 +479,10 @@ fn eliminar_bloquea_historial_en_subcategorias_y_elimina_arbol_sin_historial() {
     let cantidad: i64 = conexion
         .query_row(
             "SELECT COUNT(*) FROM categoria WHERE id IN (?1, ?2)",
-            params![sin_historial.id.to_string(), hija_sin_historial.id.to_string()],
+            params![
+                sin_historial.id.to_string(),
+                hija_sin_historial.id.to_string()
+            ],
             |fila| fila.get(0),
         )
         .unwrap();

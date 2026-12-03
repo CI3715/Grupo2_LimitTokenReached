@@ -1,7 +1,30 @@
-use aplicacion::puertos::{Reloj, RepositorioCuentas, RepositorioMonedas, RepositorioMovimientos};
-use contrato::error_validacion::ErrorValidacionDTO;
-use contrato::movimiento::{CorregirMovimientoRequest, MovimientoDTO, RegistrarMovimientoRequest};
+use aplicacion::puertos::{
+    Reloj, RepositorioCategorias, RepositorioCuentas, RepositorioMonedas,
+    RepositorioMovimientos, RepositorioSincronizacion,
+};
+use contrato::{
+    error_validacion::ErrorValidacionDTO,
+    movimiento::{CorregirMovimientoRequest, MovimientoDTO, RegistrarMovimientoRequest},
+    sugerencia::SugerenciaCategoriaDTO,
+};
 use tauri::State;
+
+#[tauri::command(rename_all = "snake_case")]
+pub fn sugerir_categoria(
+    texto: String,
+    grupo_id: Option<String>,
+    repo_movimientos: State<'_, Box<dyn RepositorioMovimientos>>,
+    repo_categorias: State<'_, Box<dyn RepositorioCategorias>>,
+    repo_sincronizacion: State<'_, Box<dyn RepositorioSincronizacion>>,
+) -> Result<SugerenciaCategoriaDTO, String> {
+    aplicacion::casos_uso::sugerir_categoria::ejecutar(
+        &texto,
+        grupo_id.as_deref(),
+        repo_movimientos.inner().as_ref(),
+        repo_categorias.inner().as_ref(),
+        repo_sincronizacion.inner().as_ref(),
+    )
+}
 
 /// Comando Tauri para registrar un nuevo movimiento (ingreso o gasto).
 /// Recibe el formulario desde Next.js y delega al caso de uso correspondiente.

@@ -70,6 +70,29 @@ pub fn preparar_evento(
     repo_sincronizacion: &dyn RepositorioSincronizacion,
     repo_cuentas: &dyn RepositorioCuentas,
 ) -> Result<ResultadoPreparacion, String> {
+    let categoria_id =
+        Uuid::parse_str(crate::casos_uso::elegir_categoria_grupo::CATEGORIA_OTROS_GASTOS)
+            .map_err(|_| "La categoría de gastos de grupo no es válida.".to_string())?;
+
+    preparar_evento_con_categoria(
+        evento,
+        nombre_grupo,
+        categoria_id,
+        repo_sincronizacion,
+        repo_cuentas,
+    )
+}
+
+/// Prepara un evento usando la categoría efectiva del grupo, ya resuelta por
+/// el llamador. Si la categoría configurada se archivó, debe recibirse la de
+/// "Otros gastos".
+pub fn preparar_evento_con_categoria(
+    evento: &EventoCambioDTO,
+    nombre_grupo: Option<&str>,
+    categoria_id: Uuid,
+    repo_sincronizacion: &dyn RepositorioSincronizacion,
+    repo_cuentas: &dyn RepositorioCuentas,
+) -> Result<ResultadoPreparacion, String> {
     if repo_sincronizacion.evento_ya_aplicado(&evento.id_evento)? {
         return Ok(ResultadoPreparacion::YaAplicado);
     }
@@ -91,8 +114,6 @@ pub fn preparar_evento(
     let fecha =
         NaiveDate::parse_from_str(evento.fecha.get(..10).unwrap_or(&evento.fecha), "%Y-%m-%d")
             .map_err(|_| "La fecha del gasto no es válida.".to_string())?;
-    let categoria_id = Uuid::parse_str("00000000-0000-0000-0000-000000000007")
-        .map_err(|_| "La categoría de gastos de grupo no es válida.".to_string())?;
 
     let movimiento = Movimiento {
         id: id_movimiento_desde_evento_servidor(&evento.id_evento),
