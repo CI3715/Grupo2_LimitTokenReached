@@ -259,3 +259,123 @@ fn cambios_concurrentes_del_mismo_mes_convergen_en_ambos_ordenes() {
     assert_eq!(a_estado[0].id, b_estado[0].id);
     assert_eq!(a_estado[0].limite, b_estado[0].limite);
 }
+
+#[test]
+fn eventos_de_categorias_se_exportan_con_los_campos_reales() {
+    use aplicacion::puertos::RepositorioCategorias;
+    use contrato::categoria::{
+        ArchivarCategoriaRequest, EliminarCategoriaRequest, RenombrarCategoriaRequest,
+    };
+    use dominio::categoria::{Categoria, TipoCategoria};
+    use infraestructura::RepositorioCategoriasSqlite;
+
+    let temp = CarpetaTemporal::nueva();
+    let ruta = temp.0.join("categorias.sqlite");
+    let dispositivo = Dispositivo::nuevo(&ruta, "a");
+    let categorias = RepositorioCategoriasSqlite::new(bd::abrir(&ruta).unwrap());
+    let crear = |id: u128, nombre: &str| Categoria {
+        id: Uuid::from_u128(id),
+        nombre: nombre.into(),
+        tipo: TipoCategoria::Gasto,
+        padre_id: Some(Uuid::from_u128(1)),
+        archivada: false,
+    };
+    let mercado = crear(901, "Mercado");
+    let temporal = crear(902, "Temporal");
+    categorias.guardar_categoria(&mercado).unwrap();
+    categorias
+        .renombrar_categoria(&RenombrarCategoriaRequest {
+            categoria_id: mercado.id.to_string(),
+            nuevo_nombre: "Mercado semanal".into(),
+        })
+        .unwrap();
+    categorias
+        .archivar_categoria(&ArchivarCategoriaRequest {
+            categoria_id: mercado.id.to_string(),
+        })
+        .unwrap();
+    categorias.guardar_categoria(&temporal).unwrap();
+    categorias
+        .eliminar_categoria(&EliminarCategoriaRequest {
+            categoria_id: temporal.id.to_string(),
+        })
+        .unwrap();
+
+    let serializador = SerializadorLibroPlano::new();
+    let eventos = dispositivo.eventos.listar_eventos_ordenados().unwrap();
+    let bytes = serializador
+        .serializar_plano("a", "2026-12-01T00:00:00Z", &eventos)
+        .unwrap();
+    let exportados = serializador.deserializar_plano(&bytes).unwrap().eventos;
+    assert_eq!(eventos, exportados);
+    let buscar = |tipo: &str, id: Uuid| -> serde_json::Value {
+        let evento =
+            exportados
+                .iter()
+                .find(|evento| {
+                    evento.tipo == tipo
+                        && serde_json::from_str::<serde_json::Value>(&evento.datos_canonicos)
+                            .unwrap()["id"]
+                            == id.to_string()
+                })
+                .unwrap();
+        serde_json::from_str(&evento.datos_canonicos).unwrap()
+    };
+    let creacion = buscar("CategoriaCreada", mercado.id);
+    assert_eq!(creacion["nombre"], "Mercado");
+    assert_eq!(creacion["tipo"], "Gasto");
+    assert_eq!(creacion["padre_id"], Uuid::from_u128(1).to_string());
+    assert!(creacion["creada_en"].as_str().is_some());
+    assert_eq!(
+        buscar("CategoriaRenombrada", mercado.id)["nuevo_nombre"],
+        "Mercado semanal"
+    );
+    assert_eq!(
+        buscar("CategoriaArchivada", mercado.id)["id"],
+        mercado.id.to_string()
+    );
+    assert_eq!(
+        buscar("CategoriaEliminada", temporal.id)["id"],
+        temporal.id.to_string()
+    );
+}
+
+#[test]
+#[ignore = "Pendiente: la proyección aplica índice único a categorías hermanas creadas offline"]
+fn hermanas_duplicadas_creadas_offline_se_conservan_en_ambos_dispositivos() {
+    use aplicacion::puertos::RepositorioCategorias;
+    use dominio::categoria::{Categoria, TipoCategoria};
+    use infraestructura::RepositorioCategoriasSqlite;
+
+    let temp = CarpetaTemporal::nueva();
+    let ruta_a = temp.0.join("hermanas-a.sqlite");
+    let ruta_b = temp.0.join("hermanas-b.sqlite");
+    let a = Dispositivo::nuevo(&ruta_a, "a");
+    let b = Dispositivo::nuevo(&ruta_b, "b");
+    let categoria = |id| Categoria {
+        id: Uuid::from_u128(id),
+        nombre: "Mercado".into(),
+        tipo: TipoCategoria::Gasto,
+        padre_id: Some(Uuid::from_u128(1)),
+        archivada: false,
+    };
+    let cat_a = categoria(910);
+    let cat_b = categoria(911);
+    let repo_a = RepositorioCategoriasSqlite::new(bd::abrir(&ruta_a).unwrap());
+    let repo_b = RepositorioCategoriasSqlite::new(bd::abrir(&ruta_b).unwrap());
+    repo_a.guardar_categoria(&cat_a).unwrap();
+    repo_b.guardar_categoria(&cat_b).unwrap();
+    let eventos_a = a.eventos.listar_eventos_ordenados().unwrap();
+    let eventos_b = b.eventos.listar_eventos_ordenados().unwrap();
+    a.eventos
+        .fusionar_lote_transaccional(&eventos_b)
+        .expect("la fusión debe conservar ambas hermanas");
+    b.eventos
+        .fusionar_lote_transaccional(&eventos_a)
+        .expect("la fusión debe conservar ambas hermanas");
+    for repo in [&repo_a, &repo_b] {
+        let lista = repo.listar_dtos().unwrap();
+        assert!(lista.iter().any(|c| c.id == cat_a.id.to_string()));
+        assert!(lista.iter().any(|c| c.id == cat_b.id.to_string()));
+    }
+}

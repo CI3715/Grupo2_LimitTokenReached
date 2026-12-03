@@ -69,7 +69,7 @@ CategoriaRenombrada|00000000-0000-4000-8000-000000000023|2026-11-25T10:08:00Z|di
 CategoriaArchivada|00000000-0000-4000-8000-000000000024|2026-11-25T10:09:00Z|dispositivo-1|{"id":"00000000-0000-4000-8000-000000000101"}
 ```
 
-La creación y el renombrado rechazan nombres vacíos o repetidos entre hermanas del mismo tipo. Al archivar una raíz se archiva también todo su árbol. La eliminación de una raíz elimina el árbol completo después de comprobar el historial de cada descendiente; al eliminar una subcategoría solo se comprueba su propio subárbol.
+La creación y el renombrado rechazan nombres vacíos o repetidos entre hermanas del mismo tipo. En el estado actual, la proyección también aplica un índice único al fusionar eventos; si dos dispositivos crean hermanas con el mismo nombre sin conexión, la fusión puede fallar en lugar de conservar ambas. Este caso requiere corrección de backend y está cubierto por una prueba de aceptación pendiente. Al archivar una raíz se archiva también todo su árbol. La eliminación de una raíz elimina el árbol completo después de comprobar el historial de cada descendiente; al eliminar una subcategoría solo se comprueba su propio subárbol.
 
 #### Ejemplo de eventos de presupuesto de la Entrega 9
 

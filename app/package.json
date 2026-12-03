@@ -11,7 +11,8 @@
     "test:auth": "node --test scripts/autenticacion.test.mjs",
     "test:group-sync": "node --test scripts/group-sync.test.mjs",
     "tauri": "tauri",
-    "test:backup-errors": "node --test scripts/backup-errors.test.mjs"
+    "test:backup-errors": "node --test scripts/backup-errors.test.mjs",
+    "test:privacidad-e9": "node --test scripts/privacidad-e9.test.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.3",

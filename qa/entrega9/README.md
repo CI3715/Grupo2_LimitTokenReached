@@ -2,21 +2,32 @@
 
 ## Alcance y estado
 
-Las pruebas automatizadas actuales cubren exportación del evento `PresupuestoDefinido`, un perfil local sin autenticación, sincronización por carpeta en ambos órdenes, repetición, cambios concurrentes del mismo mes y conflicto por ID. Utilizan SQLite, serializador y transporte de carpeta reales; el cifrador es un doble de prueba. No prueban la interfaz, el cifrado, la desconexión de red ni el flujo completo de la sección 2.6.
+Las pruebas automatizadas ejercitan con SQLite real la creación de subcategorías, el límite, los cuatro gastos y sus estados, la tasa histórica y la conservación de la categoría archivada en el informe. También comprueban la exportación de eventos de categorías y presupuestos, y la sincronización por carpeta y conflictos de presupuesto. El cifrador del transporte es un doble de prueba.
 
-El flujo completo y la auditoría de red no se han ejecutado. Dependen de integrar jerarquía, operaciones de categorías, sugerencias y los controles correspondientes en la aplicación. No confundir una ejecución de `cargo test --offline` (sin descargas de Cargo) con una prueba de que la aplicación no envía tráfico de red.
+La prueba `privacidad-e9.test.mjs` controla `fetch` y WebSocket en servicios frontend aislados con `invoke` simulado y verifica que la sugerencia opera sobre el historial recibido. No observa Tauri, procesos hijos ni el tráfico del sistema: **no constituye una auditoría de red completa**.
+
+El flujo E2E de la interfaz, los avisos visibles y la captura de tráfico no se han ejecutado. La prueba de aceptación para categorías hermanas duplicadas se incluye como ignorada porque actualmente falla: al fusionar, la proyección viola el índice `ux_categoria_tipo_padre_nombre`. La corrección corresponde al equipo de backend. El indicador visual de duplicados debe verificarse cuando la fusión permita conservar ambas categorías.
+
+No confundir `cargo test --offline` (sin descargas de Cargo) con una prueba de que la aplicación no envía tráfico de red.
 
 ## Pruebas automatizadas disponibles
 
 Desde `app/`:
 
 ```fish
-cargo test --offline -p infraestructura --test sincronizacion_presupuestos_e9
+cargo test --offline -p infraestructura --test sincronizacion_presupuestos_e9 --test flujo_presupuestos_e9
+npm run test:privacidad-e9
 ```
 
-Registrar commit, fecha, sistema y resultado de cada ejecución. Para comprobar cifrado y transporte por separado se mantienen las suites de la Entrega 8; no se atribuyen sus resultados a este flujo E9.
+La suite normal informa una prueba ignorada de aceptación para categorías hermanas; puede ejecutarse por separado para comprobar si se resolvió:
 
-## Casos para integrar y ejecutar cuando estén disponibles
+```fish
+cargo test --offline -p infraestructura --test sincronizacion_presupuestos_e9 hermanas_duplicadas_creadas_offline -- --ignored
+```
+
+En la revisión de esta rama, ese caso falla con una restricción `UNIQUE`; no se debe contar como aprobado. Registrar commit, fecha, sistema y resultado de cada ejecución. Para comprobar cifrado y transporte por separado se mantienen las suites de la Entrega 8; no se atribuyen sus resultados a este flujo E9.
+
+## Casos de interfaz y red para ejecutar en dispositivos
 
 La referencia es la especificación Entrega 9, secciones 2.5, 2.6 y 3. Usar datos sintéticos, instalaciones con bases aisladas y capturas sin credenciales.
 
