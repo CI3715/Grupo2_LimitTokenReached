@@ -236,9 +236,7 @@ impl RepositorioEventosSqlite {
                                 .query_row(
                                     "SELECT tipo, padre_id, archivada FROM categoria WHERE id = ?1",
                                     [padre_id],
-                                    |fila| {
-                                        Ok((fila.get(0)?, fila.get(1)?, fila.get(2)?))
-                                    },
+                                    |fila| Ok((fila.get(0)?, fila.get(1)?, fila.get(2)?)),
                                 )
                                 .optional()
                                 .map_err(|e| e.to_string())?;
@@ -248,10 +246,7 @@ impl RepositorioEventosSqlite {
                                     ev.id
                                 ));
                             };
-                            if tipo_padre != tipo
-                                || padre_del_padre.is_some()
-                                || archivada != 0
-                            {
+                            if tipo_padre != tipo || padre_del_padre.is_some() || archivada != 0 {
                                 return Err(format!(
                                     "CategoriaCreada {} viola las reglas de jerarquía",
                                     ev.id
@@ -337,13 +332,10 @@ impl RepositorioEventosSqlite {
                                 [&categoria_id],
                             )
                             .map_err(|e| e.to_string())?;
-                            tx.execute(
-                                "DELETE FROM categoria WHERE id = ?1",
-                                [&categoria_id],
-                            )
-                            .map_err(|e| {
-                                format!("Error proyectando CategoriaEliminada {}: {e}", ev.id)
-                            })?;
+                            tx.execute("DELETE FROM categoria WHERE id = ?1", [&categoria_id])
+                                .map_err(|e| {
+                                    format!("Error proyectando CategoriaEliminada {}: {e}", ev.id)
+                                })?;
                         }
                     }
                 }
@@ -453,9 +445,7 @@ impl RepositorioEventosSqlite {
                         })?;
                     let moneda_base = datos["moneda_base"]
                         .as_str()
-                        .ok_or_else(|| {
-                            format!("PresupuestoDefinido {} sin moneda_base", ev.id)
-                        })?;
+                        .ok_or_else(|| format!("PresupuestoDefinido {} sin moneda_base", ev.id))?;
                     let moneda_existe: bool = tx
                         .query_row(
                             "SELECT EXISTS(SELECT 1 FROM moneda WHERE codigo = ?1)",
@@ -486,9 +476,7 @@ impl RepositorioEventosSqlite {
                             ev.dispositivo,
                         ],
                     )
-                    .map_err(|e| {
-                        format!("Error proyectando PresupuestoDefinido {}: {e}", ev.id)
-                    })?;
+                    .map_err(|e| format!("Error proyectando PresupuestoDefinido {}: {e}", ev.id))?;
                 }
                 "PresupuestoEliminado" => {
                     tx.execute(
@@ -540,8 +528,8 @@ impl RepositorioEventosSqlite {
                     let saldo_escalado = decimal_str_a_escalado(saldo_str)?;
                     let creada_en = datos["creada_en"].as_str().unwrap_or(&ev.registrado_en);
                     let perfil_evento = crate::bd::perfil_de_evento(tx, &ev.id)?;
-                    if let Some(propietario) = crate::bd::propietario_de_cuenta(tx, id)
-                        .map_err(|e| e.to_string())?
+                    if let Some(propietario) =
+                        crate::bd::propietario_de_cuenta(tx, id).map_err(|e| e.to_string())?
                         && propietario != perfil_evento
                     {
                         return Err(format!(

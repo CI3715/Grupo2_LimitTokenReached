@@ -8,7 +8,7 @@ use rust_decimal::prelude::ToPrimitive;
 use serde_json::json;
 use uuid::Uuid;
 
-use aplicacion::puertos::RepositorioMovimientos;
+use aplicacion::{motor_sugerencias::MovimientoHistorial, puertos::RepositorioMovimientos};
 use contrato::movimiento::{MovimientoDTO, TipoMovimientoDTO};
 use dominio::categoria::{Categoria, TipoCategoria};
 use dominio::movimiento::{Ajuste, Movimiento, TipoMovimiento};
@@ -140,17 +140,43 @@ impl RepositorioMovimientosSqlite {
 }
 
 impl RepositorioMovimientos for RepositorioMovimientosSqlite {
+    fn obtener_historial_para_sugerencias(&self) -> Result<Vec<MovimientoHistorial>, String> {
+        let conexion = self.conexion.lock().map_err(|e| e.to_string())?;
+        let perfil_id = crate::bd::exigir_perfil_activo(&conexion)?;
+        let mut consulta = conexion
+            .prepare(
+                "SELECT m.categoria_id, m.nota, m.fecha, m.rowid
+                 FROM movimiento m
+                 LEFT JOIN cuenta_propietario cp ON cp.cuenta_id = m.cuenta_id
+                 WHERE m.tipo = 'Gasto'
+                   AND m.nota IS NOT NULL
+                   AND length(trim(m.nota)) > 0
+                   AND COALESCE(cp.perfil_id, 'perfil-legado') = ?1
+                 ORDER BY m.fecha DESC, m.rowid DESC",
+            )
+            .map_err(|e| format!("No se pudo consultar el historial para sugerencias: {e}"))?;
+        let filas = consulta
+            .query_map([perfil_id], |fila| {
+                Ok(MovimientoHistorial {
+                    categoria_id: fila.get(0)?,
+                    nota: fila.get(1)?,
+                    fecha: fila.get(2)?,
+                    orden: fila.get(3)?,
+                })
+            })
+            .map_err(|e| format!("No se pudo leer el historial para sugerencias: {e}"))?;
+        filas
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|e| format!("No se pudo leer una fila del historial: {e}"))
+    }
+
     fn guardar_movimiento(&self, movimiento: &Movimiento) -> Result<MovimientoDTO, String> {
         let mut conn = self.conexion.lock().map_err(|e| e.to_string())?;
 
         let tx = conn.transaction().map_err(|e| e.to_string())?;
         let perfil_id = crate::bd::exigir_perfil_activo(&tx)?;
-        if !crate::bd::cuenta_pertenece_a_perfil(
-            &tx,
-            &movimiento.cuenta_id.to_string(),
-            &perfil_id,
-        )
-        .map_err(|e| e.to_string())?
+        if !crate::bd::cuenta_pertenece_a_perfil(&tx, &movimiento.cuenta_id.to_string(), &perfil_id)
+            .map_err(|e| e.to_string())?
         {
             return Err("No se encontró una cuenta de tu perfil.".to_string());
         }
@@ -263,12 +289,8 @@ impl RepositorioMovimientos for RepositorioMovimientosSqlite {
 
         let tx = conn.transaction().map_err(|e| e.to_string())?;
         let perfil_id = crate::bd::exigir_perfil_activo(&tx)?;
-        if !crate::bd::cuenta_pertenece_a_perfil(
-            &tx,
-            &ajuste.cuenta_id.to_string(),
-            &perfil_id,
-        )
-        .map_err(|e| e.to_string())?
+        if !crate::bd::cuenta_pertenece_a_perfil(&tx, &ajuste.cuenta_id.to_string(), &perfil_id)
+            .map_err(|e| e.to_string())?
         {
             return Err("No se encontró una cuenta de tu perfil.".to_string());
         }
@@ -440,7 +462,7 @@ impl RepositorioMovimientos for RepositorioMovimientosSqlite {
         let mut stmt = conn
             .prepare(
                 "
-            SELECT c.id, c.nombre, c.tipo
+            SELECT c.id, c.nombre, c.tipo, c.padre_id, c.archivada
             FROM categoria c
             LEFT JOIN categoria_propietario cp ON cp.categoria_id = c.id
             WHERE c.archivada = 0
@@ -455,13 +477,15 @@ impl RepositorioMovimientos for RepositorioMovimientosSqlite {
                     row.get::<_, String>(0)?,
                     row.get::<_, String>(1)?,
                     row.get::<_, String>(2)?,
+                    row.get::<_, Option<String>>(3)?,
+                    row.get::<_, i64>(4)? != 0,
                 ))
             })
             .map_err(|e| e.to_string())?;
 
         filas
             .map(|fila| {
-                let (id, nombre, tipo) = fila.map_err(|e| e.to_string())?;
+                let (id, nombre, tipo, padre_id, archivada) = fila.map_err(|e| e.to_string())?;
 
                 Ok(Categoria {
                     id: Uuid::parse_str(&id).map_err(|e| e.to_string())?,
@@ -471,8 +495,11 @@ impl RepositorioMovimientos for RepositorioMovimientosSqlite {
                         "Gasto" => TipoCategoria::Gasto,
                         otro => return Err(format!("Tipo de categoría inválido: {otro}")),
                     },
-                    padre_id: None,
-                    archivada: false,
+                    padre_id: padre_id
+                        .map(|id| Uuid::parse_str(&id))
+                        .transpose()
+                        .map_err(|e| format!("El id de categoría padre no es válido: {e}"))?,
+                    archivada,
                 })
             })
             .collect()
@@ -481,12 +508,8 @@ impl RepositorioMovimientos for RepositorioMovimientosSqlite {
     fn obtener_historial_de_cuenta(&self, cuenta_id: &Uuid) -> Result<Vec<MovimientoDTO>, String> {
         let conn = self.conexion.lock().map_err(|e| e.to_string())?;
         let perfil_id = crate::bd::exigir_perfil_activo(&conn)?;
-        if !crate::bd::cuenta_pertenece_a_perfil(
-            &conn,
-            &cuenta_id.to_string(),
-            &perfil_id,
-        )
-        .map_err(|e| e.to_string())?
+        if !crate::bd::cuenta_pertenece_a_perfil(&conn, &cuenta_id.to_string(), &perfil_id)
+            .map_err(|e| e.to_string())?
         {
             return Err("No se encontró una cuenta de tu perfil.".to_string());
         }

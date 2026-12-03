@@ -1,3 +1,4 @@
+use crate::motor_sugerencias::MovimientoHistorial;
 use chrono::NaiveDate;
 use contrato::crear_cuenta::CrearCuentaRequest;
 use contrato::cuenta::CuentaDTO;
@@ -191,6 +192,13 @@ pub trait RepositorioCategorias: Send + Sync {
         &self,
     ) -> Result<Vec<contrato::categoria::CategoriaDTO>, String>;
 
+    /// Devuelve una categoría visible para el perfil activo, incluso si está
+    /// archivada. Devuelve `None` si no existe o pertenece a otro perfil.
+    fn obtener_dto_por_id(
+        &self,
+        id: &str,
+    ) -> Result<Option<contrato::categoria::CategoriaDTO>, String>;
+
     fn guardar_categoria(
         &self,
         categoria: &Categoria,
@@ -248,6 +256,7 @@ pub trait RepositorioMovimientos: Send + Sync {
         original_id: &Uuid,
     ) -> Result<Vec<dominio::movimiento::Ajuste>, String>;
     fn obtener_historial_de_cuenta(&self, cuenta_id: &Uuid) -> Result<Vec<MovimientoDTO>, String>;
+    fn obtener_historial_para_sugerencias(&self) -> Result<Vec<MovimientoHistorial>, String>;
     fn obtener_categorias(&self) -> Result<Vec<Categoria>, String>;
 }
 
@@ -269,6 +278,16 @@ pub trait RepositorioSincronizacion: Send + Sync {
     fn guardar_cuenta_grupo(
         &self,
         seleccion: &contrato::CuentaGrupoSeleccionDTO,
+    ) -> Result<(), String>;
+
+    fn obtener_categoria_grupo(
+        &self,
+        grupo_id: &str,
+    ) -> Result<Option<contrato::sincronizacion::CategoriaGrupoSeleccionDTO>, String>;
+
+    fn guardar_categoria_grupo(
+        &self,
+        seleccion: &contrato::sincronizacion::CategoriaGrupoSeleccionDTO,
     ) -> Result<(), String>;
 
     fn obtener_sesion_vencida(&self) -> Result<bool, String>;

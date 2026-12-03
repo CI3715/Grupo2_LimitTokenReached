@@ -54,6 +54,15 @@ pub struct CuentaGrupoSeleccionDTO {
     pub moneda: String,
 }
 
+/// Categoría por defecto elegida localmente para clasificar los gastos que
+/// llegan de un grupo. Si la categoría se archiva, se usa "Otros gastos".
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct CategoriaGrupoSeleccionDTO {
+    pub grupo_id: String,
+    pub categoria_id: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct EstadoSincronizacionDTO {

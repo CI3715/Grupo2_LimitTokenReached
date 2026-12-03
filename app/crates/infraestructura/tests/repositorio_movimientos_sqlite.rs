@@ -110,6 +110,78 @@ fn guardar_gasto_disminuye_el_saldo() {
 }
 
 #[test]
+fn historial_para_sugerencias_incluye_solo_gastos_con_nota_del_perfil_activo() {
+    let repo = crear_repositorio();
+    let cuenta_default_id = Uuid::from_u128(1000);
+    repo.guardar_movimiento(&Movimiento {
+        id: Uuid::from_u128(3001),
+        cuenta_id: cuenta_default_id,
+        tipo: TipoMovimiento::Gasto,
+        monto: Decimal::new(5, 0),
+        fecha: NaiveDate::from_ymd_opt(2026, 10, 20).unwrap(),
+        categoria_id: Uuid::from_u128(1),
+        nota: Some("Gasto del perfil local".to_string()),
+    })
+    .unwrap();
+
+    {
+        let conexion = repo.conexion.lock().unwrap();
+        let cuenta_perfil_id = Uuid::from_u128(1001).to_string();
+        conexion
+            .execute(
+                "INSERT INTO perfiles_locales (id, usuario_auth_id, creado_en)
+                 VALUES ('perfil-sugerencias', 'auth-sugerencias', '2026-10-20T00:00:00Z')",
+                [],
+            )
+            .unwrap();
+        conexion
+            .execute(
+                "INSERT INTO cuenta (id, nombre, tipo, moneda_codigo, saldo)
+                 VALUES (?1, 'Cuenta del perfil', 'Efectivo', 'USD', 0)",
+                [&cuenta_perfil_id],
+            )
+            .unwrap();
+        conexion
+            .execute(
+                "INSERT INTO cuenta_propietario (cuenta_id, perfil_id)
+                 VALUES (?1, 'perfil-sugerencias')",
+                [&cuenta_perfil_id],
+            )
+            .unwrap();
+        conexion
+            .execute(
+                "INSERT INTO movimiento
+                 (id, cuenta_id, tipo, monto, fecha, categoria_id, nota)
+                 VALUES
+                 ('gasto-perfil', ?1, 'Gasto', 100, '2026-10-21',
+                  '00000000-0000-0000-0000-000000000001', 'Farmacia'),
+                 ('ingreso-perfil', ?1, 'Ingreso', 100, '2026-10-22',
+                  '00000000-0000-0000-0000-000000000008', 'Farmacia'),
+                 ('gasto-sin-nota', ?1, 'Gasto', 100, '2026-10-23',
+                  '00000000-0000-0000-0000-000000000001', NULL)",
+                [&cuenta_perfil_id],
+            )
+            .unwrap();
+        conexion
+            .execute(
+                "UPDATE meta SET valor = 'perfil-sugerencias'
+                 WHERE clave = 'perfil_activo'",
+                [],
+            )
+            .unwrap();
+    }
+
+    let historial = repo.obtener_historial_para_sugerencias().unwrap();
+    assert_eq!(historial.len(), 1);
+    assert_eq!(historial[0].nota, "Farmacia");
+    assert_eq!(historial[0].fecha, "2026-10-21");
+    assert_eq!(
+        historial[0].categoria_id,
+        "00000000-0000-0000-0000-000000000001"
+    );
+}
+
+#[test]
 fn guardar_gasto_con_saldo_negativo_persiste_el_nuevo_saldo() {
     let repo = crear_repositorio();
 

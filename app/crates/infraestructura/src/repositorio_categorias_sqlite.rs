@@ -45,6 +45,14 @@ fn tipo_a_dto(tipo: TipoCategoria) -> TipoCategoriaDTO {
     }
 }
 
+fn tipo_dto_desde_texto(valor: &str) -> Result<TipoCategoriaDTO, String> {
+    match valor {
+        "Gasto" => Ok(TipoCategoriaDTO::Gasto),
+        "Ingreso" => Ok(TipoCategoriaDTO::Ingreso),
+        otro => Err(format!("Tipo de categoría inválido: {otro}")),
+    }
+}
+
 impl RepositorioCategorias for RepositorioCategoriasSqlite {
     fn obtener_categorias(&self) -> Result<Vec<Categoria>, String> {
         let conexion = self.conexion.lock().map_err(|e| e.to_string())?;
@@ -53,11 +61,10 @@ impl RepositorioCategorias for RepositorioCategoriasSqlite {
         let mut consulta = conexion
             .prepare(
                 "
-                SELECT c.id, c.nombre, c.tipo, c.padre_id
+                SELECT c.id, c.nombre, c.tipo, c.padre_id, c.archivada
                 FROM categoria c
                 LEFT JOIN categoria_propietario cp ON cp.categoria_id = c.id
-                WHERE c.archivada = 0
-                  AND (cp.perfil_id IS NULL OR cp.perfil_id = ?1)
+                WHERE cp.perfil_id IS NULL OR cp.perfil_id = ?1
                 ORDER BY c.tipo, c.nombre
                 ",
             )
@@ -68,16 +75,20 @@ impl RepositorioCategorias for RepositorioCategoriasSqlite {
                 let id: String = fila.get(0)?;
                 let nombre: String = fila.get(1)?;
                 let tipo: String = fila.get(2)?;
-                let padre_id: Option<String> = fila.get(3)?;
-
-                Ok((id, nombre, tipo, padre_id))
+                Ok((
+                    id,
+                    nombre,
+                    tipo,
+                    fila.get::<_, Option<String>>(3)?,
+                    fila.get::<_, i64>(4)? != 0,
+                ))
             })
             .map_err(|e| format!("No se pudieron leer las categorías: {e}"))?;
 
         let mut categorias = Vec::new();
 
         for fila in filas {
-            let (id, nombre, tipo, padre_id) =
+            let (id, nombre, tipo, padre_id, archivada) =
                 fila.map_err(|e| format!("No se pudo leer una categoría: {e}"))?;
 
             categorias.push(Categoria {
@@ -90,7 +101,7 @@ impl RepositorioCategorias for RepositorioCategoriasSqlite {
                     .map(Uuid::parse_str)
                     .transpose()
                     .map_err(|e| format!("El id de categoría padre no es válido: {e}"))?,
-                archivada: false,
+                archivada,
             });
         }
 
@@ -103,6 +114,47 @@ impl RepositorioCategorias for RepositorioCategoriasSqlite {
 
     fn listar_dtos_incluyendo_archivadas(&self) -> Result<Vec<CategoriaDTO>, String> {
         self.listar_dtos_filtrados(true)
+    }
+
+    fn obtener_dto_por_id(&self, id: &str) -> Result<Option<CategoriaDTO>, String> {
+        let conexion = self.conexion.lock().map_err(|e| e.to_string())?;
+        let perfil_id = bd::exigir_perfil_activo(&conexion)?;
+        let fila = conexion
+            .query_row(
+                "
+                SELECT c.id, c.nombre, c.tipo, c.padre_id, c.archivada, c.creada_en
+                FROM categoria c
+                LEFT JOIN categoria_propietario cp ON cp.categoria_id = c.id
+                WHERE c.id = ?1
+                  AND (cp.perfil_id IS NULL OR cp.perfil_id = ?2)
+                ",
+                params![id, perfil_id],
+                |fila| {
+                    Ok((
+                        fila.get::<_, String>(0)?,
+                        fila.get::<_, String>(1)?,
+                        fila.get::<_, String>(2)?,
+                        fila.get::<_, Option<String>>(3)?,
+                        fila.get::<_, i64>(4)? != 0,
+                        fila.get::<_, String>(5)?,
+                    ))
+                },
+            )
+            .optional()
+            .map_err(|e| e.to_string())?;
+
+        let Some((id, nombre, tipo, padre_id, archivada, creada_en)) = fila else {
+            return Ok(None);
+        };
+
+        Ok(Some(CategoriaDTO {
+            id,
+            nombre,
+            tipo: tipo_dto_desde_texto(&tipo)?,
+            padre_id,
+            archivada,
+            creada_en,
+        }))
     }
 
     fn guardar_categoria(&self, categoria: &Categoria) -> Result<CategoriaDTO, String> {
@@ -130,7 +182,9 @@ impl RepositorioCategorias for RepositorioCategoriasSqlite {
                 return Err("La categoría padre no existe o no está disponible.".to_string());
             };
             if tipo_padre != tipo_a_texto(categoria.tipo) {
-                return Err("La subcategoría debe ser del mismo tipo que su categoría padre.".into());
+                return Err(
+                    "La subcategoría debe ser del mismo tipo que su categoría padre.".into(),
+                );
             }
             if padre_del_padre.is_some() {
                 return Err("No se permiten más de dos niveles de categorías.".to_string());
@@ -154,8 +208,8 @@ impl RepositorioCategorias for RepositorioCategoriasSqlite {
         transaccion
             .execute(
                 "
-                INSERT INTO categoria (id, nombre, tipo, padre_id, creada_en)
-                VALUES (?1, ?2, ?3, ?4, ?5)
+                INSERT INTO categoria (id, nombre, tipo, padre_id, archivada, creada_en)
+                VALUES (?1, ?2, ?3, ?4, 0, ?5)
                 ",
                 params![
                     categoria.id.to_string(),
@@ -435,9 +489,7 @@ impl RepositorioCategoriasSqlite {
                {filtro_archivo}
              ORDER BY c.tipo, c.padre_id, c.nombre"
         );
-        let mut consulta = conexion
-            .prepare(&consulta_sql)
-            .map_err(|e| e.to_string())?;
+        let mut consulta = conexion.prepare(&consulta_sql).map_err(|e| e.to_string())?;
         let filas = consulta
             .query_map([&perfil_id], |fila| {
                 let tipo: String = fila.get(2)?;

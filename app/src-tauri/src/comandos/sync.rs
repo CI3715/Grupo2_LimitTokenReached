@@ -2,11 +2,13 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use aplicacion::puertos::{
-    ClienteSocial, RepositorioColaGastos, RepositorioCuentas, RepositorioMovimientos,
-    RepositorioSincronizacion,
+    ClienteSocial, RepositorioCategorias, RepositorioColaGastos, RepositorioCuentas,
+    RepositorioMovimientos, RepositorioSincronizacion,
 };
+use contrato::sincronizacion::CategoriaGrupoSeleccionDTO;
 use contrato::{
-    CuentaGrupoSeleccionDTO, EstadoSincronizacionDTO, GastoColaDTO, ParteGrupoPendienteDTO,
+    CategoriaDTO, CuentaGrupoSeleccionDTO, EstadoSincronizacionDTO, GastoColaDTO,
+    ParteGrupoPendienteDTO,
 };
 use tauri::{AppHandle, Emitter, Manager, State};
 
@@ -45,6 +47,7 @@ async fn ejecutar_sincronizacion(app: &AppHandle) -> Result<u64, String> {
     let repo_sincronizacion = app.state::<Box<dyn RepositorioSincronizacion>>();
     let repo_cuentas = app.state::<Box<dyn RepositorioCuentas>>();
     let repo_cola = app.state::<Box<dyn RepositorioColaGastos>>();
+    let repo_categorias = app.state::<Box<dyn RepositorioCategorias>>();
 
     let resultado_cola = aplicacion::casos_uso::procesar_cola_gastos::ejecutar(
         cliente.inner().as_ref(),
@@ -69,6 +72,7 @@ async fn ejecutar_sincronizacion(app: &AppHandle) -> Result<u64, String> {
         token,
         repo_sincronizacion.inner().as_ref(),
         repo_cuentas.inner().as_ref(),
+        repo_categorias.inner().as_ref(),
     )
     .await;
 
@@ -136,6 +140,7 @@ pub async fn elegir_cuenta_grupo(
     repo_sincronizacion: State<'_, Box<dyn RepositorioSincronizacion>>,
     repo_movimientos: State<'_, Box<dyn RepositorioMovimientos>>,
     repo_cuentas: State<'_, Box<dyn RepositorioCuentas>>,
+    repo_categorias: State<'_, Box<dyn RepositorioCategorias>>,
 ) -> Result<usize, String> {
     aplicacion::casos_uso::elegir_cuenta_grupo::ejecutar(
         seleccion,
@@ -144,6 +149,7 @@ pub async fn elegir_cuenta_grupo(
         repo_sincronizacion.inner().as_ref(),
         repo_movimientos.inner().as_ref(),
         repo_cuentas.inner().as_ref(),
+        repo_categorias.inner().as_ref(),
     )
 }
 
@@ -153,6 +159,30 @@ pub async fn obtener_cuenta_grupo(
     repo_sincronizacion: State<'_, Box<dyn RepositorioSincronizacion>>,
 ) -> Result<Option<CuentaGrupoSeleccionDTO>, String> {
     aplicacion::casos_uso::elegir_cuenta_grupo::obtener_cuenta_grupo(
+        &grupo_id,
+        repo_sincronizacion.inner().as_ref(),
+    )
+}
+
+#[tauri::command(rename_all = "snake_case")]
+pub async fn elegir_categoria_grupo(
+    seleccion: CategoriaGrupoSeleccionDTO,
+    repo_sincronizacion: State<'_, Box<dyn RepositorioSincronizacion>>,
+    repo_categorias: State<'_, Box<dyn RepositorioCategorias>>,
+) -> Result<CategoriaDTO, String> {
+    aplicacion::casos_uso::elegir_categoria_grupo::ejecutar(
+        seleccion,
+        repo_sincronizacion.inner().as_ref(),
+        repo_categorias.inner().as_ref(),
+    )
+}
+
+#[tauri::command(rename_all = "snake_case")]
+pub async fn obtener_categoria_grupo(
+    grupo_id: String,
+    repo_sincronizacion: State<'_, Box<dyn RepositorioSincronizacion>>,
+) -> Result<Option<CategoriaGrupoSeleccionDTO>, String> {
+    aplicacion::casos_uso::elegir_categoria_grupo::obtener(
         &grupo_id,
         repo_sincronizacion.inner().as_ref(),
     )
