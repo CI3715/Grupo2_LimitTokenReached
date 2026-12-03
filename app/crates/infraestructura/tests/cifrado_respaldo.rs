@@ -10,7 +10,7 @@
 mod comun;
 
 use aplicacion::casos_uso::{exportar_respaldo_cifrado, importar_respaldo_cifrado};
-use aplicacion::puertos::{MAGIA_RESPALDO_CIFRADO, Reloj};
+use aplicacion::puertos::{MAGIA_RESPALDO_CIFRADO, Reloj, SerializadorLibro};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use comun::*;
 use dominio::libro::ResumenFusion;
@@ -124,9 +124,11 @@ fn exportacion_compartida() -> &'static [u8] {
     })
 }
 
-fn importar(destino: &Dispositivo, bytes: &[u8], frase: &str) -> Result<ResumenFusion, String> {
-    let archivo = ArchivoTemporal::nuevo("importar", "ccbak");
-    std::fs::write(&archivo.0, bytes).unwrap();
+fn importar_archivo(
+    destino: &Dispositivo,
+    archivo: &ArchivoTemporal,
+    frase: &str,
+) -> Result<ResumenFusion, String> {
     importar_respaldo_cifrado::ejecutar(
         &archivo.0,
         frase,
@@ -134,6 +136,12 @@ fn importar(destino: &Dispositivo, bytes: &[u8], frase: &str) -> Result<ResumenF
         &SerializadorLibroPlano::new(),
         &CifradorRespaldoAesGcm::new(),
     )
+}
+
+fn importar(destino: &Dispositivo, bytes: &[u8], frase: &str) -> Result<ResumenFusion, String> {
+    let archivo = ArchivoTemporal::nuevo("importar", "ccbak");
+    std::fs::write(&archivo.0, bytes).unwrap();
+    importar_archivo(destino, &archivo, frase)
 }
 
 fn texto_de(bytes: &[u8]) -> String {
@@ -266,6 +274,53 @@ fn ida_y_vuelta_restaura_eventos_saldos_tasas_e_historial_identicos() {
         )
         .unwrap();
     assert_eq!(en_meta, 0);
+}
+
+#[test]
+fn una_copia_identica_dentro_del_archivo_no_se_cuenta_como_ya_existente() {
+    let origen = Dispositivo::con_eventos(&libro_de_prueba());
+    let total = origen.contar_eventos();
+    let plano = texto_de(&exportar_plano(&origen));
+
+    // Se duplica a mano la última entrada dos veces y se ajusta TOTAL_EVENTOS,
+    // como haría alguien editando el archivo exportado sin cifrar.
+    let mut lineas: Vec<&str> = plano.lines().collect();
+    let copia = *lineas.last().expect("el libro de prueba tiene eventos");
+    lineas.push(copia);
+    lineas.push(copia);
+    let con_copias = format!("{}\n", lineas.join("\n"));
+    let editado = con_linea(&con_copias, "TOTAL_EVENTOS", &(total + 2).to_string());
+
+    let archivo = ArchivoTemporal::nuevo("corregir", "txt");
+    std::fs::write(&archivo.0, editado.as_bytes()).unwrap();
+
+    let destino = Dispositivo::nuevo();
+    let resumen = importar_archivo(&destino, &archivo, "").unwrap();
+
+    assert_eq!(resumen.insertados, total as usize);
+    assert_eq!(resumen.ignorados_duplicados, 0);
+    assert!(resumen.rechazados.is_empty(), "{:?}", resumen.rechazados);
+    assert_eq!(destino.contar_eventos(), total);
+
+    // El archivo importado se corrige: queda una sola copia y el total coincide
+    // con los eventos distintos que realmente contiene.
+    let corregido = std::fs::read(&archivo.0).unwrap();
+    let texto_corregido = texto_de(&corregido);
+    assert_eq!(
+        valor_de(&texto_corregido, "TOTAL_EVENTOS"),
+        total.to_string()
+    );
+    assert_eq!(texto_corregido.lines().count(), total as usize + 3);
+    let releido = SerializadorLibroPlano::new()
+        .deserializar_plano(&corregido)
+        .unwrap();
+    assert_eq!(releido.eventos.len(), total as usize);
+    let ids: std::collections::HashSet<&str> = releido
+        .eventos
+        .iter()
+        .map(|evento| evento.id.as_str())
+        .collect();
+    assert_eq!(ids.len(), total as usize);
 }
 
 // casos negativos: la base no debe cambiar

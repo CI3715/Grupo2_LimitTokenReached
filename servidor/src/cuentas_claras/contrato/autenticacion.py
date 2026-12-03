@@ -90,6 +90,7 @@ class IniciarSesionRequest(_ContratoAuth):
 
 
 class UsuarioDTO(_ContratoAuth):
+    id: StrictStr
     nombre_usuario: StrictStr
     nombre_visible: StrictStr
     correo: StrictStr

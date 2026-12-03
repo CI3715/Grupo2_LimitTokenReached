@@ -219,9 +219,14 @@ function PatrimonioTable({
 }
 
 export default function PatrimonioPage() {
-  const { usuario } = useAuthSession();
+  const { usuario, perfilLocalId, cargando: authCargando } = useAuthSession();
   const [date, setDate] = useState(today);
-  const [data, setData] = useState<Patrimonio | null>(null);
+  const [dataGuardado, setDataGuardado] = useState<Patrimonio | null>(null);
+  const [dataProfileId, setDataProfileId] = useState<string | null>(null);
+  const data =
+    !authCargando && perfilLocalId && dataProfileId === perfilLocalId
+      ? dataGuardado
+      : null;
   const [currencies, setCurrencies] = useState<Currency[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -245,22 +250,37 @@ export default function PatrimonioPage() {
       const nextData = await consultarPatrimonio({
         fecha_consulta: consultDate,
       });
-      if (currentRequest === requestId.current) setData(nextData);
+      if (currentRequest === requestId.current && perfilLocalId) {
+        setDataGuardado(nextData);
+        setDataProfileId(perfilLocalId);
+      }
     } catch (loadError) {
       if (currentRequest !== requestId.current) return;
       console.error("No se pudo consultar el patrimonio.", loadError);
+      if (perfilLocalId) {
+        setDataGuardado(null);
+        setDataProfileId(perfilLocalId);
+      }
       setError("No se pudo consultar el patrimonio. Intenta nuevamente.");
     } finally {
       if (currentRequest === requestId.current) setLoading(false);
     }
-  }, []);
+  }, [perfilLocalId]);
 
   useEffect(() => {
+    if (authCargando || !perfilLocalId) return;
+
     const request = window.setTimeout(() => {
       void load(date);
     }, 0);
     return () => window.clearTimeout(request);
-  }, [date, load]);
+  }, [authCargando, date, load, perfilLocalId]);
+
+  const cargandoDatos =
+    authCargando ||
+    Boolean(
+      perfilLocalId && (loading || dataProfileId !== perfilLocalId),
+    );
 
   useEffect(() => {
     void listCurrencies()
@@ -341,7 +361,11 @@ export default function PatrimonioPage() {
   return (
     <div className="accounts-page patrimonio-page">
       <div className="accounts-shell">
-        <AccountsSidebar active="patrimonio" sesionActiva={Boolean(usuario)} />
+        <AccountsSidebar
+          active="patrimonio"
+          sesionActiva={Boolean(usuario)}
+          modoLocal={!usuario && Boolean(perfilLocalId)}
+        />
         <main className="accounts-workspace">
           {rateNotice && (
             <p className="floating-notice" role="status">
@@ -383,15 +407,15 @@ export default function PatrimonioPage() {
             </label>
           </header>
 
-          {loading && (
+          {cargandoDatos && (
             <p className="accounts-feedback">Consultando patrimonio...</p>
           )}
-          {!loading && error && (
+          {!cargandoDatos && error && (
             <p className="accounts-feedback" role="alert">
               {error}
             </p>
           )}
-          {!loading && !error && data && (
+          {!cargandoDatos && !error && data && (
             <>
               <div className="patrimonio-summary">
                 <span>

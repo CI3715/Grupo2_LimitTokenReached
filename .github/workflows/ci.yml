@@ -65,6 +65,8 @@ jobs:
         run: npm run test:movements
       - name: Run authentication frontend contract tests
         run: npm run test:auth
+      - name: Run backup error tests
+        run: npm run test:backup-errors
       - name: Build Next.js
         run: npm run build
 
@@ -107,9 +109,12 @@ jobs:
       - name: Run authentication HTTP adapter tests
         run: cargo test -p infraestructura --test autenticacion_http
 
+      - name: Run transport contract tests
+        run: cargo test -p infraestructura --test contrato_transporte
+
       # Entrega 8: fusión de eventos y cifrado del respaldo (SQLite real, sin red).
       - name: Run merge and encryption suites
-        run: cargo test -p infraestructura --test escenario_26_fixture --test fusion_eventos --test cifrado_respaldo --test script_reconstruccion
+        run: cargo test -p infraestructura --test escenario_26_fixture --test fusion_eventos --test cifrado_respaldo --test script_reconstruccion --test sincronizacion_presupuestos_e9
 
   auto-merge:
     name: Auto-merge after CI

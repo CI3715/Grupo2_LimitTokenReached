@@ -97,15 +97,21 @@ def test_contrato_de_auth_rechaza_datos_financieros(
 
 
 @pytest.mark.parametrize(
-    "campo", ["id", "contrasena", "password", "hash_contrasena", "hash"]
+    "campo", ["contrasena", "password", "hash_contrasena", "hash"]
 )
-def test_usuario_publico_rechaza_id_y_campos_secretos(
+def test_usuario_publico_rechaza_campos_secretos(
     contratos_auth: dict[str, Any], campo: str
 ) -> None:
     with pytest.raises(ValidationError):
         UsuarioDTO.model_validate(dict(contratos_auth["usuario"], **{campo: "secreto"}))
     usuario = UsuarioDTO.model_validate(contratos_auth["usuario"])
     assert set(usuario.model_dump()) == set(contratos_auth["usuario"])
+
+def test_usuario_publico_expone_id_estable(
+    contratos_auth: dict[str, Any],
+) -> None:
+    usuario = UsuarioDTO.model_validate(contratos_auth["usuario"])
+    assert usuario.id == contratos_auth["usuario"]["id"]
 
 
 @pytest.mark.parametrize("fecha", ["2026-11-04T13:00:00", "fecha-invalida", ""])

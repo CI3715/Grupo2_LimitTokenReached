@@ -13,6 +13,8 @@ pub struct Categoria {
     pub id: Uuid,
     pub nombre: String,
     pub tipo: TipoCategoria,
+    pub padre_id: Option<Uuid>,
+    pub archivada: bool,
 }
 
 const GASTOS_DE_FABRICA: [&str; 7] = [
@@ -46,6 +48,8 @@ pub fn catalogo_de_fabrica() -> Vec<Categoria> {
             id: Uuid::from_u128(i as u128 + 1),
             nombre: nombre.to_string(),
             tipo,
+            padre_id: None,
+            archivada: false,
         })
         .collect()
 }
@@ -58,15 +62,42 @@ pub fn crear_categoria(
     nombre: &str,
     tipo: TipoCategoria,
 ) -> Result<Categoria, ErrorDominio> {
+    crear_categoria_jerarquica(existentes, id, nombre, tipo, None)
+}
+
+/// Valida una categoría raíz o subcategoría. La jerarquía admite dos niveles
+/// y cada nombre debe ser único entre las hermanas del mismo tipo.
+pub fn crear_categoria_jerarquica(
+    existentes: &[Categoria],
+    id: Uuid,
+    nombre: &str,
+    tipo: TipoCategoria,
+    padre_id: Option<Uuid>,
+) -> Result<Categoria, ErrorDominio> {
     let limpio = nombre.trim();
     if limpio.is_empty() {
         return Err(ErrorDominio::NombreCategoriaVacio);
     }
 
+    if let Some(id_padre) = padre_id {
+        let padre = existentes
+            .iter()
+            .find(|categoria| categoria.id == id_padre && !categoria.archivada)
+            .ok_or(ErrorDominio::CategoriaInexistente)?;
+        if padre.tipo != tipo {
+            return Err(ErrorDominio::CategoriaTipoIncorrecto);
+        }
+        if padre.padre_id.is_some() {
+            return Err(ErrorDominio::CategoriaTercerNivel);
+        }
+    }
+
     let buscado = normalizar(limpio);
-    let repetida = existentes
-        .iter()
-        .any(|c| c.tipo == tipo && normalizar(&c.nombre) == buscado);
+    let repetida = existentes.iter().any(|categoria| {
+        categoria.tipo == tipo
+            && categoria.padre_id == padre_id
+            && normalizar(&categoria.nombre) == buscado
+    });
     if repetida {
         return Err(ErrorDominio::CategoriaDuplicada);
     }
@@ -75,6 +106,8 @@ pub fn crear_categoria(
         id,
         nombre: limpio.to_string(),
         tipo,
+        padre_id,
+        archivada: false,
     })
 }
 
@@ -137,5 +170,134 @@ mod tests {
         )
         .unwrap();
         assert_eq!(nueva.nombre, "Mascotas");
+    }
+
+    #[test]
+    fn permite_nombres_iguales_en_padres_distintos() {
+        let mut existentes = catalogo_de_fabrica();
+        let padre_1 = Uuid::from_u128(100);
+        let padre_2 = Uuid::from_u128(101);
+        existentes.push(Categoria {
+            id: padre_1,
+            nombre: "Casa".to_string(),
+            tipo: TipoCategoria::Gasto,
+            padre_id: None,
+            archivada: false,
+        });
+        existentes.push(Categoria {
+            id: padre_2,
+            nombre: "Trabajo".to_string(),
+            tipo: TipoCategoria::Gasto,
+            padre_id: None,
+            archivada: false,
+        });
+        existentes.push(Categoria {
+            id: Uuid::from_u128(104),
+            nombre: "Servicios".to_string(),
+            tipo: TipoCategoria::Gasto,
+            padre_id: Some(padre_1),
+            archivada: false,
+        });
+
+        assert_eq!(
+            crear_categoria_jerarquica(
+                &existentes,
+                Uuid::from_u128(105),
+                " servicios ",
+                TipoCategoria::Gasto,
+                Some(padre_1),
+            )
+            .unwrap_err(),
+            ErrorDominio::CategoriaDuplicada
+        );
+        assert!(
+            crear_categoria_jerarquica(
+                &existentes,
+                Uuid::from_u128(103),
+                "Servicios",
+                TipoCategoria::Gasto,
+                Some(padre_2),
+            )
+            .is_ok()
+        );
+    }
+
+    #[test]
+    fn rechaza_padre_de_tipo_distinto_o_archivado() {
+        let padre_gasto = Uuid::from_u128(100);
+        let padre_archivado = Uuid::from_u128(101);
+        let existentes = vec![
+            Categoria {
+                id: padre_gasto,
+                nombre: "Casa".to_string(),
+                tipo: TipoCategoria::Gasto,
+                padre_id: None,
+                archivada: false,
+            },
+            Categoria {
+                id: padre_archivado,
+                nombre: "Antigua".to_string(),
+                tipo: TipoCategoria::Ingreso,
+                padre_id: None,
+                archivada: true,
+            },
+        ];
+
+        assert_eq!(
+            crear_categoria_jerarquica(
+                &existentes,
+                Uuid::from_u128(102),
+                "Salario",
+                TipoCategoria::Ingreso,
+                Some(padre_gasto),
+            )
+            .unwrap_err(),
+            ErrorDominio::CategoriaTipoIncorrecto
+        );
+        assert_eq!(
+            crear_categoria_jerarquica(
+                &existentes,
+                Uuid::from_u128(103),
+                "Alquiler",
+                TipoCategoria::Ingreso,
+                Some(padre_archivado),
+            )
+            .unwrap_err(),
+            ErrorDominio::CategoriaInexistente
+        );
+    }
+
+    #[test]
+    fn rechaza_un_tercer_nivel() {
+        let padre_id = Uuid::from_u128(100);
+        let subcategoria_id = Uuid::from_u128(101);
+        let existentes = vec![
+            Categoria {
+                id: padre_id,
+                nombre: "Casa".to_string(),
+                tipo: TipoCategoria::Gasto,
+                padre_id: None,
+                archivada: false,
+            },
+            Categoria {
+                id: subcategoria_id,
+                nombre: "Servicios".to_string(),
+                tipo: TipoCategoria::Gasto,
+                padre_id: Some(padre_id),
+                archivada: false,
+            },
+        ];
+
+        assert_eq!(
+            crear_categoria_jerarquica(
+                &existentes,
+                Uuid::from_u128(102),
+                "Internet",
+                TipoCategoria::Gasto,
+                Some(subcategoria_id),
+            )
+            .unwrap_err(),
+            ErrorDominio::CategoriaTercerNivel
+        );
     }
 }

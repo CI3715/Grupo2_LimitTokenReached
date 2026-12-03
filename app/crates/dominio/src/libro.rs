@@ -1,5 +1,7 @@
 use std::cmp::Ordering;
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
+
+use serde_json::Value;
 
 /// Representa un evento inmutable del libro personal (INV-13, INV-14).
 /// `datos_canonicos` contiene el payload JSON serializado de forma canónica
@@ -43,10 +45,96 @@ impl EventoLibro {
                 self.id, self.dispositivo, entrante.dispositivo
             );
         }
+        let campos = campos_diferentes(&self.datos_canonicos, &entrante.datos_canonicos);
+        if campos.len() == 1 {
+            return format!(
+                "Conflicto en evento {}: el campo {} difiere del evento ya registrado",
+                self.id,
+                enumerar_campos(&campos)
+            );
+        }
+        if !campos.is_empty() {
+            return format!(
+                "Conflicto en evento {}: los campos {} difieren del evento ya registrado",
+                self.id,
+                enumerar_campos(&campos)
+            );
+        }
         format!(
             "Conflicto en evento {}: el contenido (datos) difiere del evento ya registrado",
             self.id
         )
+    }
+}
+
+/// Devuelve las rutas de los campos cuyo valor cambió entre dos JSON canónicos.
+fn campos_diferentes(local: &str, entrante: &str) -> Vec<String> {
+    let (Ok(local), Ok(entrante)) = (
+        serde_json::from_str::<Value>(local),
+        serde_json::from_str::<Value>(entrante),
+    ) else {
+        return Vec::new();
+    };
+
+    let mut campos = Vec::new();
+    comparar_valores("", &local, &entrante, &mut campos);
+    campos
+}
+
+fn comparar_valores(ruta: &str, local: &Value, entrante: &Value, campos: &mut Vec<String>) {
+    match (local, entrante) {
+        (Value::Object(local), Value::Object(entrante)) => {
+            let claves: BTreeSet<&str> = local
+                .keys()
+                .map(String::as_str)
+                .chain(entrante.keys().map(String::as_str))
+                .collect();
+            for clave in claves {
+                let ruta_hija = if ruta.is_empty() {
+                    clave.to_string()
+                } else {
+                    format!("{ruta}.{clave}")
+                };
+                match (local.get(clave), entrante.get(clave)) {
+                    (Some(valor_local), Some(valor_entrante)) => {
+                        comparar_valores(&ruta_hija, valor_local, valor_entrante, campos);
+                    }
+                    _ => campos.push(ruta_hija),
+                }
+            }
+        }
+        (Value::Array(local), Value::Array(entrante)) if local.len() == entrante.len() => {
+            for (indice, (valor_local, valor_entrante)) in
+                local.iter().zip(entrante.iter()).enumerate()
+            {
+                comparar_valores(
+                    &format!("{ruta}[{indice}]"),
+                    valor_local,
+                    valor_entrante,
+                    campos,
+                );
+            }
+        }
+        (Value::Array(_), Value::Array(_)) => {
+            if !ruta.is_empty() {
+                campos.push(ruta.to_string());
+            }
+        }
+        _ if local != entrante && !ruta.is_empty() => campos.push(ruta.to_string()),
+        _ => {}
+    }
+}
+
+fn enumerar_campos(campos: &[String]) -> String {
+    let citados: Vec<String> = campos.iter().map(|campo| format!("'{campo}'")).collect();
+    match citados.as_slice() {
+        [] => String::new(),
+        [unico] => unico.clone(),
+        [penultimo, ultimo] => format!("{penultimo} y {ultimo}"),
+        _ => {
+            let (ultimo, anteriores) = citados.split_last().expect("la lista no está vacía");
+            format!("{} y {ultimo}", anteriores.join(", "))
+        }
     }
 }
 
@@ -197,6 +285,83 @@ mod pruebas {
             local
                 .motivo_conflicto(&otro_dispositivo)
                 .contains("dispositivo")
+        );
+    }
+
+    #[test]
+    fn conflicto_de_datos_nombra_el_campo_modificado() {
+        let local = evento(
+            "e1",
+            "2026-11-26T10:00:00Z",
+            "disp-a",
+            r#"{"monto":"10","nota":"cena","tipo":"Gasto"}"#,
+        );
+        let entrante = evento(
+            "e1",
+            "2026-11-26T10:00:00Z",
+            "disp-a",
+            r#"{"monto":"10","nota":"almuerzo","tipo":"Gasto"}"#,
+        );
+
+        let motivo = local.motivo_conflicto(&entrante);
+
+        assert!(motivo.contains("el campo 'nota'"), "{motivo}");
+        assert!(!motivo.contains("contenido (datos)"), "{motivo}");
+        assert!(!motivo.contains("'monto'"), "{motivo}");
+        assert!(!motivo.contains("'tipo'"), "{motivo}");
+    }
+
+    #[test]
+    fn conflicto_de_datos_nombra_varios_campos_modificados() {
+        let local = evento(
+            "e1",
+            "2026-11-26T10:00:00Z",
+            "disp-a",
+            r#"{"monto":"10","nota":"cena","tipo":"Gasto"}"#,
+        );
+        let entrante = evento(
+            "e1",
+            "2026-11-26T10:00:00Z",
+            "disp-a",
+            r#"{"monto":"99","nota":"almuerzo","tipo":"Gasto"}"#,
+        );
+
+        let motivo = local.motivo_conflicto(&entrante);
+
+        assert!(motivo.contains("los campos 'monto' y 'nota'"), "{motivo}");
+        assert!(!motivo.contains("'tipo'"), "{motivo}");
+    }
+
+    #[test]
+    fn conflicto_de_datos_nombra_el_campo_anidado_modificado() {
+        let local = evento(
+            "e1",
+            "2026-11-26T10:00:00Z",
+            "disp-a",
+            r#"{"meta":{"nota":"cena","visible":true}}"#,
+        );
+        let entrante = evento(
+            "e1",
+            "2026-11-26T10:00:00Z",
+            "disp-a",
+            r#"{"meta":{"nota":"almuerzo","visible":true}}"#,
+        );
+
+        let motivo = local.motivo_conflicto(&entrante);
+
+        assert!(motivo.contains("'meta.nota'"), "{motivo}");
+        assert!(!motivo.contains("contenido (datos)"), "{motivo}");
+    }
+
+    #[test]
+    fn conflicto_de_datos_sin_json_legible_usa_el_mensaje_generico() {
+        let local = evento("e1", "2026-11-26T10:00:00Z", "disp-a", "{no es json");
+        let entrante = evento("e1", "2026-11-26T10:00:00Z", "disp-a", "{}");
+
+        assert!(
+            local
+                .motivo_conflicto(&entrante)
+                .contains("el contenido (datos) difiere")
         );
     }
 }

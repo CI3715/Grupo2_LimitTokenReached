@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 
+import { useAuthSession } from "@/features/auth/useAuthSession";
 import type { Account } from "@/types/accounts";
 import { listAccounts } from "@/services/listAccounts";
 import {
@@ -13,8 +14,12 @@ import {
 } from "@/services/groupSync";
 
 export function useGroupSync(grupoId: string | null, moneda: string) {
+  const { usuario, cargando: authCargando } = useAuthSession();
+  const usuarioId = usuario?.id;
   const [cuentas, setCuentas] = useState<Account[]>([]);
+  const [cuentasProfileId, setCuentasProfileId] = useState<string | null>(null);
   const [seleccion, setSeleccion] = useState("");
+  const [seleccionProfileId, setSeleccionProfileId] = useState<string | null>(null);
   const [estado, setEstado] = useState<SyncStatus>({
     cursor: 0,
     ultima_sincronizacion: null,
@@ -25,7 +30,7 @@ export function useGroupSync(grupoId: string | null, moneda: string) {
   const [error, setError] = useState("");
 
   const cargar = useCallback(async () => {
-    if (!grupoId) return;
+    if (!grupoId || !usuarioId) return;
     setError("");
     try {
       const [cuentasDisponibles, seleccionGuardada, estadoActual] =
@@ -35,7 +40,9 @@ export function useGroupSync(grupoId: string | null, moneda: string) {
           obtenerEstadoSincronizacion(),
         ]);
       setCuentas(cuentasDisponibles);
+      setCuentasProfileId(usuarioId);
       setSeleccion(seleccionGuardada?.cuenta_id ?? "");
+      setSeleccionProfileId(usuarioId);
       setEstado(estadoActual);
     } catch (cause: unknown) {
       console.error("No se pudo cargar la sincronización del grupo.", cause);
@@ -45,14 +52,16 @@ export function useGroupSync(grupoId: string | null, moneda: string) {
           : "No se pudo cargar la sincronización del grupo.",
       );
     }
-  }, [grupoId]);
+  }, [grupoId, usuarioId]);
 
   useEffect(() => {
+    if (authCargando) return;
+    if (!usuarioId) return;
     void Promise.resolve().then(cargar);
-  }, [cargar]);
+  }, [authCargando, cargar, usuarioId]);
 
   async function vincular(cuentaId: string) {
-    if (!grupoId || !cuentaId) return false;
+    if (!grupoId || !cuentaId || !usuarioId) return false;
     setGuardando(true);
     setError("");
     try {
@@ -61,6 +70,7 @@ export function useGroupSync(grupoId: string | null, moneda: string) {
         moneda,
       );
       setSeleccion(cuentaId);
+      setSeleccionProfileId(usuarioId);
       return true;
     } catch (cause: unknown) {
       console.error("No se pudo vincular la cuenta al grupo.", cause);
@@ -96,8 +106,8 @@ export function useGroupSync(grupoId: string | null, moneda: string) {
   }
 
   return {
-    cuentas,
-    seleccion,
+    cuentas: cuentasProfileId === usuarioId ? cuentas : [],
+    seleccion: seleccionProfileId === usuarioId ? seleccion : "",
     estado,
     guardando,
     sincronizando,

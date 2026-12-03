@@ -1,6 +1,7 @@
 use std::sync::Mutex;
 
-use rusqlite::{Connection, params};
+use chrono::Utc;
+use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::json;
 use uuid::Uuid;
 
@@ -47,32 +48,36 @@ fn tipo_a_dto(tipo: TipoCategoria) -> TipoCategoriaDTO {
 impl RepositorioCategorias for RepositorioCategoriasSqlite {
     fn obtener_categorias(&self) -> Result<Vec<Categoria>, String> {
         let conexion = self.conexion.lock().map_err(|e| e.to_string())?;
+        let perfil_id = bd::exigir_perfil_activo(&conexion)?;
 
         let mut consulta = conexion
             .prepare(
                 "
-                SELECT id, nombre, tipo
-                FROM categoria
-                WHERE archivada = 0
-                ORDER BY tipo, nombre
+                SELECT c.id, c.nombre, c.tipo, c.padre_id
+                FROM categoria c
+                LEFT JOIN categoria_propietario cp ON cp.categoria_id = c.id
+                WHERE c.archivada = 0
+                  AND (cp.perfil_id IS NULL OR cp.perfil_id = ?1)
+                ORDER BY c.tipo, c.nombre
                 ",
             )
             .map_err(|e| format!("No se pudieron consultar las categorías: {e}"))?;
 
         let filas = consulta
-            .query_map([], |fila| {
+            .query_map([&perfil_id], |fila| {
                 let id: String = fila.get(0)?;
                 let nombre: String = fila.get(1)?;
                 let tipo: String = fila.get(2)?;
+                let padre_id: Option<String> = fila.get(3)?;
 
-                Ok((id, nombre, tipo))
+                Ok((id, nombre, tipo, padre_id))
             })
             .map_err(|e| format!("No se pudieron leer las categorías: {e}"))?;
 
         let mut categorias = Vec::new();
 
         for fila in filas {
-            let (id, nombre, tipo) =
+            let (id, nombre, tipo, padre_id) =
                 fila.map_err(|e| format!("No se pudo leer una categoría: {e}"))?;
 
             categorias.push(Categoria {
@@ -80,10 +85,24 @@ impl RepositorioCategorias for RepositorioCategoriasSqlite {
                     .map_err(|e| format!("El id de categoría no es válido: {e}"))?,
                 nombre,
                 tipo: texto_a_tipo(&tipo)?,
+                padre_id: padre_id
+                    .as_deref()
+                    .map(Uuid::parse_str)
+                    .transpose()
+                    .map_err(|e| format!("El id de categoría padre no es válido: {e}"))?,
+                archivada: false,
             });
         }
 
         Ok(categorias)
+    }
+
+    fn listar_dtos(&self) -> Result<Vec<CategoriaDTO>, String> {
+        self.listar_dtos_filtrados(false)
+    }
+
+    fn listar_dtos_incluyendo_archivadas(&self) -> Result<Vec<CategoriaDTO>, String> {
+        self.listar_dtos_filtrados(true)
     }
 
     fn guardar_categoria(&self, categoria: &Categoria) -> Result<CategoriaDTO, String> {
@@ -91,11 +110,42 @@ impl RepositorioCategorias for RepositorioCategoriasSqlite {
         let transaccion = conexion
             .transaction()
             .map_err(|e| format!("No se pudo iniciar la transacción: {e}"))?;
+        let perfil_id = bd::exigir_perfil_activo(&transaccion)?;
+        let creada_en = Utc::now().to_rfc3339();
+
+        if let Some(padre_id) = categoria.padre_id {
+            let padre: Option<(String, Option<String>, i64)> = transaccion
+                .query_row(
+                    "SELECT c.tipo, c.padre_id, c.archivada
+                     FROM categoria c
+                     LEFT JOIN categoria_propietario cp ON cp.categoria_id = c.id
+                     WHERE c.id = ?1
+                       AND (cp.perfil_id IS NULL OR cp.perfil_id = ?2)",
+                    params![padre_id.to_string(), perfil_id],
+                    |fila| Ok((fila.get(0)?, fila.get(1)?, fila.get(2)?)),
+                )
+                .optional()
+                .map_err(|e| format!("No se pudo validar la categoría padre: {e}"))?;
+            let Some((tipo_padre, padre_del_padre, archivada)) = padre else {
+                return Err("La categoría padre no existe o no está disponible.".to_string());
+            };
+            if tipo_padre != tipo_a_texto(categoria.tipo) {
+                return Err("La subcategoría debe ser del mismo tipo que su categoría padre.".into());
+            }
+            if padre_del_padre.is_some() {
+                return Err("No se permiten más de dos niveles de categorías.".to_string());
+            }
+            if archivada != 0 {
+                return Err("No se pueden agregar subcategorías a una categoría archivada.".into());
+            }
+        }
 
         let datos_evento = json!({
             "id": categoria.id.to_string(),
             "nombre": categoria.nombre,
             "tipo": tipo_a_texto(categoria.tipo),
+            "padre_id": categoria.padre_id.map(|id| id.to_string()),
+            "creada_en": creada_en,
         });
 
         bd::insertar_evento(&transaccion, "CategoriaCreada", &datos_evento)
@@ -104,25 +154,33 @@ impl RepositorioCategorias for RepositorioCategoriasSqlite {
         transaccion
             .execute(
                 "
-                INSERT INTO categoria (id, nombre, tipo)
-                VALUES (?1, ?2, ?3)
+                INSERT INTO categoria (id, nombre, tipo, padre_id, creada_en)
+                VALUES (?1, ?2, ?3, ?4, ?5)
                 ",
                 params![
                     categoria.id.to_string(),
                     categoria.nombre,
                     tipo_a_texto(categoria.tipo),
+                    categoria.padre_id.map(|id| id.to_string()),
+                    creada_en,
                 ],
             )
             .map_err(|e| {
                 if e.to_string().contains("UNIQUE constraint failed") {
-                    format!(
-                        "Ya existe una categoría con el mismo nombre para el tipo {}.",
-                        tipo_a_texto(categoria.tipo)
-                    )
+                    "Ya existe una categoría con ese nombre bajo la misma categoría padre."
+                        .to_string()
                 } else {
                     format!("No se pudo guardar la categoría: {e}")
                 }
             })?;
+
+        transaccion
+            .execute(
+                "INSERT INTO categoria_propietario (categoria_id, perfil_id)
+                 VALUES (?1, ?2)",
+                params![categoria.id.to_string(), perfil_id],
+            )
+            .map_err(|e| format!("No se pudo asociar la categoría al perfil local: {e}"))?;
 
         transaccion
             .commit()
@@ -132,6 +190,284 @@ impl RepositorioCategorias for RepositorioCategoriasSqlite {
             id: categoria.id.to_string(),
             nombre: categoria.nombre.clone(),
             tipo: tipo_a_dto(categoria.tipo),
+            padre_id: categoria.padre_id.map(|id| id.to_string()),
+            archivada: false,
+            creada_en,
         })
+    }
+
+    fn renombrar_categoria(
+        &self,
+        request: &contrato::categoria::RenombrarCategoriaRequest,
+    ) -> Result<CategoriaDTO, String> {
+        let nombre = request.nuevo_nombre.trim();
+        if nombre.is_empty() {
+            return Err("El nombre de la categoría no puede estar vacío.".to_string());
+        }
+        let mut conexion = self.conexion.lock().map_err(|e| e.to_string())?;
+        let transaccion = conexion
+            .transaction()
+            .map_err(|e| format!("No se pudo iniciar la transacción: {e}"))?;
+        let perfil_id = bd::exigir_perfil_activo(&transaccion)?;
+        let mut categoria = Self::obtener_dto(&transaccion, &perfil_id, &request.categoria_id)?;
+        Self::exigir_categoria_propietaria(&transaccion, &perfil_id, &request.categoria_id)?;
+        if categoria.nombre == nombre {
+            return Ok(categoria);
+        }
+
+        let datos_evento = json!({
+            "id": categoria.id,
+            "nuevo_nombre": nombre,
+        });
+        bd::insertar_evento(&transaccion, "CategoriaRenombrada", &datos_evento)
+            .map_err(|e| format!("No se pudo registrar el evento: {e}"))?;
+        transaccion
+            .execute(
+                "UPDATE categoria SET nombre = ?1 WHERE id = ?2",
+                params![nombre, request.categoria_id],
+            )
+            .map_err(|e| {
+                if e.to_string().contains("UNIQUE constraint failed") {
+                    "Ya existe una categoría con ese nombre bajo la misma categoría padre."
+                        .to_string()
+                } else {
+                    format!("No se pudo renombrar la categoría: {e}")
+                }
+            })?;
+        categoria.nombre = nombre.to_string();
+        transaccion
+            .commit()
+            .map_err(|e| format!("No se pudo confirmar el cambio: {e}"))?;
+        Ok(categoria)
+    }
+
+    fn archivar_categoria(
+        &self,
+        request: &contrato::categoria::ArchivarCategoriaRequest,
+    ) -> Result<CategoriaDTO, String> {
+        let mut conexion = self.conexion.lock().map_err(|e| e.to_string())?;
+        let transaccion = conexion
+            .transaction()
+            .map_err(|e| format!("No se pudo iniciar la transacción: {e}"))?;
+        let perfil_id = bd::exigir_perfil_activo(&transaccion)?;
+        let mut categoria = Self::obtener_dto(&transaccion, &perfil_id, &request.categoria_id)?;
+        Self::exigir_categoria_propietaria(&transaccion, &perfil_id, &request.categoria_id)?;
+        if categoria.archivada {
+            return Ok(categoria);
+        }
+
+        let datos_evento = json!({ "id": categoria.id });
+        bd::insertar_evento(&transaccion, "CategoriaArchivada", &datos_evento)
+            .map_err(|e| format!("No se pudo registrar el evento: {e}"))?;
+        transaccion
+            .execute(
+                "WITH RECURSIVE arbol(id) AS (
+                    SELECT ?1
+                    UNION ALL
+                    SELECT hija.id FROM categoria hija
+                    JOIN arbol padre ON hija.padre_id = padre.id
+                 )
+                 UPDATE categoria SET archivada = 1
+                 WHERE id IN (SELECT id FROM arbol)",
+                [&request.categoria_id],
+            )
+            .map_err(|e| format!("No se pudo archivar la categoría: {e}"))?;
+        categoria.archivada = true;
+        transaccion
+            .commit()
+            .map_err(|e| format!("No se pudo confirmar el archivado: {e}"))?;
+        Ok(categoria)
+    }
+
+    fn eliminar_categoria(
+        &self,
+        request: &contrato::categoria::EliminarCategoriaRequest,
+    ) -> Result<(), String> {
+        let mut conexion = self.conexion.lock().map_err(|e| e.to_string())?;
+        let transaccion = conexion
+            .transaction()
+            .map_err(|e| format!("No se pudo iniciar la transacción: {e}"))?;
+        let perfil_id = bd::exigir_perfil_activo(&transaccion)?;
+        Self::obtener_dto(&transaccion, &perfil_id, &request.categoria_id)?;
+        Self::exigir_categoria_propietaria(&transaccion, &perfil_id, &request.categoria_id)?;
+
+        let tiene_historial: bool = transaccion
+            .query_row(
+                "WITH RECURSIVE arbol(id) AS (
+                    SELECT ?1
+                    UNION ALL
+                    SELECT hija.id FROM categoria hija
+                    JOIN arbol padre ON hija.padre_id = padre.id
+                 )
+                 SELECT EXISTS (
+                    SELECT 1 FROM movimiento m JOIN arbol a ON a.id = m.categoria_id
+                 ) OR EXISTS (
+                    SELECT 1 FROM presupuesto_evento p JOIN arbol a ON a.id = p.categoria_id
+                 ) OR EXISTS (
+                    SELECT 1 FROM eventos e JOIN arbol a
+                    ON json_extract(e.datos, '$.categoria_id') = a.id
+                 )",
+                [&request.categoria_id],
+                |fila| fila.get(0),
+            )
+            .map_err(|e| format!("No se pudo validar el historial de la categoría: {e}"))?;
+        if tiene_historial {
+            return Err(
+                "No se puede eliminar porque la categoría o alguna subcategoría tiene historial. Se sugiere archivarla."
+                    .to_string(),
+            );
+        }
+
+        let datos_evento = json!({ "id": request.categoria_id });
+        bd::insertar_evento(&transaccion, "CategoriaEliminada", &datos_evento)
+            .map_err(|e| format!("No se pudo registrar el evento: {e}"))?;
+
+        let ids_descendentes: Vec<String> = {
+            let mut consulta = transaccion
+                .prepare(
+                    "WITH RECURSIVE arbol(id, profundidad) AS (
+                        SELECT ?1, 0
+                        UNION ALL
+                        SELECT hija.id, arbol.profundidad + 1
+                        FROM categoria hija JOIN arbol ON hija.padre_id = arbol.id
+                     )
+                     SELECT id FROM arbol ORDER BY profundidad DESC",
+                )
+                .map_err(|e| e.to_string())?;
+            consulta
+                .query_map([&request.categoria_id], |fila| fila.get(0))
+                .map_err(|e| e.to_string())?
+                .collect::<Result<Vec<_>, _>>()
+                .map_err(|e| e.to_string())?
+        };
+        for id in ids_descendentes {
+            transaccion
+                .execute(
+                    "DELETE FROM categoria_propietario WHERE categoria_id = ?1",
+                    [&id],
+                )
+                .map_err(|e| format!("No se pudo quitar el propietario de categoría: {e}"))?;
+            transaccion
+                .execute("DELETE FROM categoria WHERE id = ?1", [&id])
+                .map_err(|e| format!("No se pudo eliminar la categoría: {e}"))?;
+        }
+
+        transaccion
+            .commit()
+            .map_err(|e| format!("No se pudo confirmar la eliminación: {e}"))
+    }
+}
+
+impl RepositorioCategoriasSqlite {
+    fn exigir_categoria_propietaria(
+        conexion: &Connection,
+        perfil_id: &str,
+        id: &str,
+    ) -> Result<(), String> {
+        let propietario: Option<String> = conexion
+            .query_row(
+                "SELECT perfil_id FROM categoria_propietario WHERE categoria_id = ?1",
+                [id],
+                |fila| fila.get(0),
+            )
+            .optional()
+            .map_err(|e| format!("No se pudo validar el propietario de categoría: {e}"))?;
+        if propietario.as_deref() != Some(perfil_id) {
+            return Err("Las categorías predeterminadas no se pueden modificar.".to_string());
+        }
+        Ok(())
+    }
+
+    fn obtener_dto(
+        conexion: &Connection,
+        perfil_id: &str,
+        id: &str,
+    ) -> Result<CategoriaDTO, String> {
+        let categoria = conexion
+            .query_row(
+                "SELECT c.id, c.nombre, c.tipo, c.padre_id, c.archivada, c.creada_en
+                 FROM categoria c
+                 LEFT JOIN categoria_propietario cp ON cp.categoria_id = c.id
+                 WHERE c.id = ?1
+                   AND (cp.perfil_id IS NULL OR cp.perfil_id = ?2)",
+                params![id, perfil_id],
+                |fila| {
+                    Ok((
+                        fila.get::<_, String>(0)?,
+                        fila.get::<_, String>(1)?,
+                        fila.get::<_, String>(2)?,
+                        fila.get::<_, Option<String>>(3)?,
+                        fila.get::<_, i64>(4)? != 0,
+                        fila.get::<_, String>(5)?,
+                    ))
+                },
+            )
+            .optional()
+            .map_err(|e| format!("No se pudo consultar la categoría: {e}"))?
+            .ok_or_else(|| "No se encontró una categoría de tu perfil.".to_string())?;
+        Ok(CategoriaDTO {
+            id: categoria.0,
+            nombre: categoria.1,
+            tipo: match categoria.2.as_str() {
+                "Gasto" => TipoCategoriaDTO::Gasto,
+                "Ingreso" => TipoCategoriaDTO::Ingreso,
+                otro => return Err(format!("Tipo de categoría inválido: {otro}")),
+            },
+            padre_id: categoria.3,
+            archivada: categoria.4,
+            creada_en: categoria.5,
+        })
+    }
+
+    fn listar_dtos_filtrados(&self, incluir_archivadas: bool) -> Result<Vec<CategoriaDTO>, String> {
+        let conexion = self.conexion.lock().map_err(|e| e.to_string())?;
+        let perfil_id = bd::exigir_perfil_activo(&conexion)?;
+        let filtro_archivo = if incluir_archivadas {
+            ""
+        } else {
+            "AND c.archivada = 0"
+        };
+        let consulta_sql = format!(
+            "SELECT c.id, c.nombre, c.tipo, c.padre_id, c.archivada, c.creada_en
+             FROM categoria c
+             LEFT JOIN categoria_propietario cp ON cp.categoria_id = c.id
+             WHERE (cp.perfil_id IS NULL OR cp.perfil_id = ?1)
+               {filtro_archivo}
+             ORDER BY c.tipo, c.padre_id, c.nombre"
+        );
+        let mut consulta = conexion
+            .prepare(&consulta_sql)
+            .map_err(|e| e.to_string())?;
+        let filas = consulta
+            .query_map([&perfil_id], |fila| {
+                let tipo: String = fila.get(2)?;
+                Ok((
+                    fila.get::<_, String>(0)?,
+                    fila.get::<_, String>(1)?,
+                    tipo,
+                    fila.get::<_, Option<String>>(3)?,
+                    fila.get::<_, i64>(4)? != 0,
+                    fila.get::<_, String>(5)?,
+                ))
+            })
+            .map_err(|e| e.to_string())?;
+        filas
+            .map(|fila| {
+                let (id, nombre, tipo, padre_id, archivada, creada_en) =
+                    fila.map_err(|e| e.to_string())?;
+                Ok(CategoriaDTO {
+                    id,
+                    nombre,
+                    tipo: match tipo.as_str() {
+                        "Gasto" => TipoCategoriaDTO::Gasto,
+                        "Ingreso" => TipoCategoriaDTO::Ingreso,
+                        _ => return Err(format!("Tipo de categoría inválido: {tipo}")),
+                    },
+                    padre_id,
+                    archivada,
+                    creada_en,
+                })
+            })
+            .collect()
     }
 }

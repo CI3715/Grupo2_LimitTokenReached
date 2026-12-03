@@ -4,10 +4,16 @@ import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useAccounts } from "@/features/accounts/useAccounts";
 import { useAccountMovements } from "@/features/movements/useAccountMovements";
+import { useAllAccountMovements } from "@/features/movements/useAllAccountMovements";
 import { useMovementCategories } from "@/features/movements/useMovementCategories";
 import { useAuthSession } from "@/features/auth/useAuthSession";
 import { AccountDetail } from "@/components/accounts/account-detail";
-import { registerMovementFromForm } from "@/features/movements/register-movement";
+import {
+  budgetCrossingWarning,
+  getBudgetProgressForCategory,
+  registerMovementFromForm,
+  suggestCategoryFromHistory,
+} from "@/features/movements/register-movement";
 import { correctMovementFromForm } from "@/features/movements/correct-movement";
 import { createCategory } from "@/services/createCategory";
 import "./account.css";
@@ -15,7 +21,13 @@ import "./account.css";
 function AccountDetailContent() {
   const searchParams = useSearchParams();
   const { accounts, currencies, refresh: refreshAccounts } = useAccounts();
-  const { usuario } = useAuthSession();
+  const { usuario, perfilLocalId } = useAuthSession();
+  const {
+    history: allMovementHistory,
+    error: historyError,
+    refresh: refreshAllMovementHistory,
+  } =
+    useAllAccountMovements(accounts);
   const accountId = searchParams.get("id");
   const { movements, error: movementsError, refresh: refreshMovements } =
     useAccountMovements(accountId);
@@ -44,9 +56,15 @@ function AccountDetailContent() {
       onCloseMovementForm={() => setFormOpen(false)}
       onMovementRegistered={async () => {
         await Promise.all([refreshMovements(), refreshAccounts()]);
-        setFormOpen(false);
+        refreshAllMovementHistory();
       }}
       onRegister={registerMovementFromForm}
+      onSuggestCategory={async (note) => {
+        if (historyError) throw new Error(historyError);
+        return suggestCategoryFromHistory(note, allMovementHistory, categories);
+      }}
+      onCheckBudget={getBudgetProgressForCategory}
+      onBudgetCrossed={budgetCrossingWarning}
       onCorrect={correctMovementFromForm}
       categories={categories}
       categoriesLoading={categoriesLoading}
@@ -58,6 +76,7 @@ function AccountDetailContent() {
         return category;
       }}
       sesionActiva={Boolean(usuario)}
+      modoLocal={!usuario && Boolean(perfilLocalId)}
     />
   );
 }

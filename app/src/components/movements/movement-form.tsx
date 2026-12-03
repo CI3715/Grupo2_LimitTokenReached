@@ -1,18 +1,20 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm, type SubmitHandler } from "react-hook-form";
+import { useForm, useWatch, type SubmitHandler } from "react-hook-form";
 import type { Account, Currency } from "@/types/accounts";
 import {
   expenseExceedsBalance,
   type CategoriaDTO,
   type MovimientoDTO,
   type MovementFormError,
+  type MovementCategorySuggestion,
   type RegistrarMovimientoRequest,
   type TipoRegistroMovimiento,
 } from "@/types/movements";
 import type { CrearCategoriaRequest } from "@/types/categories";
+import type { ReporteAvance } from "@/types/budgets";
 import { clearAmountInput } from "@/types/account-money";
 import { registerMovementSchema, type RegisterMovementFormValues } from "@/types/schemas";
 import { applyBackendValidationError } from "@/types/validation";
@@ -30,6 +32,12 @@ export interface MovementFormProps {
   onRetryCategories?: () => void;
   onCreateCategory: (request: CrearCategoriaRequest) => Promise<CategoriaDTO>;
   onRegister: (request: RegistrarMovimientoRequest) => Promise<MovimientoDTO>;
+  onSuggestCategory?: (note: string) => Promise<MovementCategorySuggestion | null>;
+  onCheckBudget?: (date: string, categoryId: string) => Promise<ReporteAvance | null>;
+  onBudgetCrossed?: (
+    before: ReporteAvance | null,
+    after: ReporteAvance | null,
+  ) => string | null;
   onRegistered: (movement: MovimientoDTO) => void | Promise<void>;
   onCancel: () => void;
 }
@@ -56,6 +64,9 @@ export function MovementForm({
   onRetryCategories,
   onCreateCategory,
   onRegister,
+  onSuggestCategory,
+  onCheckBudget,
+  onBudgetCrossed,
   onRegistered,
   onCancel,
 }: MovementFormProps) {
@@ -66,6 +77,9 @@ export function MovementForm({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<MovementFormError | null>(null);
   const [saved, setSaved] = useState<MovimientoDTO | null>(null);
+  const [budgetWarning, setBudgetWarning] = useState("");
+  const [categorySuggestion, setCategorySuggestion] = useState<MovementCategorySuggestion | null>(null);
+  const [historyLoadFailed, setHistoryLoadFailed] = useState(false);
   const [refreshFailed, setRefreshFailed] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState("");
   const [newCategoryType, setNewCategoryType] =
@@ -90,6 +104,7 @@ export function MovementForm({
     resolver: zodResolver(createCategorySchema),
     defaultValues: { nombre: "", tipo: "Gasto" },
   });
+  const noteValue = useWatch({ control: form.control, name: "nota" }) ?? "";
 
   const available = categories.filter((category) => category.tipo === tipo);
   const hasCategory = available.some((category) => category.id === categoria);
@@ -98,6 +113,28 @@ export function MovementForm({
     error?.campo === "categoria" || error?.campo === "categoría"
       ? "categoria_id"
       : error?.campo;
+
+  useEffect(() => {
+    let active = true;
+    const timeout = window.setTimeout(() => {
+      if (tipo !== "Gasto" || categoria || noteValue.trim().length < 3 || !onSuggestCategory) {
+        setCategorySuggestion(null);
+        return;
+      }
+      void onSuggestCategory(noteValue)
+        .then((suggestion) => {
+          if (active) setCategorySuggestion(suggestion);
+        })
+        .catch((caught: unknown) => {
+        console.warn("No se pudieron cargar sugerencias locales.", caught);
+        if (active) setHistoryLoadFailed(true);
+        });
+    }, 350);
+    return () => {
+      active = false;
+      window.clearTimeout(timeout);
+    };
+  }, [categoria, noteValue, onSuggestCategory, tipo]);
 
   function fieldError(name: keyof RegisterMovementFormValues | string) {
     return form.formState.errors[name as keyof RegisterMovementFormValues]?.message
@@ -136,7 +173,17 @@ export function MovementForm({
     inFlight.current = true;
     setPending(true);
     setError(null);
+    setBudgetWarning("");
     setConfirmation(null);
+
+    let budgetBefore: ReporteAvance | null = null;
+    if (request.tipo === "Gasto" && request.categoria_id && onCheckBudget) {
+      try {
+        budgetBefore = await onCheckBudget(request.fecha, request.categoria_id);
+      } catch (caught: unknown) {
+        console.warn("No se pudo consultar el presupuesto antes del gasto.", caught);
+      }
+    }
 
     let movement: MovimientoDTO;
     try {
@@ -169,14 +216,23 @@ export function MovementForm({
 
     // Desde aquí el movimiento ya se guardó: fallar al refrescar no permite reenviarlo.
     setSaved(movement);
+    if (request.tipo === "Gasto" && request.categoria_id && onCheckBudget) {
+      void onCheckBudget(request.fecha, request.categoria_id)
+        .then((budgetAfter) =>
+          setBudgetWarning(onBudgetCrossed?.(budgetBefore, budgetAfter) ?? ""),
+        )
+        .catch((caught: unknown) => {
+          console.warn("No se pudo comprobar el presupuesto del gasto ya guardado.", caught);
+          setBudgetWarning("Gasto guardado. No se pudo comprobar el presupuesto.");
+        });
+    }
     try {
       await onRegistered(movement);
     } catch {
       setRefreshFailed(true);
-    } finally {
-      setPending(false);
-      inFlight.current = false;
     }
+    setPending(false);
+    inFlight.current = false;
   }
 
   const submit: SubmitHandler<RegisterMovementFormValues> = (values) => {
@@ -229,6 +285,11 @@ export function MovementForm({
         {saved && (
           <p className="movement-success" role="status">
             Movimiento registrado correctamente.
+          </p>
+        )}
+        {budgetWarning && (
+          <p className="movement-warning" role="status">
+            {budgetWarning}
           </p>
         )}
         {refreshFailed && (
@@ -328,7 +389,9 @@ export function MovementForm({
             <option value={CREATE_CATEGORY_VALUE}>+ Crear nueva categoría</option>
             {available.map((category) => (
               <option key={category.id} value={category.id}>
-                {category.nombre}
+                {category.padre_id
+                  ? `${categories.find((parent) => parent.id === category.padre_id)?.nombre ?? ""} › ${category.nombre}`
+                  : category.nombre}
               </option>
             ))}
           </select>
@@ -349,6 +412,30 @@ export function MovementForm({
           <small id={`${prefix}-categoria-error`} className="movement-error">
             {fieldError("categoria_id")}
           </small>
+          {historyLoadFailed && (
+            <small role="status">
+              Las sugerencias locales no están disponibles en este momento.
+            </small>
+          )}
+          {categorySuggestion &&
+            categorySuggestion.nota === noteValue &&
+            !categoria && (
+            <div className="movement-warning" role="status">
+              <span>
+                Sugerencia: {categorySuggestion.categoriaNombre}. {categorySuggestion.motivo}
+              </span>
+              <button
+                type="button"
+                className="account-secondary"
+                onClick={() => {
+                  setCategoria(categorySuggestion.categoriaId);
+                  form.setValue("categoria_id", categorySuggestion.categoriaId);
+                }}
+              >
+                Usar sugerencia
+              </button>
+            </div>
+          )}
           {categoria === CREATE_CATEGORY_VALUE && (
             <div className="movement-category-create">
               <div>

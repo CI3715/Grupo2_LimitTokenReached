@@ -1,0 +1,205 @@
+.budgets-page .budgets-header {
+  align-items: end;
+}
+
+.budgets-header > label,
+.budget-form label,
+.report-controls label {
+  display: grid;
+  gap: 0.45rem;
+  color: #53615b;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.budgets-header input,
+.budget-form input,
+.budget-form select,
+.report-controls select {
+  min-height: 2.8rem;
+  border: 1px solid #cbd5cf;
+  border-radius: 0.6rem;
+  background: #fff;
+  color: #1d2923;
+  padding: 0.55rem 0.7rem;
+  font: inherit;
+}
+
+.budgets-tabs {
+  display: flex;
+  gap: 0.5rem;
+  border-bottom: 1px solid #dfe6e1;
+  margin: 1.5rem 0;
+}
+
+.budgets-tabs button {
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  color: #53615b;
+  padding: 0.8rem 1rem;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 650;
+}
+
+.budgets-tabs button[aria-selected="true"] {
+  border-color: #25734b;
+  color: #174e34;
+}
+
+.budgets-notice,
+.budgets-error,
+.budget-missing {
+  border-radius: 0.65rem;
+  padding: 0.8rem 1rem;
+}
+
+.budgets-notice {
+  background: #e8f5ed;
+  color: #1e613c;
+}
+
+.budgets-error {
+  background: #fff0ef;
+  color: #972b25;
+}
+
+.budgets-layout {
+  display: grid;
+  grid-template-columns: minmax(16rem, 0.7fr) minmax(0, 1.3fr);
+  align-items: start;
+  gap: 1.25rem;
+}
+
+.budget-form,
+.budget-card,
+.report-category {
+  border: 1px solid #e0e7e2;
+  border-radius: 0.9rem;
+  background: #fff;
+  padding: 1.15rem;
+  box-shadow: 0 4px 18px rgb(22 48 34 / 4%);
+}
+
+.budget-form {
+  display: grid;
+  gap: 1rem;
+}
+
+.budget-form h2,
+.budget-card h2,
+.report-category h2 {
+  margin: 0;
+  color: #1d3025;
+  font-size: 1.05rem;
+}
+
+.budget-list,
+.category-report {
+  display: grid;
+  gap: 1rem;
+}
+
+.budget-card header,
+.report-category header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.budget-card header p,
+.report-controls p {
+  margin: 0.4rem 0 0;
+  color: #65736b;
+}
+
+.budget-progress {
+  overflow: hidden;
+  height: 0.7rem;
+  margin: 1rem 0 0.6rem;
+  border-radius: 1rem;
+  background: #e7eee9;
+}
+
+.budget-progress span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #43a66c;
+}
+
+.budget-progress.is-near span {
+  background: #e3a323;
+}
+
+.budget-progress.is-exceeded span {
+  background: #d34b42;
+}
+
+.budget-card-footer,
+.report-subcategory {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  color: #58665e;
+  font-size: 0.9rem;
+}
+
+.budget-card-footer strong {
+  color: #314238;
+}
+
+.budget-missing {
+  margin: 0.9rem 0 0;
+  background: #fff6df;
+  color: #76520d;
+}
+
+.report-controls {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+  gap: 1rem;
+}
+
+.report-controls > p {
+  grid-column: 1 / -1;
+}
+
+.report-controls input {
+  min-height: 2.8rem;
+  border: 1px solid #cbd5cf;
+  border-radius: 0.6rem;
+  background: #fff;
+  color: #1d2923;
+  padding: 0.55rem 0.7rem;
+  font: inherit;
+}
+
+.report-currency {
+  margin: 0;
+  color: #53615b;
+  font-weight: 600;
+}
+
+.report-subcategory {
+  padding: 0.75rem 0 0 1rem;
+  margin-top: 0.75rem;
+  border-top: 1px solid #eef2ef;
+}
+
+@media (max-width: 760px) {
+  .budgets-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .report-controls {
+    grid-template-columns: 1fr;
+  }
+
+  .report-controls > p {
+    grid-column: auto;
+  }
+}

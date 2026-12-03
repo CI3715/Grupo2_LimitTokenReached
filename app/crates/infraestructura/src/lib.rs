@@ -14,11 +14,16 @@ pub mod repositorio_eventos_sqlite;
 pub mod repositorio_monedas_sqlite;
 pub mod repositorio_movimientos_sqlite;
 pub mod repositorio_patrimonio_sqlite;
+mod repositorio_perfiles_sqlite;
+pub mod repositorio_presupuestos_sqlite;
 pub mod repositorio_preferencias_sqlite;
 pub mod repositorio_sincronizacion_sqlite;
 pub mod repositorio_tasas_sqlite;
 pub mod serializador_libro;
 pub mod social_http;
+pub mod transporte_carpeta;
+pub mod transporte_git;
+pub mod transporte_memoria;
 
 pub use autenticacion_http::{
     ClienteAutenticacionHttp, ErrorApi, InicioSesionHttp, RegistroUsuarioHttp, SesionHttp,
@@ -33,11 +38,16 @@ pub use repositorio_eventos_sqlite::RepositorioEventosSqlite;
 pub use repositorio_monedas_sqlite::RepositorioMonedasSqlite;
 pub use repositorio_movimientos_sqlite::RepositorioMovimientosSqlite;
 pub use repositorio_patrimonio_sqlite::RepositorioPatrimonioSqlite;
+pub use repositorio_perfiles_sqlite::RepositorioPerfilesSqlite;
+pub use repositorio_presupuestos_sqlite::RepositorioPresupuestosSqlite;
 pub use repositorio_preferencias_sqlite::RepositorioPreferenciasSqlite;
 pub use repositorio_sincronizacion_sqlite::RepositorioSincronizacionSqlite;
 pub use repositorio_tasas_sqlite::RepositorioTasasSqlite;
 pub use serializador_libro::SerializadorLibroPlano;
 pub use social_http::{ClienteSocialHttp, PingRespuesta, SocialError};
+pub use transporte_carpeta::TransporteCarpeta;
+pub use transporte_git::TransporteGit;
+pub use transporte_memoria::AdaptadorMemoria;
 
 // Adaptador Real del Reloj del Sistema
 pub struct RelojSistema;

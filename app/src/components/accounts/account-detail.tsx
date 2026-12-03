@@ -5,12 +5,13 @@ import { useState } from "react";
 import Decimal from "decimal.js";
 import { minorUnits } from "@/types/account-money";
 import type { Account, Currency } from "@/types/accounts";
-import type { MovimientoDTO } from "@/types/movements";
+import type { MovimientoDTO, MovementCategorySuggestion } from "@/types/movements";
 import { MovementForm } from "@/components/movements/movement-form";
 import { CorrectionMovementForm } from "@/components/movements/CorrectionMovementForm";
 import { AccountsSidebar } from "@/components/accounts/accounts-sidebar";
 import type { CategoriaDTO } from "@/types/movements";
 import type { CrearCategoriaRequest } from "@/types/categories";
+import type { ReporteAvance } from "@/types/budgets";
 import type {
   CorregirMovimientoRequest,
   RegistrarMovimientoRequest,
@@ -36,6 +37,9 @@ export function AccountDetail({
   onCloseMovementForm,
   onMovementRegistered,
   onRegister,
+  onSuggestCategory,
+  onCheckBudget,
+  onBudgetCrossed,
   onCorrect,
   categories,
   categoriesLoading,
@@ -43,6 +47,7 @@ export function AccountDetail({
   onRetryCategories,
   onCreateCategory,
   sesionActiva,
+  modoLocal,
 }: {
   account: Account;
   currency?: Currency;
@@ -53,6 +58,12 @@ export function AccountDetail({
   onCloseMovementForm: () => void;
   onMovementRegistered: (movement: MovimientoDTO) => void | Promise<void>;
   onRegister: (request: RegistrarMovimientoRequest) => Promise<MovementResponse>;
+  onSuggestCategory: (note: string) => Promise<MovementCategorySuggestion | null>;
+  onCheckBudget: (date: string, categoryId: string) => Promise<ReporteAvance | null>;
+  onBudgetCrossed: (
+    before: ReporteAvance | null,
+    after: ReporteAvance | null,
+  ) => string | null;
   onCorrect: (request: CorregirMovimientoRequest) => Promise<MovementResponse>;
   categories: CategoriaDTO[];
   categoriesLoading: boolean;
@@ -60,6 +71,7 @@ export function AccountDetail({
   onRetryCategories: () => void;
   onCreateCategory: (request: CrearCategoriaRequest) => Promise<CategoriaDTO>;
   sesionActiva: boolean;
+  modoLocal: boolean;
 }) {
   const [correctionMovement, setCorrectionMovement] = useState<MovimientoDTO | null>(null);
   const currentBalance = minorUnits(account.saldo);
@@ -84,7 +96,10 @@ export function AccountDetail({
   return (
     <div className="accounts-page">
       <div className="accounts-shell">
-        <AccountsSidebar sesionActiva={sesionActiva} />
+        <AccountsSidebar
+          sesionActiva={sesionActiva}
+          modoLocal={modoLocal}
+        />
         <main className="accounts-workspace account-detail-workspace">
           <header className="accounts-header">
             <div>
@@ -112,6 +127,9 @@ export function AccountDetail({
                   onRetryCategories={onRetryCategories}
                   onCreateCategory={onCreateCategory}
                   onRegister={onRegister}
+                  onSuggestCategory={onSuggestCategory}
+                  onCheckBudget={onCheckBudget}
+                  onBudgetCrossed={onBudgetCrossed}
                   onCancel={onCloseMovementForm}
                   onRegistered={onMovementRegistered}
                 />

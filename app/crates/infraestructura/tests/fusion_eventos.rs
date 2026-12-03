@@ -5,7 +5,7 @@ mod comun;
 
 use aplicacion::casos_uso::aplicar_eventos_grupo::{ResultadoPreparacion, preparar_evento};
 use aplicacion::casos_uso::{
-    exportar_respaldo_cifrado, importar_respaldo_cifrado, sincronizar_carpeta_libro,
+    exportar_respaldo_cifrado, importar_respaldo_cifrado, sincronizar_libro,
 };
 use aplicacion::puertos::{
     AplicacionGastoPlan, CifradorRespaldo, LoteSincronizacionPlan, Reloj, RepositorioCuentas,
@@ -14,7 +14,9 @@ use aplicacion::puertos::{
 use comun::*;
 use contrato::{CuentaGrupoSeleccionDTO, EventoCambioDTO};
 use dominio::libro::EventoLibro;
-use infraestructura::{RelojSistema, RepositorioSincronizacionSqlite, SerializadorLibroPlano, bd};
+use infraestructura::{
+    RelojSistema, RepositorioSincronizacionSqlite, SerializadorLibroPlano, TransporteCarpeta, bd,
+};
 use rust_decimal::Decimal;
 use serde_json::json;
 use std::path::Path;
@@ -112,6 +114,37 @@ fn importar_el_mismo_archivo_dos_veces_es_igual_a_importarlo_una_vez() {
     assert_eq!(segunda.ignorados_duplicados, 44);
     assert!(segunda.rechazados.is_empty());
     assert_eq!(destino.foto(), despues_de_una);
+}
+
+#[test]
+fn importar_respaldo_antiguo_conserva_eventos_locales_recientes() {
+    let escenario = Escenario26::nuevo();
+    let origen = Dispositivo::con_eventos(&escenario.base);
+    let destino = Dispositivo::con_eventos(&escenario.todos());
+    let antes = destino.foto();
+    let archivo = ArchivoTemporal::nuevo("antiguo", "txt");
+    let serializador = SerializadorLibroPlano::new();
+    exportar_respaldo_cifrado::ejecutar_plano(
+        &archivo.0,
+        &origen.repo,
+        &serializador,
+        &RelojSistema,
+    )
+    .unwrap();
+    let resultado = importar_respaldo_cifrado::ejecutar(
+        &archivo.0,
+        "",
+        &destino.repo,
+        &serializador,
+        &CifradorDePrueba,
+    )
+    .unwrap();
+    assert_eq!(resultado.insertados, 0);
+    assert_eq!(resultado.ignorados_duplicados, 40);
+    assert!(resultado.rechazados.is_empty());
+    assert_eq!(destino.foto(), antes);
+    assert_eq!(destino.contar_eventos(), 44);
+    assert_eq!(destino.saldo(), d(SALDO_CONVERGIDO));
 }
 
 // escenario 2.6: laptop -> teléfono y teléfono -> laptop llegan a lo mismo
@@ -257,7 +290,7 @@ fn el_motivo_del_rechazo_nombra_el_campo_que_cambio_y_la_base_no_cambia() {
         ("dispositivo", |evento| {
             evento.dispositivo = DISPOSITIVO_TELEFONO.to_string();
         }),
-        ("contenido", |evento| {
+        ("monto", |evento| {
             evento.datos["monto"] = json!("999.00");
         }),
     ];
@@ -277,6 +310,11 @@ fn el_motivo_del_rechazo_nombra_el_campo_que_cambio_y_la_base_no_cambia() {
         assert!(
             resumen.rechazados[0].motivo.contains(campo),
             "el motivo debería mencionar '{campo}': {}",
+            resumen.rechazados[0].motivo
+        );
+        assert!(
+            !resumen.rechazados[0].motivo.contains("contenido (datos)"),
+            "el motivo no debería ser genérico para '{campo}': {}",
             resumen.rechazados[0].motivo
         );
         assert_eq!(dispositivo.foto(), antes, "campo {campo}: la base cambió");
@@ -610,8 +648,9 @@ impl Reloj for RelojFijo {
 
 /// Sincroniza y devuelve (enviados, recibidos).
 fn sincronizar(carpeta: &Path, dispositivo: &Dispositivo) -> (usize, usize) {
-    let reporte = sincronizar_carpeta_libro::ejecutar(
-        carpeta,
+    let transporte = TransporteCarpeta::new(carpeta);
+    let reporte = sincronizar_libro::ejecutar(
+        &transporte,
         FRASE,
         &dispositivo.repo,
         &SerializadorLibroPlano::new(),

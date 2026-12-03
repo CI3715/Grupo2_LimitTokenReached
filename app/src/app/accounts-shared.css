@@ -1,8 +1,8 @@
 .accounts-page {
   min-height: 100vh;
-  background: #f1f5f3;
-  color: #1b2926;
-  color-scheme: light;
+  background: var(--cc-app);
+  color: var(--cc-text);
+  color-scheme: var(--cc-color-scheme);
   font:
     14px Arial,
     Helvetica,
@@ -87,7 +87,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  margin: 0 6px 40px;
+  margin: 0 6px 8px;
   text-decoration: none;
   color: #172b25;
   font-weight: 700;
@@ -171,6 +171,58 @@
   border-top: 1px solid #e1e7e5;
 }
 
+.theme-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: calc(100% - 12px);
+  margin: 0 6px 30px;
+  padding: 9px 12px;
+  border: 1px solid #dde4e1;
+  border-radius: 11px;
+  background: transparent;
+  color: #4f625a;
+  font: inherit;
+  cursor: pointer;
+}
+
+.theme-toggle-icon {
+  color: #3b7165;
+}
+
+.theme-toggle:hover {
+  background: #e5eeea;
+}
+
+.theme-switch-track {
+  display: flex;
+  align-items: center;
+  width: 38px;
+  height: 22px;
+  margin-left: auto;
+  padding: 3px;
+  border-radius: 999px;
+  background: #cbd5cf;
+  transition: background-color 200ms ease;
+}
+
+.theme-switch-track > span {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 20%);
+  transition: transform 200ms ease;
+}
+
+.theme-toggle[aria-checked="true"] .theme-switch-track {
+  background: #3b7165;
+}
+
+.theme-toggle[aria-checked="true"] .theme-switch-track > span {
+  transform: translateX(16px);
+}
+
 .accounts-workspace {
   flex: 1;
   min-width: 0;
@@ -184,6 +236,14 @@
   gap: 20px;
   padding-bottom: 27px;
   border-bottom: 1px solid #e1e6e3;
+}
+
+.accounts-header-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
 }
 
 .account-detail-actions {
@@ -400,8 +460,9 @@
       align-items: flex-end;
       gap: 18px;
     }
-  .accounts-header > .account-primary {
+    .accounts-header-actions {
       margin-left: 52px;
+        justify-content: flex-start;
     }
   .account-detail-actions {
       margin-left: 52px;

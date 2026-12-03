@@ -10,7 +10,8 @@
     "test:movements": "node --test scripts/movements.test.mjs",
     "test:auth": "node --test scripts/autenticacion.test.mjs",
     "test:group-sync": "node --test scripts/group-sync.test.mjs",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "test:backup-errors": "node --test scripts/backup-errors.test.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.3",
@@ -18,6 +19,7 @@
     "@supabase/supabase-js": "^2.119.2",
     "@tauri-apps/api": "^2.12.1",
     "decimal.js": "^10.6.0",
+    "lucide-react": "^1.86.0",
     "next": "16.3.8",
     "react": "19.2.8",
     "react-dom": "19.2.8",

@@ -3,24 +3,32 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
+import { Moon } from "lucide-react";
 import logo from "@/img/logo-rm-bg.png";
+import { useTheme } from "@/components/theme/theme-provider";
 
 export function AccountsSidebar({
   active = "accounts",
   sesionActiva = false,
+  modoLocal = false,
 }: {
   active?:
     | "accounts"
     | "connection"
     | "patrimonio"
+    | "presupuestos"
     | "tasas"
     | "monedas"
     | "auth"
     | "profile"
-    | "groups";
+    | "groups"
+    | "backup"
+    | "categories";
   sesionActiva?: boolean;
+  modoLocal?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const { theme, toggleTheme } = useTheme();
 
   return (
     <>
@@ -59,6 +67,22 @@ export function AccountsSidebar({
             Cuentas Claras<small>finanzas locales</small>
           </span>
         </Link>
+        <button
+          type="button"
+          className="theme-toggle"
+          role="switch"
+          aria-checked={theme === "dark"}
+          aria-label={theme === "dark" ? "Activar modo claro" : "Activar modo oscuro"}
+          onClick={toggleTheme}
+        >
+          <Moon className="theme-toggle-icon" size={20} strokeWidth={2.25} aria-hidden="true" />
+          <span className="theme-switch-track" aria-hidden="true">
+            <span />
+          </span>
+        </button>
+        {!sesionActiva && modoLocal && (
+          <p className="eyebrow">Modo local · último perfil</p>
+        )}
         <p className="eyebrow">Principal</p>
         <nav aria-label="Principal">
           <Link
@@ -76,6 +100,22 @@ export function AccountsSidebar({
             onClick={() => setOpen(false)}
           >
             <span aria-hidden="true">🏛️</span> Patrimonio
+          </Link>
+          <Link
+            href="/presupuestos/"
+            aria-current={active === "presupuestos" ? "page" : undefined}
+            className={active === "presupuestos" ? "nav-current" : undefined}
+            onClick={() => setOpen(false)}
+          >
+            <span aria-hidden="true">▤</span> Presupuestos
+          </Link>
+          <Link
+            href="/categorias/"
+            aria-current={active === "categories" ? "page" : undefined}
+            className={active === "categories" ? "nav-current" : undefined}
+            onClick={() => setOpen(false)}
+          >
+            <span aria-hidden="true">◈</span> Categorías
           </Link>
           <Link
             href="/tasas/"
@@ -105,6 +145,14 @@ export function AccountsSidebar({
         <div className="sidebar-divider" />
         <p className="eyebrow">Sistema</p>
         <nav aria-label="Sistema">
+          <Link
+            href="/respaldo/"
+            aria-current={active === "backup" ? "page" : undefined}
+            className={active === "backup" ? "nav-current" : undefined}
+            onClick={() => setOpen(false)}
+          >
+            <span aria-hidden="true">▤</span> Respaldo
+          </Link>
           <Link
             href="/conexion/"
             aria-current={active === "connection" ? "page" : undefined}

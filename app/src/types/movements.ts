@@ -5,11 +5,22 @@ import type {
 } from "./schemas";
 export type TipoMovimientoDTO = "Ingreso" | "Gasto" | "Ajuste";
 export type TipoRegistroMovimiento = Exclude<TipoMovimientoDTO, "Ajuste">;
+export type TipoCategoriaDTO = "Ingreso" | "Gasto";
 
 export interface CategoriaDTO {
   id: string;
   nombre: string;
-  tipo: TipoMovimientoDTO;
+  tipo: TipoCategoriaDTO;
+  padre_id: string | null;
+  archivada: boolean;
+  creada_en: string;
+}
+
+export interface MovementCategorySuggestion {
+  categoriaId: string;
+  categoriaNombre: string;
+  nota: string;
+  motivo: string;
 }
 
 export type RegistrarMovimientoRequest = RegisterMovementFormValues;
