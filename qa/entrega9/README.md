@@ -6,7 +6,7 @@ Las pruebas automatizadas ejercitan con SQLite real la creación de subcategorí
 
 La prueba `privacidad-e9.test.mjs` controla `fetch` y WebSocket en servicios frontend aislados con `invoke` simulado y verifica que la sugerencia opera sobre el historial recibido. No observa Tauri, procesos hijos ni el tráfico del sistema: **no constituye una auditoría de red completa**.
 
-El flujo E2E de la interfaz, los avisos visibles y la captura de tráfico no se han ejecutado. La prueba de aceptación para categorías hermanas duplicadas se incluye como ignorada porque actualmente falla: al fusionar, la proyección viola el índice `ux_categoria_tipo_padre_nombre`. La corrección corresponde al equipo de backend. El indicador visual de duplicados debe verificarse cuando la fusión permita conservar ambas categorías.
+El flujo E2E de la interfaz, los avisos visibles y la captura de tráfico no se han ejecutado. La prueba automatizada de fusión de categorías hermanas duplicadas forma parte de la suite normal y comprueba que ambas se conservan en los dos dispositivos. El indicador visual de duplicados todavía debe verificarse en la interfaz. El backend expone `sugerir_categoria`, pero la pantalla de cuenta actualmente usa una función de sugerencia en el frontend; comprobar la integración y el comportamiento visible en la prueba de interfaz.
 
 No confundir `cargo test --offline` (sin descargas de Cargo) con una prueba de que la aplicación no envía tráfico de red.
 
@@ -19,13 +19,7 @@ cargo test --offline -p infraestructura --test sincronizacion_presupuestos_e9 --
 npm run test:privacidad-e9
 ```
 
-La suite normal informa una prueba ignorada de aceptación para categorías hermanas; puede ejecutarse por separado para comprobar si se resolvió:
-
-```fish
-cargo test --offline -p infraestructura --test sincronizacion_presupuestos_e9 hermanas_duplicadas_creadas_offline -- --ignored
-```
-
-En la revisión de esta rama, ese caso falla con una restricción `UNIQUE`; no se debe contar como aprobado. Registrar commit, fecha, sistema y resultado de cada ejecución. Para comprobar cifrado y transporte por separado se mantienen las suites de la Entrega 8; no se atribuyen sus resultados a este flujo E9.
+Registrar commit, fecha, sistema y resultado de cada ejecución. Para comprobar cifrado y transporte por separado se mantienen las suites de la Entrega 8; no se atribuyen sus resultados a este flujo E9.
 
 ## Casos de interfaz y red para ejecutar en dispositivos
 

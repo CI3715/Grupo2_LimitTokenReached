@@ -341,7 +341,6 @@ fn eventos_de_categorias_se_exportan_con_los_campos_reales() {
 }
 
 #[test]
-#[ignore = "Pendiente: la proyección aplica índice único a categorías hermanas creadas offline"]
 fn hermanas_duplicadas_creadas_offline_se_conservan_en_ambos_dispositivos() {
     use aplicacion::puertos::RepositorioCategorias;
     use dominio::categoria::{Categoria, TipoCategoria};
