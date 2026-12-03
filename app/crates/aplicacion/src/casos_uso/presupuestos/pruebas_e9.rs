@@ -67,13 +67,16 @@ fn acumular(
 ) -> (Totales, Faltantes) {
     let mut totales = Totales::new();
     let mut faltantes = Faltantes::new();
+    let contexto = ContextoAcumulacion {
+        desde: dia(desde),
+        hasta: dia(hasta),
+        moneda_destino: moneda_base,
+        tasas,
+    };
     acumular_gastos(
         historial,
         &cuenta(moneda_cuenta),
-        dia(desde),
-        dia(hasta),
-        moneda_base,
-        tasas,
+        &contexto,
         &mut totales,
         &mut faltantes,
     )
@@ -117,13 +120,16 @@ fn avance_de_alimentacion(
     let mut totales = Totales::new();
     let mut faltantes = Faltantes::new();
     for (historial, moneda) in [(en_ves, "VES"), (en_usd, "USD")] {
+        let contexto = ContextoAcumulacion {
+            desde: dia("2026-11-01"),
+            hasta: dia("2026-11-30"),
+            moneda_destino: "VES",
+            tasas,
+        };
         acumular_gastos(
             historial,
             &cuenta(moneda),
-            dia("2026-11-01"),
-            dia("2026-11-30"),
-            "VES",
-            tasas,
+            &contexto,
             &mut totales,
             &mut faltantes,
         )
