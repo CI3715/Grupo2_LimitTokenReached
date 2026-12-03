@@ -183,3 +183,60 @@ test('sin catálogo real muestra estado vacío y deshabilita el registro', () =>
   assert.match(html, /No hay categorías de gasto disponibles/);
   assert.match(html, /type="submit"[^>]*disabled/);
 });
+
+test('sugerencias: coincidencia exacta prioritaria y excluye categorías archivadas', () => {
+  const { suggestCategoryFromHistory } = load('src/features/movements/register-movement.ts', {
+    '@/services/budgets': { listBudgetProgress: async () => [] },
+    '@/services/registerMovement': { movementError() {}, registerMovement() {} },
+  });
+  const categories = [
+    { id: 'exacta', nombre: 'Alimentación', tipo: 'Gasto', padre_id: null, archivada: false },
+    { id: 'palabras', nombre: 'Transporte', tipo: 'Gasto', padre_id: null, archivada: false },
+    { id: 'archivada', nombre: 'Servicios', tipo: 'Gasto', padre_id: null, archivada: true },
+  ];
+  const history = [
+    { tipo: 'Gasto', es_correccion: false, nota: 'Compra del mercado', categoria_id: 'exacta', fecha: '2026-10-01' },
+    { tipo: 'Gasto', es_correccion: false, nota: 'Compra mercado', categoria_id: 'palabras', fecha: '2026-10-18' },
+    { tipo: 'Gasto', es_correccion: false, nota: 'pago mercado', categoria_id: 'archivada', fecha: '2026-10-19' },
+  ];
+
+  const result = suggestCategoryFromHistory('Compra del mercado', history, categories);
+  assert.equal(result.categoriaId, 'exacta');
+  assert.match(result.motivo, /exacta/i);
+});
+
+test('sugerencias: desempata por fecha reciente y usa el diccionario de fábrica', () => {
+  const { suggestCategoryFromHistory } = load('src/features/movements/register-movement.ts', {
+    '@/services/budgets': { listBudgetProgress: async () => [] },
+    '@/services/registerMovement': { movementError() {}, registerMovement() {} },
+  });
+  const categories = [
+    { id: 'food', nombre: 'Alimentación', tipo: 'Gasto', padre_id: null, archivada: false },
+    { id: 'transport', nombre: 'Transporte', tipo: 'Gasto', padre_id: null, archivada: false },
+  ];
+  const history = [
+    { tipo: 'Gasto', es_correccion: false, nota: 'compra café', categoria_id: 'food', fecha: '2026-10-01' },
+    { tipo: 'Gasto', es_correccion: false, nota: 'compra taxi', categoria_id: 'transport', fecha: '2026-10-20' },
+  ];
+  assert.equal(
+    suggestCategoryFromHistory('compra', history, categories).categoriaId,
+    'transport',
+  );
+  const factorySuggestion = suggestCategoryFromHistory('Pagué la gasolina', [], categories);
+  assert.equal(factorySuggestion.categoriaId, 'transport');
+  assert.match(factorySuggestion.motivo, /fábrica/i);
+});
+
+test('aviso de presupuesto se emite solo al cruzar el umbral o el límite', () => {
+  const { budgetCrossingWarning } = load('src/features/movements/register-movement.ts', {
+    '@/services/budgets': { listBudgetProgress: async () => [] },
+    '@/services/registerMovement': { movementError() {}, registerMovement() {} },
+  });
+  const before = { estado: 'EnOrden', gastado: 50, umbral_porcentaje: 80, porcentaje_gastado: 50 };
+  const near = { estado: 'CercaDelLimite', gastado: 80, umbral_porcentaje: 80, porcentaje_gastado: 80 };
+  const exceeded = { estado: 'Excedido', gastado: 105, umbral_porcentaje: 80, porcentaje_gastado: 105 };
+
+  assert.match(budgetCrossingWarning(before, near), /umbral/i);
+  assert.equal(budgetCrossingWarning(near, near), null);
+  assert.match(budgetCrossingWarning(before, exceeded), /superó el límite/i);
+});

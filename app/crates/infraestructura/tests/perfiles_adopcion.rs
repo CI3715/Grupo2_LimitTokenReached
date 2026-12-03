@@ -3,6 +3,7 @@ use aplicacion::puertos::{
 };
 use chrono::NaiveDate;
 use contrato::{
+    categoria::RenombrarCategoriaRequest,
     crear_cuenta::CrearCuentaRequest,
     cuenta::{CuentaDTO, TipoCuentaDTO},
     presupuesto::{DefinirPresupuestoRequest, EliminarPresupuestoRequest},
@@ -124,6 +125,12 @@ fn adoptar_una_cuenta_mueve_sus_eventos_categorias_y_presupuestos() {
     let cuenta_b = crear_cuenta(&cuentas, "Cuenta B");
     let categoria_a = crear_categoria(&categorias, "Solo de A");
     let categoria_b = crear_categoria(&categorias, "Solo de B");
+    categorias
+        .renombrar_categoria(&RenombrarCategoriaRequest {
+            categoria_id: categoria_a.clone(),
+            nuevo_nombre: "Categoría renombrada de A".to_string(),
+        })
+        .unwrap();
     let movimiento_a = crear_movimiento(&movimientos, &cuenta_a.id, &categoria_a);
     crear_movimiento(&movimientos, &cuenta_b.id, &categoria_b);
     movimientos
@@ -195,6 +202,19 @@ fn adoptar_una_cuenta_mueve_sus_eventos_categorias_y_presupuestos() {
         )
         .unwrap();
     assert_eq!(correcciones_nuevas, 1);
+    let renombrados_nuevos: i64 = conexion
+        .query_row(
+            "SELECT COUNT(*)
+             FROM eventos e
+             JOIN evento_perfil ep ON ep.evento_id = e.id
+             WHERE e.tipo = 'CategoriaRenombrada'
+               AND json_extract(e.datos, '$.id') = ?1
+               AND ep.perfil_id = ?2",
+            params![categoria_a, perfil],
+            |fila| fila.get(0),
+        )
+        .unwrap();
+    assert_eq!(renombrados_nuevos, 1);
 
     activar(&conexion, bd::PERFIL_LEGADO_ID);
     let cuentas_legado = cuentas.obtener_cuentas().unwrap();

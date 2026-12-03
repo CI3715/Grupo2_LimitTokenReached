@@ -31,6 +31,10 @@ function currentMonth() {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
 }
 
+function currentMonthRange() {
+  return monthRange(currentMonth());
+}
+
 function monthRange(month: string) {
   const [year, value] = month.split("-").map(Number);
   const lastDay = new Date(year, value, 0).getDate();
@@ -53,9 +57,18 @@ function statusLabel(status: ReporteAvance["estado"]) {
   return "Avance no disponible";
 }
 
+function categoryDisplayName(categoryId: string, fallback: string, categories: CategoriaDTO[]) {
+  const category = categories.find((item) => item.id === categoryId);
+  if (!category?.padre_id) return category?.nombre ?? fallback;
+  const parent = categories.find((item) => item.id === category.padre_id);
+  return parent ? `${parent.nombre} › ${category.nombre}` : category.nombre;
+}
+
 export default function PresupuestosPage() {
   const { usuario, perfilLocalId, cargando: authCargando } = useAuthSession();
   const [month, setMonth] = useState(currentMonth);
+  const [reportFrom, setReportFrom] = useState(() => currentMonthRange().desde);
+  const [reportTo, setReportTo] = useState(() => currentMonthRange().hasta);
   const [view, setView] = useState<ViewMode>("budgets");
   const [categories, setCategories] = useState<CategoriaDTO[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
@@ -131,11 +144,14 @@ export default function PresupuestosPage() {
     setReport(null);
     setReportProfileId(null);
     setError("");
-    const range = monthRange(month);
+    if (!reportFrom || !reportTo || reportFrom > reportTo) {
+      setError("Indica un rango de fechas válido.");
+      return;
+    }
     try {
       const result = await getCategoryExpenseReport({
-        fecha_desde: range.desde,
-        fecha_hasta: range.hasta,
+        fecha_desde: reportFrom,
+        fecha_hasta: reportTo,
         cuenta_id: accountId || null,
       });
       if (requestId === reportRequestId.current) {
@@ -147,7 +163,7 @@ export default function PresupuestosPage() {
       console.error("No se pudo consultar el reporte por categoría.", caught);
       setError("No se pudo consultar el reporte. Intenta nuevamente.");
     }
-  }, [accountId, month, perfilLocalId]);
+  }, [accountId, perfilLocalId, reportFrom, reportTo]);
 
   useEffect(() => {
     if (view !== "report" || authCargando || !perfilLocalId) return;
@@ -166,6 +182,10 @@ export default function PresupuestosPage() {
       if (!enteredLimit.isFinite() || enteredLimit.lte(0)) {
         throw new Error("El límite debe ser mayor que cero.");
       }
+      const enteredThreshold = Number(threshold);
+      if (!Number.isInteger(enteredThreshold) || enteredThreshold < 1 || enteredThreshold > 99) {
+        throw new Error("El umbral debe ser un porcentaje entero entre 1 y 99.");
+      }
       const scaledDecimal = enteredLimit
         .mul(100_000_000)
         .toDecimalPlaces(0, Decimal.ROUND_HALF_UP);
@@ -176,7 +196,7 @@ export default function PresupuestosPage() {
       await defineBudget({
         categoria_id: categoryId,
         limite: scaledLimit,
-        umbral_porcentaje: Number(threshold),
+        umbral_porcentaje: enteredThreshold,
         mes: month,
       });
       setLimit("");
@@ -229,8 +249,19 @@ export default function PresupuestosPage() {
               <p>Define límites mensuales y consulta el gasto por categoría. Los datos permanecen en este dispositivo.</p>
             </div>
             <label>
-              Mes
-              <input type="month" value={month} onChange={(event) => setMonth(event.target.value)} />
+              Mes de presupuestos
+              <input
+                type="month"
+                value={month}
+                onChange={(event) => {
+                  const nextMonth = event.target.value;
+                  if (!nextMonth) return;
+                  setMonth(nextMonth);
+                  const range = monthRange(nextMonth);
+                  setReportFrom(range.desde);
+                  setReportTo(range.hasta);
+                }}
+              />
             </label>
           </header>
 
@@ -259,7 +290,9 @@ export default function PresupuestosPage() {
                   <select value={categoryId} onChange={(event) => setCategoryId(event.target.value)} required>
                     {categoriesForExpense.map((category) => (
                       <option key={category.id} value={category.id}>
-                        {category.padre_id ? "↳ " : ""}{category.nombre}
+                        {category.padre_id
+                          ? `${categories.find((parent) => parent.id === category.padre_id)?.nombre ?? ""} › ${category.nombre}`
+                          : category.nombre}
                       </option>
                     ))}
                   </select>
@@ -270,9 +303,15 @@ export default function PresupuestosPage() {
                 </label>
                 <label>
                   Umbral de aviso
-                  <select value={threshold} onChange={(event) => setThreshold(event.target.value)}>
-                    {[50, 60, 70, 75, 80, 90].map((value) => <option key={value} value={value}>{value}%</option>)}
-                  </select>
+                  <input
+                    type="number"
+                    min={1}
+                    max={99}
+                    step={1}
+                    value={threshold}
+                    onChange={(event) => setThreshold(event.target.value)}
+                    required
+                  />
                 </label>
                 <button className="account-primary" type="submit" disabled={busy || categoriesForExpense.length === 0}>
                   {busy ? "Guardando…" : "Guardar presupuesto"}
@@ -290,7 +329,7 @@ export default function PresupuestosPage() {
                     <article className="budget-card" key={budget.id}>
                       <header>
                         <div>
-                          <h2>{budget.categoria_nombre}</h2>
+                          <h2>{categoryDisplayName(budget.categoria_id, budget.categoria_nombre, categories)}</h2>
                           <p>{amountFromScaled(advance?.gastado ?? null, budget.moneda_base, currencies)} de {amountFromScaled(budget.limite, budget.moneda_base, currencies)}</p>
                         </div>
                         <button type="button" className="account-secondary" disabled={busy} onClick={() => void handleDeleteBudget(budget)}>Eliminar</button>
@@ -301,7 +340,7 @@ export default function PresupuestosPage() {
                         </p>
                       ) : (
                         <>
-                          <div className={`budget-progress ${advance?.estado === "Excedido" ? "is-exceeded" : advance?.estado === "CercaDelLimite" ? "is-near" : ""}`} role="progressbar" aria-valuenow={Math.min(percentage, 100)} aria-valuemin={0} aria-valuemax={100} aria-label={`Avance de ${budget.categoria_nombre}`}>
+                          <div className={`budget-progress ${advance?.estado === "Excedido" ? "is-exceeded" : advance?.estado === "CercaDelLimite" ? "is-near" : ""}`} role="progressbar" aria-valuenow={Math.min(percentage, 100)} aria-valuemin={0} aria-valuemax={100} aria-label={`Avance de ${categoryDisplayName(budget.categoria_id, budget.categoria_nombre, categories)}`}>
                             <span style={{ width: `${Math.min(percentage, 100)}%` }} />
                           </div>
                           <div className="budget-card-footer">
@@ -323,7 +362,15 @@ export default function PresupuestosPage() {
           {!loading && dataIsCurrent && view === "report" && (
             <section className="category-report">
               <div className="report-controls">
-                <p>Gastos registrados en el mes, convertidos usando las tasas disponibles en la fecha de cada movimiento.</p>
+                <p>Gastos del rango seleccionado, convertidos con las tasas disponibles en la fecha de cada movimiento.</p>
+                <label>
+                  Desde
+                  <input type="date" value={reportFrom} max={reportTo || undefined} onChange={(event) => setReportFrom(event.target.value)} />
+                </label>
+                <label>
+                  Hasta
+                  <input type="date" value={reportTo} min={reportFrom || undefined} onChange={(event) => setReportTo(event.target.value)} />
+                </label>
                 <label>
                   Cuenta
                   <select value={accountId} onChange={(event) => setAccountId(event.target.value)}>

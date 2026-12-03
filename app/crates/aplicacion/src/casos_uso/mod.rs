@@ -3,6 +3,7 @@ pub mod cambiar_moneda_base;
 pub mod consultar_patrimonio;
 pub mod corregir_movimiento;
 pub mod crear_categoria;
+pub mod gestionar_categorias;
 pub mod crear_moneda;
 pub mod crear_nueva_cuenta;
 pub mod elegir_categoria_grupo;

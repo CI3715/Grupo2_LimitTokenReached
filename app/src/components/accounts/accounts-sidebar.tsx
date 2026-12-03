@@ -3,7 +3,9 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
+import { Moon } from "lucide-react";
 import logo from "@/img/logo-rm-bg.png";
+import { useTheme } from "@/components/theme/theme-provider";
 
 export function AccountsSidebar({
   active = "accounts",
@@ -20,11 +22,13 @@ export function AccountsSidebar({
     | "auth"
     | "profile"
     | "groups"
-    | "backup";
+    | "backup"
+    | "categories";
   sesionActiva?: boolean;
   modoLocal?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const { theme, toggleTheme } = useTheme();
 
   return (
     <>
@@ -63,6 +67,19 @@ export function AccountsSidebar({
             Cuentas Claras<small>finanzas locales</small>
           </span>
         </Link>
+        <button
+          type="button"
+          className="theme-toggle"
+          role="switch"
+          aria-checked={theme === "dark"}
+          aria-label={theme === "dark" ? "Activar modo claro" : "Activar modo oscuro"}
+          onClick={toggleTheme}
+        >
+          <Moon className="theme-toggle-icon" size={20} strokeWidth={2.25} aria-hidden="true" />
+          <span className="theme-switch-track" aria-hidden="true">
+            <span />
+          </span>
+        </button>
         {!sesionActiva && modoLocal && (
           <p className="eyebrow">Modo local · último perfil</p>
         )}
@@ -91,6 +108,14 @@ export function AccountsSidebar({
             onClick={() => setOpen(false)}
           >
             <span aria-hidden="true">▤</span> Presupuestos
+          </Link>
+          <Link
+            href="/categorias/"
+            aria-current={active === "categories" ? "page" : undefined}
+            className={active === "categories" ? "nav-current" : undefined}
+            onClick={() => setOpen(false)}
+          >
+            <span aria-hidden="true">◈</span> Categorías
           </Link>
           <Link
             href="/tasas/"

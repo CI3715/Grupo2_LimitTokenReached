@@ -175,12 +175,8 @@ impl RepositorioMovimientos for RepositorioMovimientosSqlite {
 
         let tx = conn.transaction().map_err(|e| e.to_string())?;
         let perfil_id = crate::bd::exigir_perfil_activo(&tx)?;
-        if !crate::bd::cuenta_pertenece_a_perfil(
-            &tx,
-            &movimiento.cuenta_id.to_string(),
-            &perfil_id,
-        )
-        .map_err(|e| e.to_string())?
+        if !crate::bd::cuenta_pertenece_a_perfil(&tx, &movimiento.cuenta_id.to_string(), &perfil_id)
+            .map_err(|e| e.to_string())?
         {
             return Err("No se encontró una cuenta de tu perfil.".to_string());
         }
@@ -293,12 +289,8 @@ impl RepositorioMovimientos for RepositorioMovimientosSqlite {
 
         let tx = conn.transaction().map_err(|e| e.to_string())?;
         let perfil_id = crate::bd::exigir_perfil_activo(&tx)?;
-        if !crate::bd::cuenta_pertenece_a_perfil(
-            &tx,
-            &ajuste.cuenta_id.to_string(),
-            &perfil_id,
-        )
-        .map_err(|e| e.to_string())?
+        if !crate::bd::cuenta_pertenece_a_perfil(&tx, &ajuste.cuenta_id.to_string(), &perfil_id)
+            .map_err(|e| e.to_string())?
         {
             return Err("No se encontró una cuenta de tu perfil.".to_string());
         }
@@ -516,12 +508,8 @@ impl RepositorioMovimientos for RepositorioMovimientosSqlite {
     fn obtener_historial_de_cuenta(&self, cuenta_id: &Uuid) -> Result<Vec<MovimientoDTO>, String> {
         let conn = self.conexion.lock().map_err(|e| e.to_string())?;
         let perfil_id = crate::bd::exigir_perfil_activo(&conn)?;
-        if !crate::bd::cuenta_pertenece_a_perfil(
-            &conn,
-            &cuenta_id.to_string(),
-            &perfil_id,
-        )
-        .map_err(|e| e.to_string())?
+        if !crate::bd::cuenta_pertenece_a_perfil(&conn, &cuenta_id.to_string(), &perfil_id)
+            .map_err(|e| e.to_string())?
         {
             return Err("No se encontró una cuenta de tu perfil.".to_string());
         }
