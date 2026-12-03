@@ -191,6 +191,13 @@ pub trait RepositorioCategorias: Send + Sync {
         &self,
     ) -> Result<Vec<contrato::categoria::CategoriaDTO>, String>;
 
+    /// Devuelve una categoría visible para el perfil activo, incluso si está
+    /// archivada. Devuelve `None` si no existe o pertenece a otro perfil.
+    fn obtener_dto_por_id(
+        &self,
+        id: &str,
+    ) -> Result<Option<contrato::categoria::CategoriaDTO>, String>;
+
     fn guardar_categoria(
         &self,
         categoria: &Categoria,

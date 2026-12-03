@@ -1,4 +1,5 @@
-use rusqlite::Connection;
+use contrato::categoria::TipoCategoriaDTO;
+use rusqlite::{Connection, params};
 
 use aplicacion::puertos::RepositorioCategorias;
 use dominio::categoria::{Categoria, TipoCategoria};
@@ -42,6 +43,58 @@ fn guarda_categoria_nueva() {
         categorias
             .iter()
             .any(|item| { item.id == categoria.id && item.nombre == "Mascotas" })
+    );
+}
+
+#[test]
+fn obtiene_categoria_archivada_por_id_con_su_padre() {
+    let repositorio = crear_repositorio();
+
+    let padre = Categoria {
+        id: Uuid::from_u128(5100),
+        nombre: "Padre de prueba".to_string(),
+        tipo: TipoCategoria::Gasto,
+    };
+    let hija = Categoria {
+        id: Uuid::from_u128(5101),
+        nombre: "Hija de prueba".to_string(),
+        tipo: TipoCategoria::Gasto,
+    };
+
+    repositorio
+        .guardar_categoria(&padre)
+        .expect("El padre debería guardarse");
+    repositorio
+        .guardar_categoria(&hija)
+        .expect("La hija debería guardarse");
+
+    {
+        let conexion = repositorio.conexion.lock().unwrap();
+        conexion
+            .execute(
+                "UPDATE categoria
+                 SET padre_id = ?1, archivada = 1
+                 WHERE id = ?2",
+                params![padre.id.to_string(), hija.id.to_string()],
+            )
+            .expect("La categoría debería actualizarse");
+    }
+
+    let dto = repositorio
+        .obtener_dto_por_id(&hija.id.to_string())
+        .expect("La consulta debería funcionar")
+        .expect("La categoría debería existir");
+
+    assert_eq!(dto.nombre, "Hija de prueba");
+    assert_eq!(dto.tipo, TipoCategoriaDTO::Gasto);
+    assert_eq!(dto.padre_id, Some(padre.id.to_string()));
+    assert!(dto.archivada);
+
+    assert!(
+        repositorio
+            .obtener_dto_por_id(&Uuid::from_u128(9999).to_string())
+            .expect("La consulta debería funcionar")
+            .is_none()
     );
 }
 

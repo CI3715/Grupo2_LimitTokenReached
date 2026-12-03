@@ -1,7 +1,7 @@
 use std::sync::Mutex;
 
 use chrono::Utc;
-use rusqlite::{Connection, params};
+use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::json;
 use uuid::Uuid;
 
@@ -42,6 +42,14 @@ fn tipo_a_dto(tipo: TipoCategoria) -> TipoCategoriaDTO {
     match tipo {
         TipoCategoria::Gasto => TipoCategoriaDTO::Gasto,
         TipoCategoria::Ingreso => TipoCategoriaDTO::Ingreso,
+    }
+}
+
+fn tipo_dto_desde_texto(valor: &str) -> Result<TipoCategoriaDTO, String> {
+    match valor {
+        "Gasto" => Ok(TipoCategoriaDTO::Gasto),
+        "Ingreso" => Ok(TipoCategoriaDTO::Ingreso),
+        otro => Err(format!("Tipo de categoría inválido: {otro}")),
     }
 }
 
@@ -96,6 +104,47 @@ impl RepositorioCategorias for RepositorioCategoriasSqlite {
 
     fn listar_dtos_incluyendo_archivadas(&self) -> Result<Vec<CategoriaDTO>, String> {
         self.listar_dtos_filtrados(true)
+    }
+
+    fn obtener_dto_por_id(&self, id: &str) -> Result<Option<CategoriaDTO>, String> {
+        let conexion = self.conexion.lock().map_err(|e| e.to_string())?;
+        let perfil_id = bd::exigir_perfil_activo(&conexion)?;
+        let fila = conexion
+            .query_row(
+                "
+                SELECT c.id, c.nombre, c.tipo, c.padre_id, c.archivada, c.creada_en
+                FROM categoria c
+                LEFT JOIN categoria_propietario cp ON cp.categoria_id = c.id
+                WHERE c.id = ?1
+                  AND (cp.perfil_id IS NULL OR cp.perfil_id = ?2)
+                ",
+                params![id, perfil_id],
+                |fila| {
+                    Ok((
+                        fila.get::<_, String>(0)?,
+                        fila.get::<_, String>(1)?,
+                        fila.get::<_, String>(2)?,
+                        fila.get::<_, Option<String>>(3)?,
+                        fila.get::<_, i64>(4)? != 0,
+                        fila.get::<_, String>(5)?,
+                    ))
+                },
+            )
+            .optional()
+            .map_err(|e| e.to_string())?;
+
+        let Some((id, nombre, tipo, padre_id, archivada, creada_en)) = fila else {
+            return Ok(None);
+        };
+
+        Ok(Some(CategoriaDTO {
+            id,
+            nombre,
+            tipo: tipo_dto_desde_texto(&tipo)?,
+            padre_id,
+            archivada,
+            creada_en,
+        }))
     }
 
     fn guardar_categoria(&self, categoria: &Categoria) -> Result<CategoriaDTO, String> {
