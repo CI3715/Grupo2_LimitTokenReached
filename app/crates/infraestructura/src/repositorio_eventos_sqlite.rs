@@ -142,7 +142,7 @@ impl RepositorioEventosSqlite {
 
     /// Reconstruye las tablas de proyección recorriendo todos los eventos
     /// en orden determinista `(registrado_en, dispositivo, id)` dentro de la transacción.
-    fn reconstruir_en_tx(tx: &Transaction<'_>) -> Result<(), String> {
+    pub(crate) fn reconstruir_en_tx(tx: &Transaction<'_>) -> Result<(), String> {
         let eventos = Self::leer_eventos_ordenados_tx(tx)?;
 
         // `cuenta_por_grupo` es configuración del usuario y referencia `cuenta`.

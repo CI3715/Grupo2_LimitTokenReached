@@ -1,5 +1,6 @@
 use super::sesion::{borrar_token, guardar_token, leer_token};
-use aplicacion::puertos::RepositorioSincronizacion;
+use aplicacion::puertos::{RepositorioPreferencias, RepositorioSincronizacion};
+use contrato::cuenta::CuentaDTO;
 use infraestructura::{
     ClienteAutenticacionHttp, InicioSesionHttp, RegistroUsuarioHttp, RepositorioPerfilesSqlite,
     UsuarioHttp,
@@ -9,6 +10,22 @@ use tauri::{AppHandle, State};
 fn cliente_auth() -> ClienteAutenticacionHttp {
     let url = option_env!("SERVER_HOST_IP").unwrap_or("http://localhost:8000");
     ClienteAutenticacionHttp::new(url)
+}
+
+fn es_error_de_red(status: Option<u16>) -> bool {
+    status.is_none()
+}
+
+fn iniciar_sesion_local(
+    repo_perfiles: &RepositorioPerfilesSqlite,
+    repo_preferencias: &dyn RepositorioPreferencias,
+    correo: &str,
+    contrasena: &str,
+    persistir_sesion: bool,
+) -> Result<UsuarioHttp, String> {
+    let usuario = repo_perfiles.autenticar_local(correo, contrasena)?;
+    repo_preferencias.guardar_persistir_sesion(persistir_sesion)?;
+    Ok(usuario)
 }
 
 #[tauri::command(rename_all = "snake_case")]
@@ -34,28 +51,62 @@ pub async fn registrar_usuario(
 pub async fn iniciar_sesion(
     app: AppHandle,
     repo_sincronizacion: State<'_, Box<dyn RepositorioSincronizacion>>,
+    repo_preferencias: State<'_, Box<dyn RepositorioPreferencias>>,
     repo_perfiles: State<'_, RepositorioPerfilesSqlite>,
     correo: String,
     contrasena: String,
+    persistir_sesion: bool,
 ) -> Result<UsuarioHttp, String> {
     let cliente = cliente_auth();
-    let sesion = cliente
-        .iniciar_sesion(&InicioSesionHttp { correo, contrasena })
+    let sesion = match cliente
+        .iniciar_sesion(&InicioSesionHttp {
+            correo: correo.clone(),
+            contrasena: contrasena.clone(),
+        })
         .await
-        .map_err(|error| error.mensaje_ui())?;
+    {
+        Ok(sesion) => sesion,
+        Err(error) if es_error_de_red(error.status().map(|status| status.as_u16())) => {
+            // Sin conexión solo se admite un inicio de sesión previo en este
+            // dispositivo. El token anterior no sirve para otro perfil.
+            borrar_token(&app)?;
+            return iniciar_sesion_local(
+                repo_perfiles.inner(),
+                repo_preferencias.inner().as_ref(),
+                &correo,
+                &contrasena,
+                persistir_sesion,
+            );
+        }
+        Err(error) => return Err(error.mensaje_ui()),
+    };
 
     guardar_token(&app, &sesion.token)?;
     match cliente.obtener_perfil(&sesion.token).await {
         Ok(usuario) => {
-            if let Err(error) = repo_perfiles.activar_usuario(&usuario.id) {
+            if let Err(error) = repo_perfiles.guardar_sesion(&usuario, &contrasena) {
                 borrar_token(&app)?;
                 return Err(error);
             }
+            repo_preferencias
+                .inner()
+                .as_ref()
+                .guardar_persistir_sesion(persistir_sesion)?;
             repo_sincronizacion
                 .inner()
                 .as_ref()
                 .guardar_sesion_vencida(false)?;
             Ok(usuario)
+        }
+        Err(error) if es_error_de_red(error.status().map(|status| status.as_u16())) => {
+            borrar_token(&app)?;
+            iniciar_sesion_local(
+                repo_perfiles.inner(),
+                repo_preferencias.inner().as_ref(),
+                &correo,
+                &contrasena,
+                persistir_sesion,
+            )
         }
         Err(error) if error.status().is_some_and(|s| s.as_u16() == 401) => {
             borrar_token(&app)?;
@@ -74,19 +125,25 @@ pub async fn obtener_perfil(
     repo_perfiles: State<'_, RepositorioPerfilesSqlite>,
 ) -> Result<UsuarioHttp, String> {
     let Some(token) = leer_token(&app)? else {
-        return Err("No hay una sesión iniciada.".to_string());
+        return repo_perfiles
+            .perfil_local_autenticado()?
+            .ok_or_else(|| "No hay una sesión iniciada.".to_string());
     };
 
     match cliente_auth().obtener_perfil(&token).await {
         Ok(usuario) => {
-            if let Err(error) = repo_perfiles.activar_usuario(&usuario.id) {
-                return Err(error);
-            }
+            repo_perfiles.sincronizar_perfil(&usuario)?;
             Ok(usuario)
         }
         Err(error) if error.status().is_some_and(|s| s.as_u16() == 401) => {
             borrar_token(&app)?;
+            repo_perfiles.cerrar_sesion_local()?;
             Err("Tu sesión venció, inicia sesión de nuevo.".to_string())
+        }
+        Err(error) if es_error_de_red(error.status().map(|status| status.as_u16())) => {
+            repo_perfiles
+                .perfil_local_autenticado()?
+                .ok_or_else(|| error.mensaje_ui())
         }
         Err(error) => Err(error.mensaje_ui()),
     }
@@ -97,6 +154,56 @@ pub fn obtener_perfil_local(
     repo_perfiles: State<'_, RepositorioPerfilesSqlite>,
 ) -> Result<Option<String>, String> {
     repo_perfiles.obtener_perfil_activo()
+}
+
+#[tauri::command]
+pub fn obtener_persistir_sesion(
+    repo_preferencias: State<'_, Box<dyn RepositorioPreferencias>>,
+) -> Result<bool, String> {
+    repo_preferencias
+        .inner()
+        .as_ref()
+        .obtener_persistir_sesion()
+}
+
+#[tauri::command(rename_all = "snake_case")]
+pub fn guardar_persistir_sesion(
+    persistir_sesion: bool,
+    repo_preferencias: State<'_, Box<dyn RepositorioPreferencias>>,
+) -> Result<(), String> {
+    repo_preferencias
+        .inner()
+        .as_ref()
+        .guardar_persistir_sesion(persistir_sesion)
+}
+
+#[tauri::command]
+pub fn listar_cuentas_default(
+    repo_perfiles: State<'_, RepositorioPerfilesSqlite>,
+) -> Result<Vec<CuentaDTO>, String> {
+    repo_perfiles.listar_cuentas_default()
+}
+
+#[tauri::command]
+pub fn hay_cuentas_default_pendientes(
+    repo_perfiles: State<'_, RepositorioPerfilesSqlite>,
+) -> Result<bool, String> {
+    repo_perfiles.hay_cuentas_default_pendientes()
+}
+
+#[tauri::command]
+pub fn omitir_cuentas_default(
+    repo_perfiles: State<'_, RepositorioPerfilesSqlite>,
+) -> Result<(), String> {
+    repo_perfiles.omitir_cuentas_default()
+}
+
+#[tauri::command(rename_all = "snake_case")]
+pub fn adoptar_cuentas_default(
+    cuenta_ids: Vec<String>,
+    repo_perfiles: State<'_, RepositorioPerfilesSqlite>,
+) -> Result<(), String> {
+    repo_perfiles.adoptar_cuentas_default(&cuenta_ids)
 }
 
 #[tauri::command]
@@ -117,6 +224,20 @@ pub fn resolver_datos_heredados(
 #[tauri::command]
 pub fn cerrar_sesion(
     app: AppHandle,
+    repo_perfiles: State<'_, RepositorioPerfilesSqlite>,
 ) -> Result<(), String> {
+    repo_perfiles.cerrar_sesion_local()?;
     borrar_token(&app)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::es_error_de_red;
+
+    #[test]
+    fn un_401_no_habilita_el_fallback_de_credenciales_locales() {
+        assert!(es_error_de_red(None));
+        assert!(!es_error_de_red(Some(401)));
+        assert!(!es_error_de_red(Some(400)));
+    }
 }
