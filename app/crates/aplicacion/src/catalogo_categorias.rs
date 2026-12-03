@@ -60,6 +60,31 @@ impl CatalogoCategorias {
 
         Some(categoria)
     }
+
+    /// Busca una subcategoría activa por el nombre que usa el diccionario de
+    /// fábrica. Si hay varias con el mismo nombre, elige la de menor `id`
+    /// para que el resultado sea determinista.
+    pub fn subcategoria_por_nombre(&self, padre_id: &str, nombre: &str) -> Option<&CategoriaDTO> {
+        self.por_id
+            .values()
+            .filter(|categoria| categoria.padre_id.as_deref() == Some(padre_id))
+            .filter(|categoria| categoria.nombre.eq_ignore_ascii_case(nombre))
+            .min_by(|izquierda, derecha| izquierda.id.cmp(&derecha.id))
+            .filter(|categoria| self.esta_disponible_para_gasto(&categoria.id))
+    }
+
+    /// Nombre para mostrar en la interfaz, incluyendo el padre cuando existe
+    /// (por ejemplo, `Alimentación › Mercado`).
+    pub fn nombre_completo(&self, categoria_id: &str) -> Option<String> {
+        let categoria = self.por_id.get(categoria_id)?;
+        match categoria.padre_id.as_deref() {
+            Some(padre_id) => {
+                let padre = self.por_id.get(padre_id)?;
+                Some(format!("{} › {}", padre.nombre, categoria.nombre))
+            }
+            None => Some(categoria.nombre.clone()),
+        }
+    }
 }
 
 #[cfg(test)]
@@ -160,5 +185,85 @@ mod tests {
         let catalogo = catalogo(vec![categoria(1, None, false)]);
 
         assert!(!catalogo.esta_disponible_para_gasto("999"));
+    }
+
+    #[test]
+    fn construye_el_nombre_completo_con_el_padre() {
+        let mut padre = categoria(1, None, false);
+        padre.nombre = "Alimentación".to_string();
+        let mut hija = categoria(2, Some(1), false);
+        hija.nombre = "Mercado".to_string();
+        let catalogo = catalogo(vec![padre, hija]);
+
+        assert_eq!(
+            catalogo.nombre_completo("1").as_deref(),
+            Some("Alimentación")
+        );
+        assert_eq!(
+            catalogo.nombre_completo("2").as_deref(),
+            Some("Alimentación › Mercado")
+        );
+        assert_eq!(catalogo.nombre_completo("999"), None);
+    }
+
+    #[test]
+    fn busca_subcategorias_activas_por_nombre() {
+        let mut padre = categoria(1, None, false);
+        padre.nombre = "Alimentación".to_string();
+        let mut hija = categoria(2, Some(1), false);
+        hija.nombre = "Mercado".to_string();
+        let catalogo = catalogo(vec![padre, hija]);
+
+        assert_eq!(
+            catalogo
+                .subcategoria_por_nombre("1", "mercado")
+                .map(|categoria| categoria.id.as_str()),
+            Some("2")
+        );
+        assert_eq!(catalogo.subcategoria_por_nombre("1", "Gasolina"), None);
+    }
+
+    #[test]
+    fn ignora_subcategorias_archivadas_o_con_padre_archivado() {
+        let mut padre = categoria(1, None, false);
+        padre.nombre = "Alimentación".to_string();
+        let mut hija = categoria(2, Some(1), false);
+        hija.nombre = "Mercado".to_string();
+        hija.archivada = true;
+        let catalogo_con_hija_archivada = catalogo(vec![padre, hija]);
+
+        assert_eq!(
+            catalogo_con_hija_archivada.subcategoria_por_nombre("1", "Mercado"),
+            None
+        );
+
+        let mut padre_archivado = categoria(1, None, true);
+        padre_archivado.nombre = "Alimentación".to_string();
+        let mut hija_activa = categoria(2, Some(1), false);
+        hija_activa.nombre = "Mercado".to_string();
+        let catalogo_padre_archivado = catalogo(vec![padre_archivado, hija_activa]);
+
+        assert_eq!(
+            catalogo_padre_archivado.subcategoria_por_nombre("1", "Mercado"),
+            None
+        );
+    }
+
+    #[test]
+    fn elige_de_forma_determinista_entre_subcategorias_homonimas() {
+        let mut padre = categoria(1, None, false);
+        padre.nombre = "Alimentación".to_string();
+        let mut primera = categoria(20, Some(1), false);
+        primera.nombre = "Mercado".to_string();
+        let mut segunda = categoria(10, Some(1), false);
+        segunda.nombre = "Mercado".to_string();
+        let catalogo = catalogo(vec![padre, primera, segunda]);
+
+        assert_eq!(
+            catalogo
+                .subcategoria_por_nombre("1", "Mercado")
+                .map(|categoria| categoria.id.as_str()),
+            Some("10")
+        );
     }
 }
