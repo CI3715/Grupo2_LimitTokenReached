@@ -1,10 +1,6 @@
-use aplicacion::{
-    catalogo_categorias::CatalogoCategorias,
-    motor_sugerencias::MotorSugerencias,
-    puertos::{
-        Reloj, RepositorioCategorias, RepositorioCuentas, RepositorioMonedas,
-        RepositorioMovimientos,
-    },
+use aplicacion::puertos::{
+    Reloj, RepositorioCategorias, RepositorioCuentas, RepositorioMonedas,
+    RepositorioMovimientos, RepositorioSincronizacion,
 };
 use contrato::{
     error_validacion::ErrorValidacionDTO,
@@ -13,21 +9,21 @@ use contrato::{
 };
 use tauri::State;
 
-#[tauri::command]
+#[tauri::command(rename_all = "snake_case")]
 pub fn sugerir_categoria(
     texto: String,
+    grupo_id: Option<String>,
     repo_movimientos: State<'_, Box<dyn RepositorioMovimientos>>,
     repo_categorias: State<'_, Box<dyn RepositorioCategorias>>,
+    repo_sincronizacion: State<'_, Box<dyn RepositorioSincronizacion>>,
 ) -> Result<SugerenciaCategoriaDTO, String> {
-    let categorias = repo_categorias
-        .inner()
-        .listar_dtos_incluyendo_archivadas()?;
-    let catalogo = CatalogoCategorias::nuevo(categorias);
-    let historial = repo_movimientos
-        .inner()
-        .obtener_historial_para_sugerencias()?;
-
-    Ok(MotorSugerencias::nuevo(&catalogo, &historial).sugerir(&texto))
+    aplicacion::casos_uso::sugerir_categoria::ejecutar(
+        &texto,
+        grupo_id.as_deref(),
+        repo_movimientos.inner().as_ref(),
+        repo_categorias.inner().as_ref(),
+        repo_sincronizacion.inner().as_ref(),
+    )
 }
 
 /// Comando Tauri para registrar un nuevo movimiento (ingreso o gasto).

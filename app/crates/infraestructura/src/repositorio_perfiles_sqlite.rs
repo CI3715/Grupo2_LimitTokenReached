@@ -680,6 +680,26 @@ impl RepositorioPerfilesSqlite {
         for categoria_id in &categorias_movidas {
             transaccion
                 .execute(
+                    "INSERT OR IGNORE INTO categoria_por_grupo
+                     (perfil_id, grupo_id, categoria_id, actualizada_en)
+                     SELECT ?1, grupo_id, categoria_id, actualizada_en
+                     FROM categoria_por_grupo
+                     WHERE perfil_id = ?2 AND categoria_id = ?3",
+                    params![perfil_id, PERFIL_LEGADO_ID, categoria_id],
+                )
+                .map_err(|e| e.to_string())?;
+            transaccion
+                .execute(
+                    "DELETE FROM categoria_por_grupo
+                     WHERE perfil_id = ?1 AND categoria_id = ?2",
+                    params![PERFIL_LEGADO_ID, categoria_id],
+                )
+                .map_err(|e| e.to_string())?;
+        }
+
+        for categoria_id in &categorias_movidas {
+            transaccion
+                .execute(
                     "UPDATE categoria_propietario
                      SET perfil_id = ?1
                      WHERE categoria_id = ?2 AND perfil_id = ?3",
@@ -793,6 +813,21 @@ impl RepositorioPerfilesSqlite {
             transaccion
                 .execute(
                     "DELETE FROM cuenta_por_grupo WHERE perfil_id = ?1",
+                    [PERFIL_LEGADO_ID],
+                )
+                .map_err(|e| e.to_string())?;
+            transaccion
+                .execute(
+                    "INSERT OR IGNORE INTO categoria_por_grupo
+                     (perfil_id, grupo_id, categoria_id, actualizada_en)
+                     SELECT ?1, grupo_id, categoria_id, actualizada_en
+                     FROM categoria_por_grupo WHERE perfil_id = ?2",
+                    params![perfil_id, PERFIL_LEGADO_ID],
+                )
+                .map_err(|e| e.to_string())?;
+            transaccion
+                .execute(
+                    "DELETE FROM categoria_por_grupo WHERE perfil_id = ?1",
                     [PERFIL_LEGADO_ID],
                 )
                 .map_err(|e| e.to_string())?;

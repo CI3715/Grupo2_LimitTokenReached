@@ -3,7 +3,8 @@
 //! No accede a red ni a disco: recibe el catálogo ya cargado y el historial de
 //! movimientos del perfil activo. El orden de resolución es el de la sección
 //! 2.4: coincidencia exacta en el historial, palabras significativas en
-//! común, diccionario de fábrica y, si nada coincide, sin sugerencia.
+//! común, diccionario de fábrica, categoría por defecto del grupo y, si nada
+//! coincide, sin sugerencia.
 
 use contrato::categoria::CategoriaDTO;
 use contrato::sugerencia::SugerenciaCategoriaDTO;
@@ -13,6 +14,7 @@ use crate::catalogo_categorias::CatalogoCategorias;
 pub const MOTIVO_COINCIDENCIA_EXACTA: &str = "coincidencia exacta";
 pub const MOTIVO_PALABRA_EN_COMUN: &str = "palabra en común";
 pub const MOTIVO_DICCIONARIO: &str = "diccionario";
+pub const MOTIVO_CATEGORIA_GRUPO: &str = "categoría predeterminada del grupo";
 pub const MOTIVO_SIN_SUGERENCIA: &str = "sin sugerencia";
 
 // Identificadores de fábrica de las categorías raíz de gasto.
@@ -55,6 +57,26 @@ impl<'a> MotorSugerencias<'a> {
     }
 
     pub fn sugerir(&self, texto: &str) -> SugerenciaCategoriaDTO {
+        self.sugerir_con_categoria_grupo(texto, None)
+    }
+
+    pub fn sugerir_con_categoria_grupo(
+        &self,
+        texto: &str,
+        categoria_grupo_id: Option<&str>,
+    ) -> SugerenciaCategoriaDTO {
+        let sugerencia = self.sugerir_por_texto(texto);
+        if sugerencia.categoria_id.is_some() {
+            return sugerencia;
+        }
+
+        categoria_grupo_id
+            .and_then(|id| self.catalogo.obtener_disponible_para_gasto(id))
+            .map(|categoria| self.dto(categoria, MOTIVO_CATEGORIA_GRUPO))
+            .unwrap_or(sugerencia)
+    }
+
+    fn sugerir_por_texto(&self, texto: &str) -> SugerenciaCategoriaDTO {
         let consulta = normalizar(texto);
         if consulta.is_empty() {
             return sin_sugerencia();
@@ -368,9 +390,9 @@ mod tests {
     use contrato::categoria::{CategoriaDTO, TipoCategoriaDTO};
 
     use super::{
-        MOTIVO_COINCIDENCIA_EXACTA, MOTIVO_DICCIONARIO, MOTIVO_PALABRA_EN_COMUN,
-        MOTIVO_SIN_SUGERENCIA, MotorSugerencias, MovimientoHistorial, normalizar,
-        palabras_significativas,
+        MOTIVO_CATEGORIA_GRUPO, MOTIVO_COINCIDENCIA_EXACTA, MOTIVO_DICCIONARIO,
+        MOTIVO_PALABRA_EN_COMUN, MOTIVO_SIN_SUGERENCIA, MotorSugerencias,
+        MovimientoHistorial, normalizar, palabras_significativas,
     };
     use crate::catalogo_categorias::CatalogoCategorias;
 
@@ -454,6 +476,48 @@ mod tests {
 
         assert_eq!(sugerencia.categoria_id.as_deref(), Some(SALUD));
         assert_eq!(sugerencia.categoria_nombre.as_deref(), Some("Salud"));
+        assert_eq!(sugerencia.motivo, MOTIVO_COINCIDENCIA_EXACTA);
+    }
+
+    #[test]
+    fn usa_la_categoria_del_grupo_solo_si_no_hay_coincidencia_por_texto() {
+        let catalogo = catalogo_fabrica();
+        let motor = MotorSugerencias::nuevo(&catalogo, &[]);
+
+        let sugerencia =
+            motor.sugerir_con_categoria_grupo("texto sin coincidencias", Some(MERCADO));
+
+        assert_eq!(sugerencia.categoria_id.as_deref(), Some(MERCADO));
+        assert_eq!(
+            sugerencia.categoria_nombre.as_deref(),
+            Some("Alimentación › Mercado")
+        );
+        assert_eq!(sugerencia.motivo, MOTIVO_CATEGORIA_GRUPO);
+    }
+
+    #[test]
+    fn no_sugiere_la_categoria_del_grupo_si_ella_o_su_padre_esta_archivado() {
+        let catalogo = CatalogoCategorias::nuevo(vec![
+            categoria(ALIMENTACION, "Alimentación", None, true),
+            categoria(MERCADO, "Mercado", Some(ALIMENTACION), false),
+        ]);
+        let motor = MotorSugerencias::nuevo(&catalogo, &[]);
+
+        let sugerencia = motor.sugerir_con_categoria_grupo("sin coincidencias", Some(MERCADO));
+
+        assert_eq!(sugerencia.categoria_id, None);
+        assert_eq!(sugerencia.motivo, MOTIVO_SIN_SUGERENCIA);
+    }
+
+    #[test]
+    fn la_coincidencia_por_texto_prevalece_sobre_la_categoria_del_grupo() {
+        let catalogo = catalogo_fabrica();
+        let historial = [movimiento(SALUD, "farmacia", "2026-01-01", 1)];
+        let motor = MotorSugerencias::nuevo(&catalogo, &historial);
+
+        let sugerencia = motor.sugerir_con_categoria_grupo("farmacia", Some(MERCADO));
+
+        assert_eq!(sugerencia.categoria_id.as_deref(), Some(SALUD));
         assert_eq!(sugerencia.motivo, MOTIVO_COINCIDENCIA_EXACTA);
     }
 

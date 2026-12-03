@@ -313,6 +313,74 @@ fn adoptar_una_cuenta_resuelve_el_conflicto_de_seleccion_de_grupo() {
 }
 
 #[test]
+fn adopcion_transfiere_preferencias_de_categoria_solo_para_categorias_adoptadas() {
+    let (uri, conexion) = base_de_pruebas();
+    let cuentas = RepositorioCuentasSqlite::new(abrir_compartida(&uri));
+    let categorias = RepositorioCategoriasSqlite::new(abrir_compartida(&uri));
+    let movimientos = RepositorioMovimientosSqlite::new(abrir_compartida(&uri));
+    let cuenta = crear_cuenta(&cuentas, "Cuenta legado");
+    let categoria_adoptada = crear_categoria(&categorias, "Categoría adoptada");
+    let categoria_no_adoptada = crear_categoria(&categorias, "Categoría conservada");
+    crear_movimiento(&movimientos, &cuenta.id, &categoria_adoptada);
+
+    let perfiles = RepositorioPerfilesSqlite::new(abrir_compartida(&uri));
+    let perfil = perfiles.activar_usuario("auth-ana").unwrap();
+    let categoria_del_perfil = crear_categoria(&categorias, "Categoría de Ana");
+
+    let insertar = |perfil_id: &str, grupo_id: &str, categoria_id: &str| {
+        conexion
+            .execute(
+                "INSERT INTO categoria_por_grupo
+                 (perfil_id, grupo_id, categoria_id, actualizada_en)
+                 VALUES (?1, ?2, ?3, '2026-12-01T00:00:00Z')",
+                params![perfil_id, grupo_id, categoria_id],
+            )
+            .unwrap();
+    };
+    insertar(bd::PERFIL_LEGADO_ID, "grupo-adoptado", &categoria_adoptada);
+    insertar(bd::PERFIL_LEGADO_ID, "grupo-conflicto", &categoria_adoptada);
+    insertar(bd::PERFIL_LEGADO_ID, "grupo-conservado", &categoria_no_adoptada);
+    insertar(&perfil, "grupo-conflicto", &categoria_del_perfil);
+
+    perfiles.adoptar_cuentas_default(&[cuenta.id]).unwrap();
+
+    let preferencias: Vec<(String, String, String)> = {
+        let mut consulta = conexion
+            .prepare(
+                "SELECT perfil_id, grupo_id, categoria_id
+                 FROM categoria_por_grupo
+                 ORDER BY perfil_id, grupo_id",
+            )
+            .unwrap();
+        consulta
+            .query_map([], |fila| Ok((fila.get(0)?, fila.get(1)?, fila.get(2)?)))
+            .unwrap()
+            .map(|fila| fila.unwrap())
+            .collect()
+    };
+    assert_eq!(
+        preferencias,
+        vec![
+            (
+                perfil.clone(),
+                "grupo-adoptado".to_string(),
+                categoria_adoptada,
+            ),
+            (
+                perfil,
+                "grupo-conflicto".to_string(),
+                categoria_del_perfil,
+            ),
+            (
+                bd::PERFIL_LEGADO_ID.to_string(),
+                "grupo-conservado".to_string(),
+                categoria_no_adoptada,
+            ),
+        ]
+    );
+}
+
+#[test]
 fn adopcion_es_atomica_si_una_de_las_cuentas_no_es_default() {
     let (uri, conexion) = base_de_pruebas();
     let cuentas = RepositorioCuentasSqlite::new(abrir_compartida(&uri));
