@@ -755,16 +755,18 @@ impl RepositorioMovimientos for RepositorioMovimientosSqlite {
         &self,
     ) -> Result<Vec<contrato::ParteGrupoPendienteDTO>, String> {
         let conn = self.conexion.lock().map_err(|e| e.to_string())?;
+        let perfil_id = crate::bd::exigir_perfil_activo(&conn)?;
         let mut stmt = conn
             .prepare(
                 "SELECT id_evento, grupo_id, gasto_id, concepto, fecha, moneda,
                         monto_parte, incluye_redondeo, posicion_cursor
                  FROM partes_grupo_pendientes
+                 WHERE perfil_id = ?1
                  ORDER BY posicion_cursor ASC",
             )
             .map_err(|e| e.to_string())?;
         let filas = stmt
-            .query_map([], |row| {
+            .query_map([perfil_id], |row| {
                 let monto_parte_raw: i64 = row.get(6)?;
                 Ok(contrato::ParteGrupoPendienteDTO {
                     id_evento: row.get(0)?,
@@ -797,9 +799,11 @@ impl RepositorioMovimientos for RepositorioMovimientosSqlite {
 
     fn eliminar_parte_grupo_pendiente(&self, id_evento: &str) -> Result<(), String> {
         let conn = self.conexion.lock().map_err(|e| e.to_string())?;
+        let perfil_id = crate::bd::exigir_perfil_activo(&conn)?;
         conn.execute(
-            "DELETE FROM partes_grupo_pendientes WHERE id_evento = ?1",
-            params![id_evento],
+            "DELETE FROM partes_grupo_pendientes
+             WHERE id_evento = ?1 AND perfil_id = ?2",
+            params![id_evento, perfil_id],
         )
         .map_err(|e| e.to_string())?;
         Ok(())

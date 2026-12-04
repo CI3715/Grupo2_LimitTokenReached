@@ -101,6 +101,9 @@ export function useGroupSync(grupoId: string | null, moneda: string) {
       );
       setSeleccion(cuentaId);
       setSeleccionProfileId(usuarioId);
+      if (!sincronizando) {
+        await sincronizar();
+      }
       return true;
     } catch (cause: unknown) {
       console.error("No se pudo vincular la cuenta al grupo.", cause);

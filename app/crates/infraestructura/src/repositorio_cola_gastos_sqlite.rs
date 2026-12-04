@@ -19,23 +19,26 @@ impl RepositorioColaGastosSqlite {
 impl RepositorioColaGastos for RepositorioColaGastosSqlite {
     fn guardar_pendiente(&self, operacion: &OperacionGastoOfflineDTO) -> Result<(), String> {
         let conn = self.conexion.lock().map_err(|error| error.to_string())?;
+        let perfil_id = crate::bd::exigir_perfil_activo(&conn)?;
         let datos_json =
             serde_json::to_string(&operacion.datos).map_err(|error| error.to_string())?;
         let siguiente_orden: i64 = conn
             .query_row(
-                "SELECT COALESCE(MAX(orden), 0) + 1 FROM cola_gastos_grupo",
-                [],
+                "SELECT COALESCE(MAX(orden), 0) + 1
+                 FROM cola_gastos_grupo WHERE perfil_id = ?1",
+                [&perfil_id],
                 |row| row.get(0),
             )
             .map_err(|error| error.to_string())?;
 
         conn.execute(
             "INSERT INTO cola_gastos_grupo
-             (idempotency_key, grupo_id, moneda, datos_json, estado, motivo, orden, creado_en)
-             VALUES (?1, ?2, ?3, ?4, 'pendiente', NULL, ?5, CURRENT_TIMESTAMP)
+             (idempotency_key, perfil_id, grupo_id, moneda, datos_json, estado, motivo, orden, creado_en)
+             VALUES (?1, ?2, ?3, ?4, ?5, 'pendiente', NULL, ?6, CURRENT_TIMESTAMP)
              ON CONFLICT(idempotency_key) DO NOTHING",
             params![
                 operacion.idempotency_key,
+                perfil_id,
                 operacion.grupo_id,
                 operacion.moneda,
                 datos_json,
@@ -48,17 +51,18 @@ impl RepositorioColaGastos for RepositorioColaGastosSqlite {
 
     fn listar_en_orden(&self) -> Result<Vec<OperacionGastoOfflineDTO>, String> {
         let conn = self.conexion.lock().map_err(|error| error.to_string())?;
+        let perfil_id = crate::bd::exigir_perfil_activo(&conn)?;
         let mut statement = conn
             .prepare(
                 "SELECT idempotency_key, grupo_id, moneda, datos_json
                  FROM cola_gastos_grupo
-                 WHERE estado = 'pendiente'
+                 WHERE perfil_id = ?1 AND estado = 'pendiente'
                  ORDER BY orden ASC",
             )
             .map_err(|error| error.to_string())?;
 
         let filas = statement
-            .query_map([], |row| {
+            .query_map([perfil_id], |row| {
                 Ok((
                     row.get::<_, String>(0)?,
                     row.get::<_, String>(1)?,
@@ -85,16 +89,18 @@ impl RepositorioColaGastos for RepositorioColaGastosSqlite {
 
     fn listar_estados_en_orden(&self) -> Result<Vec<GastoColaDTO>, String> {
         let conn = self.conexion.lock().map_err(|error| error.to_string())?;
+        let perfil_id = crate::bd::exigir_perfil_activo(&conn)?;
         let mut statement = conn
             .prepare(
                 "SELECT idempotency_key, grupo_id, moneda, datos_json, estado, motivo, orden
                  FROM cola_gastos_grupo
+                 WHERE perfil_id = ?1
                  ORDER BY orden ASC",
             )
             .map_err(|error| error.to_string())?;
 
         let filas = statement
-            .query_map([], |row| {
+            .query_map([perfil_id], |row| {
                 Ok((
                     row.get::<_, String>(0)?,
                     row.get::<_, String>(1)?,
@@ -129,11 +135,12 @@ impl RepositorioColaGastos for RepositorioColaGastosSqlite {
 
     fn marcar_rechazada(&self, idempotency_key: &str, motivo: &str) -> Result<(), String> {
         let conn = self.conexion.lock().map_err(|error| error.to_string())?;
+        let perfil_id = crate::bd::exigir_perfil_activo(&conn)?;
         conn.execute(
             "UPDATE cola_gastos_grupo
              SET estado = 'rechazado', motivo = ?2
-             WHERE idempotency_key = ?1",
-            params![idempotency_key, motivo],
+             WHERE idempotency_key = ?1 AND perfil_id = ?3",
+            params![idempotency_key, motivo, perfil_id],
         )
         .map_err(|error| error.to_string())?;
         Ok(())
@@ -141,9 +148,11 @@ impl RepositorioColaGastos for RepositorioColaGastosSqlite {
 
     fn eliminar(&self, idempotency_key: &str) -> Result<(), String> {
         let conn = self.conexion.lock().map_err(|error| error.to_string())?;
+        let perfil_id = crate::bd::exigir_perfil_activo(&conn)?;
         conn.execute(
-            "DELETE FROM cola_gastos_grupo WHERE idempotency_key = ?1",
-            params![idempotency_key],
+            "DELETE FROM cola_gastos_grupo
+             WHERE idempotency_key = ?1 AND perfil_id = ?2",
+            params![idempotency_key, perfil_id],
         )
         .map_err(|error| error.to_string())?;
         Ok(())
