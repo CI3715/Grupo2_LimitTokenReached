@@ -32,6 +32,11 @@ fn registrado_en_servidor(fecha: &str) -> String {
     }
 }
 
+fn clave_meta_por_perfil(conexion: &Connection, clave: &str) -> Result<String, String> {
+    let perfil_id = crate::bd::exigir_perfil_activo(conexion)?;
+    Ok(format!("{clave}:{perfil_id}"))
+}
+
 pub struct RepositorioSincronizacionSqlite {
     conexion: Mutex<Connection>,
 }
@@ -47,10 +52,11 @@ impl RepositorioSincronizacionSqlite {
 impl RepositorioSincronizacion for RepositorioSincronizacionSqlite {
     fn obtener_cursor(&self) -> Result<u64, String> {
         let conn = self.conexion.lock().map_err(|error| error.to_string())?;
+        let clave = clave_meta_por_perfil(&conn, "cursor")?;
         let valor: Option<String> = conn
             .query_row(
-                "SELECT valor FROM sincronizacion_grupo_meta WHERE clave = 'cursor'",
-                [],
+                "SELECT valor FROM sincronizacion_grupo_meta WHERE clave = ?1",
+                params![clave],
                 |row| row.get(0),
             )
             .optional()
@@ -67,10 +73,11 @@ impl RepositorioSincronizacion for RepositorioSincronizacionSqlite {
 
     fn guardar_cursor(&self, cursor: u64) -> Result<(), String> {
         let conn = self.conexion.lock().map_err(|error| error.to_string())?;
+        let clave = clave_meta_por_perfil(&conn, "cursor")?;
         conn.execute(
-            "INSERT INTO sincronizacion_grupo_meta (clave, valor) VALUES ('cursor', ?1)
+            "INSERT INTO sincronizacion_grupo_meta (clave, valor) VALUES (?1, ?2)
              ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor",
-            params![cursor.to_string()],
+            params![clave, cursor.to_string()],
         )
         .map_err(|error| error.to_string())?;
         Ok(())
@@ -78,10 +85,11 @@ impl RepositorioSincronizacion for RepositorioSincronizacionSqlite {
 
     fn obtener_ultima_sincronizacion(&self) -> Result<Option<String>, String> {
         let conn = self.conexion.lock().map_err(|error| error.to_string())?;
+        let clave = clave_meta_por_perfil(&conn, "ultima_sincronizacion")?;
         conn.query_row(
             "SELECT valor FROM sincronizacion_grupo_meta
-             WHERE clave = 'ultima_sincronizacion'",
-            [],
+             WHERE clave = ?1",
+            params![clave],
             |row| row.get(0),
         )
         .optional()
@@ -90,11 +98,12 @@ impl RepositorioSincronizacion for RepositorioSincronizacionSqlite {
 
     fn guardar_ultima_sincronizacion(&self, fecha: &str) -> Result<(), String> {
         let conn = self.conexion.lock().map_err(|error| error.to_string())?;
+        let clave = clave_meta_por_perfil(&conn, "ultima_sincronizacion")?;
         conn.execute(
             "INSERT INTO sincronizacion_grupo_meta (clave, valor)
-             VALUES ('ultima_sincronizacion', ?1)
+             VALUES (?1, ?2)
              ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor",
-            params![fecha],
+            params![clave, fecha],
         )
         .map_err(|error| error.to_string())?;
         Ok(())
@@ -247,11 +256,12 @@ impl RepositorioSincronizacion for RepositorioSincronizacionSqlite {
 
     fn obtener_sesion_vencida(&self) -> Result<bool, String> {
         let conn = self.conexion.lock().map_err(|error| error.to_string())?;
+        let clave = clave_meta_por_perfil(&conn, "sesion_vencida")?;
         let valor: Option<String> = conn
             .query_row(
                 "SELECT valor FROM sincronizacion_grupo_meta
-                 WHERE clave = 'sesion_vencida'",
-                [],
+                 WHERE clave = ?1",
+                params![clave],
                 |row| row.get(0),
             )
             .optional()
@@ -261,11 +271,12 @@ impl RepositorioSincronizacion for RepositorioSincronizacionSqlite {
 
     fn guardar_sesion_vencida(&self, vencida: bool) -> Result<(), String> {
         let conn = self.conexion.lock().map_err(|error| error.to_string())?;
+        let clave = clave_meta_por_perfil(&conn, "sesion_vencida")?;
         conn.execute(
             "INSERT INTO sincronizacion_grupo_meta (clave, valor)
-             VALUES ('sesion_vencida', ?1)
+             VALUES (?1, ?2)
              ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor",
-            params![if vencida { "true" } else { "false" }],
+            params![clave, if vencida { "true" } else { "false" }],
         )
         .map_err(|error| error.to_string())?;
         Ok(())
@@ -277,6 +288,7 @@ impl RepositorioSincronizacion for RepositorioSincronizacionSqlite {
     ) -> Result<Vec<String>, String> {
         let mut conn = self.conexion.lock().map_err(|error| error.to_string())?;
         let tx = conn.transaction().map_err(|error| error.to_string())?;
+        let perfil_id = crate::bd::exigir_perfil_activo(&tx)?;
         let mut aplicados = Vec::new();
 
         for pendiente in &plan.pendientes {
@@ -290,12 +302,13 @@ impl RepositorioSincronizacion for RepositorioSincronizacionSqlite {
 
             tx.execute(
                 "INSERT INTO partes_grupo_pendientes
-                 (id_evento, grupo_id, gasto_id, concepto, fecha, moneda,
+                 (id_evento, perfil_id, grupo_id, gasto_id, concepto, fecha, moneda,
                   monto_parte, incluye_redondeo, posicion_cursor, recibido_en)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, CURRENT_TIMESTAMP)
-                 ON CONFLICT(id_evento) DO NOTHING",
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, CURRENT_TIMESTAMP)
+                 ON CONFLICT(perfil_id, id_evento) DO NOTHING",
                 params![
                     evento.id_evento,
+                    perfil_id,
                     evento.grupo_id,
                     evento.gasto_id,
                     evento.concepto,
@@ -435,9 +448,12 @@ impl RepositorioSincronizacion for RepositorioSincronizacionSqlite {
         }
 
         tx.execute(
-            "INSERT INTO sincronizacion_grupo_meta (clave, valor) VALUES ('cursor', ?1)
+            "INSERT INTO sincronizacion_grupo_meta (clave, valor) VALUES (?1, ?2)
              ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor",
-            params![plan.nuevo_cursor.to_string()],
+            params![
+                format!("cursor:{perfil_id}"),
+                plan.nuevo_cursor.to_string()
+            ],
         )
         .map_err(|error| error.to_string())?;
 

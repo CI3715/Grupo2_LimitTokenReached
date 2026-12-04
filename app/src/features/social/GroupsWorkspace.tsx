@@ -125,7 +125,14 @@ export function GroupsWorkspace() {
 
   async function registrarGasto(datos: RegistrarGastoRequestDTO) {
     if (!grupos.grupoSeleccionado) return false;
-    return grupos.registrarGasto(grupos.grupoSeleccionado, datos);
+    const registrado = await grupos.registrarGasto(
+      grupos.grupoSeleccionado,
+      datos,
+    );
+    if (registrado && sync.seleccion && !sync.sincronizando) {
+      await sync.sincronizar();
+    }
+    return registrado;
   }
 
   const invitaciones = grupos.grupos.invitaciones;
