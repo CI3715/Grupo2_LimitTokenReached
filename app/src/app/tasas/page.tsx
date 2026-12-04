@@ -222,7 +222,7 @@ export default function TasasPage() {
                 );
 
                 return (
-                  <section className="tasas-pair" key={pair}>
+                  <section className="tasas-pair currency-list" key={pair}>
                     <header>
                       <div>
                         <h2>

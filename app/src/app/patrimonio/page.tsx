@@ -146,7 +146,7 @@ function PatrimonioTable({
   );
 
   return (
-    <section className="patrimonio-currency" aria-labelledby={`currency-${currencyCode}`}>
+    <section className="patrimonio-currency currency-list" aria-labelledby={`currency-${currencyCode}`}>
       <div className="patrimonio-currency-heading">
         <div>
         <h2 id={`currency-${currencyCode}`}>

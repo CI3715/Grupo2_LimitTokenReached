@@ -58,6 +58,7 @@
 .budgets-notice {
   background: #e8f5ed;
   color: #1e613c;
+  margin-bottom: 24px;
 }
 
 .budgets-error {
@@ -93,6 +94,7 @@
   margin: 0;
   color: #1d3025;
   font-size: 1.05rem;
+  font-weight: bold;
 }
 
 .budget-list,
