@@ -143,6 +143,72 @@
   color: #315e51;
 }
 
+:root[data-theme="dark"] .accounts-page.tasas-page :is(.tasas-empty, .tasas-pair) {
+  border-color: var(--cc-border);
+  background: var(--cc-surface);
+  color: var(--cc-text);
+}
+
+:root[data-theme="dark"] .accounts-page.tasas-page .tasas-empty h2,
+:root[data-theme="dark"] .accounts-page.tasas-page .tasas-pair h2 {
+  color: var(--cc-text);
+}
+
+:root[data-theme="dark"] .accounts-page.tasas-page .tasas-empty p,
+:root[data-theme="dark"] .accounts-page.tasas-page .tasas-pair header :is(p, span) {
+  color: var(--cc-form-muted);
+}
+
+:root[data-theme="dark"] .accounts-page.tasas-page .tasas-pair > header {
+  border-color: var(--cc-border);
+}
+
+:root[data-theme="dark"] .accounts-page.tasas-page .tasas-error {
+  border-color: var(--cc-danger);
+  background: var(--cc-danger-surface);
+  color: var(--cc-danger);
+}
+
+:root[data-theme="dark"] .accounts-page.tasas-page .tasas-table th {
+  border-color: var(--cc-border);
+  background: var(--cc-surface-muted);
+  color: var(--cc-form-muted);
+}
+
+:root[data-theme="dark"] .accounts-page.tasas-page .tasas-table td {
+  border-color: var(--cc-border);
+  color: var(--cc-text);
+}
+
+:root[data-theme="dark"] .accounts-page.tasas-page .tasas-status {
+  background: var(--cc-success-surface);
+  color: var(--cc-success);
+}
+
+:root[data-theme="dark"] .accounts-page.tasas-page .tasas-status-deleted {
+  background: var(--cc-danger-surface);
+  color: var(--cc-danger);
+}
+
+:root[data-theme="dark"] .accounts-page.tasas-page .tasas-delete-button {
+  border-color: var(--cc-danger);
+  background: var(--cc-danger-surface);
+  color: var(--cc-danger);
+  cursor: pointer;
+}
+
+:root[data-theme="dark"] .accounts-page.tasas-page .tasas-delete-button:hover:not(:disabled) {
+  background: var(--cc-danger);
+  color: var(--cc-on-accent);
+}
+
+:root[data-theme="dark"] .accounts-page.tasas-page .tasas-delete-button:disabled {
+  border-color: var(--cc-border);
+  background: var(--cc-surface-muted);
+  color: var(--cc-form-muted);
+  cursor: not-allowed;
+}
+
 @media (max-width: 700px) {
   .tasas-header {
       align-items: stretch;

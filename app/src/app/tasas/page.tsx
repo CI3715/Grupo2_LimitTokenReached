@@ -159,7 +159,7 @@ export default function TasasPage() {
   }, [rates]);
 
   return (
-    <div className="accounts-page patrimonio-page">
+    <div className="accounts-page patrimonio-page tasas-page">
       <div className="accounts-shell">
         <AccountsSidebar active="tasas" sesionActiva={Boolean(usuario)} />
         <main className="accounts-workspace">
