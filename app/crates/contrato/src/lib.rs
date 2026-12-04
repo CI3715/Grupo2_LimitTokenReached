@@ -42,8 +42,8 @@ pub use respaldo_sincronizacion::{
     EncabezadoExportacionDTO, EventoRechazadoDTO, ReporteSincronizacionDTO,
 };
 pub use sincronizacion::{
-    CuentaGrupoSeleccionDTO, EstadoSincronizacionDTO, EventoCambioDTO, ObtenerCambiosRequest,
-    ParteGrupoPendienteDTO, RespuestaCambiosDTO,
+    CategoriaGrupoSeleccionDTO, CuentaGrupoSeleccionDTO, EstadoSincronizacionDTO,
+    EventoCambioDTO, ObtenerCambiosRequest, ParteGrupoPendienteDTO, RespuestaCambiosDTO,
 };
 pub use social::{
     AmistadCreadaDTO, CrearAmistadRequestDTO, CrearGrupoRequestDTO, DetalleGrupoDTO, GastoColaDTO,
