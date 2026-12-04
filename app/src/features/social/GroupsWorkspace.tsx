@@ -131,7 +131,7 @@ export function GroupsWorkspace() {
   const invitaciones = grupos.grupos.invitaciones;
 
   return (
-    <div className="accounts-page">
+    <div className="accounts-page groups-page">
       <div className="accounts-shell">
         <AccountsSidebar
           active="groups"
