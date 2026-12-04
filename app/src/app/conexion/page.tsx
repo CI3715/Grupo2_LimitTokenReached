@@ -25,7 +25,7 @@ export default function ConnectionPage() {
     : "sin registros";
 
   return (
-    <div className="accounts-page">
+    <div className="accounts-page connection-page">
       <div className="accounts-shell">
         <AccountsSidebar active="connection" sesionActiva={Boolean(usuario)} />
         <main className="accounts-workspace">

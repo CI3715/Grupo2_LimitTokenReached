@@ -178,3 +178,65 @@
       padding: 20px;
     }
 }
+
+:root[data-theme="dark"] .accounts-page.connection-page .connection-panel {
+  border-color: var(--cc-border);
+  background: var(--cc-surface);
+}
+
+:root[data-theme="dark"] .accounts-page.connection-page :is(
+  .connection-panel-heading,
+  .connection-panel-footer
+) {
+  border-color: var(--cc-border);
+}
+
+:root[data-theme="dark"] .accounts-page.connection-page .connection-panel-heading p,
+:root[data-theme="dark"] .accounts-page.connection-page .connection-panel-body > p,
+:root[data-theme="dark"] .accounts-page.connection-page .connection-details dt,
+:root[data-theme="dark"] .accounts-page.connection-page .connection-panel-footer > span {
+  color: var(--cc-form-muted);
+}
+
+:root[data-theme="dark"] .accounts-page.connection-page .connection-server-icon {
+  background: var(--cc-success-surface);
+  color: var(--cc-success);
+}
+
+:root[data-theme="dark"] .accounts-page.connection-page .connection-status {
+  background: var(--cc-surface-muted);
+  color: var(--cc-form-muted);
+}
+
+:root[data-theme="dark"] .accounts-page.connection-page .connection-status-success {
+  background: var(--cc-success-surface);
+  color: var(--cc-success);
+}
+
+:root[data-theme="dark"] .accounts-page.connection-page .connection-status-error {
+  background: var(--cc-danger-surface);
+  color: var(--cc-danger);
+}
+
+:root[data-theme="dark"] .accounts-page.connection-page .connection-error {
+  color: var(--cc-danger);
+}
+
+:root[data-theme="dark"] .accounts-page.connection-page .connection-status-loading {
+  background: var(--cc-warning-surface);
+  color: var(--cc-warning);
+}
+
+:root[data-theme="dark"] .accounts-page.connection-page .connection-local-info {
+  border-color: var(--cc-border);
+  background: var(--cc-success-surface);
+}
+
+:root[data-theme="dark"] .accounts-page.connection-page .connection-local-info > span {
+  border-color: var(--cc-success);
+  color: var(--cc-success);
+}
+
+:root[data-theme="dark"] .accounts-page.connection-page .connection-local-info :is(h2, p) {
+  color: var(--cc-success);
+}

@@ -11,7 +11,7 @@ export default function BackupPage() {
   const backup = useBackup();
 
   return (
-    <div className="accounts-page">
+    <div className="accounts-page backup-page">
       <div className="accounts-shell">
         <AccountsSidebar active="backup" sesionActiva={Boolean(usuario)} />
         <main className="accounts-workspace">

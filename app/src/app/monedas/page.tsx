@@ -52,7 +52,7 @@ export default function MonedasPage() {
   }
 
   return (
-    <div className="accounts-page patrimonio-page">
+    <div className="accounts-page patrimonio-page monedas-page">
       <div className="accounts-shell">
         <AccountsSidebar active="monedas" sesionActiva={Boolean(usuario)} />
         <main className="accounts-workspace">
@@ -85,7 +85,7 @@ export default function MonedasPage() {
           </section>
 
           <section
-            className="currency-catalog"
+            className="currency-catalog currency-list"
             aria-labelledby="currency-catalog-title"
           >
             <h2 id="currency-catalog-title">Catálogo disponible</h2>

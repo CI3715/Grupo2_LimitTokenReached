@@ -159,7 +159,7 @@ export default function TasasPage() {
   }, [rates]);
 
   return (
-    <div className="accounts-page patrimonio-page">
+    <div className="accounts-page patrimonio-page tasas-page">
       <div className="accounts-shell">
         <AccountsSidebar active="tasas" sesionActiva={Boolean(usuario)} />
         <main className="accounts-workspace">
@@ -222,11 +222,11 @@ export default function TasasPage() {
                 );
 
                 return (
-                  <section className="tasas-pair" key={pair}>
+                  <section className="tasas-pair currency-list" key={pair}>
                     <header>
                       <div>
                         <h2>
-                          {origin} → {destination}
+                          {origin} ➜ {destination}
                         </h2>
                         <p>
                           {originCurrency?.nombre ?? origin} a{" "}

@@ -109,9 +109,9 @@ export function AccountDetail({
             </div>
             <div className="account-detail-actions">
               <button type="button" className="account-primary" onClick={onOpenMovementForm}>
-                <span aria-hidden="true">＋</span> Registrar movimiento
+                Registrar movimiento
               </button>
-              <Link href="/" className="account-secondary">← Volver a cuentas</Link>
+              <Link href="/" className="account-secondary"> Volver a cuentas</Link>
             </div>
           </header>
 

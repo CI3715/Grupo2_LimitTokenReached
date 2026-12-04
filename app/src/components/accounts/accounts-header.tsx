@@ -34,7 +34,7 @@ export function AccountsHeader({
           onClick={onCreateAccount}
           disabled={disabled}
         >
-          <span aria-hidden="true">＋</span> Nueva cuenta
+          Nueva cuenta
         </button>
       </div>
     </header>

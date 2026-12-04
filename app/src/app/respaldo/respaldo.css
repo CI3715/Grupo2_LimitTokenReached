@@ -381,3 +381,109 @@
     grid-template-columns: 1fr;
   }
 }
+
+:root[data-theme="dark"] .accounts-page.backup-page .backup-panel {
+  border-color: var(--cc-border);
+  background: var(--cc-surface);
+}
+
+:root[data-theme="dark"] .accounts-page.backup-page .backup-panel-heading {
+  border-color: var(--cc-border);
+}
+
+:root[data-theme="dark"] .accounts-page.backup-page .backup-panel-heading :is(h2, p) {
+  color: var(--cc-text);
+}
+
+:root[data-theme="dark"] .accounts-page.backup-page .backup-panel-heading p,
+:root[data-theme="dark"] .accounts-page.backup-page .backup-rejected li span,
+:root[data-theme="dark"] .accounts-page.backup-page .backup-sync-status > p,
+:root[data-theme="dark"] .accounts-page.backup-page .backup-counts dt {
+  color: var(--cc-form-muted);
+}
+
+:root[data-theme="dark"] .accounts-page.backup-page .backup-icon {
+  background: var(--cc-success-surface);
+  color: var(--cc-success);
+}
+
+:root[data-theme="dark"] .accounts-page.backup-page .backup-form :is(
+  label,
+  .backup-encryption-control
+) {
+  color: var(--cc-form-label);
+}
+
+:root[data-theme="dark"] .accounts-page.backup-page .backup-toggle-group {
+  border-color: var(--cc-border);
+  background: var(--cc-surface-muted);
+}
+
+:root[data-theme="dark"] .accounts-page.backup-page .backup-toggle-group button {
+  color: var(--cc-form-muted);
+}
+
+:root[data-theme="dark"] .accounts-page.backup-page .backup-toggle-group button.is-selected {
+  color: var(--cc-on-accent);
+}
+
+:root[data-theme="dark"] .accounts-page.backup-page .backup-toggle-indicator {
+  background: var(--cc-accent);
+}
+
+:root[data-theme="dark"] .accounts-page.backup-page .backup-mode-selector {
+  border-color: var(--cc-border);
+  background: var(--cc-surface-muted);
+}
+
+:root[data-theme="dark"] .accounts-page.backup-page .backup-mode-selector :is(legend, label) {
+  color: var(--cc-form-label);
+}
+
+:root[data-theme="dark"] .accounts-page.backup-page .backup-mode-selector input {
+  accent-color: var(--cc-accent);
+}
+
+:root[data-theme="dark"] .accounts-page.backup-page .backup-note {
+  border-color: var(--cc-border);
+  background: var(--cc-surface-muted);
+  color: var(--cc-form-muted);
+}
+
+:root[data-theme="dark"] .accounts-page.backup-page .backup-error,
+:root[data-theme="dark"] .accounts-page.backup-page .backup-error-panel {
+  border-color: var(--cc-danger);
+  background: var(--cc-danger-surface);
+  color: var(--cc-danger);
+}
+
+:root[data-theme="dark"] .accounts-page.backup-page .backup-error-panel p {
+  color: var(--cc-danger);
+}
+
+:root[data-theme="dark"] .accounts-page.backup-page .backup-success {
+  border-color: var(--cc-success);
+  background: var(--cc-success-surface);
+  color: var(--cc-success);
+}
+
+:root[data-theme="dark"] .accounts-page.backup-page .backup-counts > div {
+  background: var(--cc-surface-muted);
+}
+
+:root[data-theme="dark"] .accounts-page.backup-page .backup-counts dd,
+:root[data-theme="dark"] .accounts-page.backup-page .backup-report :is(h3, h4),
+:root[data-theme="dark"] .accounts-page.backup-page .backup-sync-status h3 {
+  color: var(--cc-text);
+}
+
+:root[data-theme="dark"] .accounts-page.backup-page .backup-rejected li {
+  border-left-color: var(--cc-danger);
+  background: var(--cc-surface-muted);
+  color: var(--cc-text);
+}
+
+:root[data-theme="dark"] .accounts-page.backup-page .backup-sync-status,
+:root[data-theme="dark"] .accounts-page.backup-page .backup-report {
+  border-color: var(--cc-border);
+}
