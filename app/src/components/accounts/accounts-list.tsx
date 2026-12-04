@@ -15,7 +15,7 @@ export function AccountsList({
 }) {
   return (
     <section className="accounts-list" aria-labelledby="accounts-list-title">
-      <div className="section-heading">
+      <div className="section-heading accounts-heading-list">
         <div>
           <h2 id="accounts-list-title">Tus cuentas</h2>
           <p>

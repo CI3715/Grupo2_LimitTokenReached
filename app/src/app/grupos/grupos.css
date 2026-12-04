@@ -685,3 +685,154 @@
     padding: 17px;
   }
 }
+
+:root[data-theme="dark"] .accounts-page.groups-page :is(
+  .group-panel,
+  .group-balances,
+  .group-expenses,
+  .group-account-sync,
+  .group-detail-header,
+  .group-member-card,
+  .group-invitation-card,
+  .group-list-card,
+  .group-balance-card,
+  .group-expense-card,
+  .group-empty,
+  .group-access-message
+) {
+  border-color: var(--cc-border);
+  background: var(--cc-surface);
+  color: var(--cc-text);
+}
+
+:root[data-theme="dark"] .accounts-page.groups-page .group-detail-header {
+  background: linear-gradient(135deg, var(--cc-surface-raised), var(--cc-surface));
+}
+
+:root[data-theme="dark"] .accounts-page.groups-page :is(
+  .group-empty,
+  .group-access-message,
+  .group-preview,
+  .group-list-card,
+  .group-member-card,
+  .group-invitation-card
+) {
+  background: var(--cc-surface-muted);
+}
+
+:root[data-theme="dark"] .accounts-page.groups-page .group-list-card:hover,
+:root[data-theme="dark"] .accounts-page.groups-page .group-list-card.is-selected {
+  border-color: var(--cc-accent);
+  background: var(--cc-surface-raised);
+}
+
+:root[data-theme="dark"] .accounts-page.groups-page :is(
+  .group-account-sync,
+  .group-balances,
+  .group-expenses,
+  .group-participant-list,
+  .group-invite-member
+) {
+  border-color: var(--cc-border);
+}
+
+:root[data-theme="dark"] .accounts-page.groups-page .group-preview {
+  border-color: var(--cc-border);
+  color: var(--cc-text);
+}
+
+:root[data-theme="dark"] .accounts-page.groups-page :is(
+  .group-section-heading p,
+  .group-muted,
+  .group-detail-header p,
+  .group-account-sync-status small,
+  .group-linked-account,
+  .group-member-card small,
+  .group-list-card small,
+  .group-invitation-card small,
+  .group-balance-card > span,
+  .group-preview li,
+  .group-preview li small,
+  .group-expense-card p,
+  .group-expense-card li,
+  .group-rounding
+) {
+  color: var(--cc-form-muted);
+}
+
+:root[data-theme="dark"] .accounts-page.groups-page :is(
+  .group-section-heading h2,
+  .group-section-heading h3,
+  .group-detail-header h2,
+  .group-account-sync-heading h3,
+  .group-linked-account strong,
+  .group-member-card strong,
+  .group-invitation-card strong,
+  .group-preview h3,
+  .group-preview li strong,
+  .group-expense-card h4,
+  .group-expense-card header > strong,
+  .group-empty h2,
+  .group-access-message h1
+) {
+  color: var(--cc-text);
+}
+
+:root[data-theme="dark"] .accounts-page.groups-page :is(
+  .group-form label,
+  .group-inline-form label,
+  .group-account-sync label,
+  .group-participant-list legend,
+  .group-form .group-checkbox-row,
+  .group-optional
+) {
+  color: var(--cc-form-label);
+}
+
+:root[data-theme="dark"] .accounts-page.groups-page :is(
+  .group-page-error,
+  .group-error,
+  .group-sync-error,
+  .group-balance-card .is-negative
+) {
+  color: var(--cc-danger);
+}
+
+:root[data-theme="dark"] .accounts-page.groups-page .group-success,
+:root[data-theme="dark"] .accounts-page.groups-page .group-balance-card .is-positive {
+  color: var(--cc-success);
+}
+
+:root[data-theme="dark"] .accounts-page.groups-page .group-list-icon,
+:root[data-theme="dark"] .accounts-page.groups-page .group-currency {
+  border-color: var(--cc-border);
+  background: var(--cc-surface-raised);
+  color: var(--cc-accent);
+}
+
+:root[data-theme="dark"] .accounts-page.groups-page .group-avatar {
+  background: var(--cc-success-surface);
+  color: var(--cc-success);
+}
+
+:root[data-theme="dark"] .accounts-page.groups-page .group-role {
+  background: var(--cc-surface-raised);
+  color: var(--cc-form-muted);
+}
+
+:root[data-theme="dark"] .accounts-page.groups-page .group-eyebrow {
+  color: var(--cc-accent) !important;
+}
+
+:root[data-theme="dark"] .accounts-page.groups-page .group-empty > span {
+  color: var(--cc-accent);
+}
+
+:root[data-theme="dark"] .accounts-page.groups-page .group-expense-card li,
+:root[data-theme="dark"] .accounts-page.groups-page .group-invite-member {
+  border-color: var(--cc-border);
+}
+
+:root[data-theme="dark"] .accounts-page.groups-page .group-checkbox-row input {
+  accent-color: var(--cc-accent);
+}

@@ -108,7 +108,7 @@ export default function PerfilPage() {
   }
 
   return (
-    <div className="accounts-page">
+    <div className="accounts-page profile-page">
       <div className="accounts-shell">
         <AccountsSidebar
           active={usuario ? "profile" : "auth"}
@@ -150,7 +150,7 @@ export default function PerfilPage() {
               </header>
 
               <section
-                className="profile-session-setting"
+                className="profile-session-setting profile-card"
                 aria-labelledby="profile-session-setting-title"
               >
                 <h2 id="profile-session-setting-title">

@@ -65,3 +65,54 @@
     padding: 18px;
   }
 }
+
+:root[data-theme="dark"] .accounts-page.monedas-page :is(
+  .currency-create-panel,
+  .currency-catalog
+) {
+  border-color: var(--cc-border);
+  background: var(--cc-surface);
+  color: var(--cc-text);
+}
+
+:root[data-theme="dark"] .accounts-page.monedas-page :is(
+  .currency-create-panel h2,
+  .currency-catalog h2
+) {
+  color: var(--cc-text);
+}
+
+:root[data-theme="dark"] .accounts-page.monedas-page .currency-create-panel label {
+  color: var(--cc-form-label);
+}
+
+:root[data-theme="dark"] .accounts-page.monedas-page .currency-create-panel label small,
+:root[data-theme="dark"] .accounts-page.monedas-page .currency-catalog-hint {
+  color: var(--cc-form-muted);
+}
+
+:root[data-theme="dark"] .accounts-page.monedas-page .currency-create-panel label .account-error {
+  color: var(--cc-danger);
+}
+
+:root[data-theme="dark"] .accounts-page.monedas-page .currency-catalog-table th {
+  border-color: var(--cc-border);
+  background: var(--cc-surface-muted);
+  color: var(--cc-form-muted);
+}
+
+:root[data-theme="dark"] .accounts-page.monedas-page .currency-catalog-table td {
+  border-color: var(--cc-border);
+  color: var(--cc-text);
+}
+
+:root[data-theme="dark"] .accounts-page.monedas-page .accounts-feedback {
+  border-color: var(--cc-border);
+  background: var(--cc-surface);
+  color: var(--cc-form-muted);
+}
+
+:root[data-theme="dark"] .accounts-page.monedas-page .accounts-feedback.tasas-error {
+  background: var(--cc-danger-surface);
+  color: var(--cc-danger);
+}

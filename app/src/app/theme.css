@@ -27,19 +27,19 @@
 :root[data-theme="dark"] {
   --cc-color-scheme: dark;
   --cc-page: #101714;
-  --cc-app: #141d19;
-  --cc-surface: #1b2721;
+  --cc-app: #121212;
+  --cc-surface: #202124;
   --cc-surface-raised: #202e27;
   --cc-surface-muted: #28372f;
   --cc-input: #141e19;
-  --cc-text: #e6eee9;
-  --cc-muted: #b2c2b9;
+  --cc-text: #e6e5e5;
+  --cc-muted: #e6e5e5;
   --cc-form-label: #e6eee9;
   --cc-form-muted: #b2c2b9;
   --cc-form-border: #394b40;
   --cc-input-danger: #ffb4a9;
-  --cc-border: #394b40;
-  --cc-accent: #67a48d;
+  --cc-border: #474747;
+  --cc-accent: #3a9e74;
   --cc-accent-hover: #78b49d;
   --cc-on-accent: #101914;
   --cc-danger: #ffb4a9;
@@ -50,8 +50,7 @@
   --cc-success-surface: #1d3828;
 }
 
-html,
-body,
+
 .accounts-page,
 .accounts-shell,
 .accounts-workspace,
@@ -96,7 +95,7 @@ body,
 
 :root[data-theme="dark"] .accounts-page * {
   border-color: var(--cc-border);
-  background: transparent;
+  /*background: transparent;*/
   color: var(--cc-text);
 }
 
@@ -105,12 +104,18 @@ body,
   [class*="-panel"],
   [class*="-modal"],
   [class*="-dialog"],
-  [class*="-item"]
+  [class*="-item"],
+  [class*="-form"],
+  [class*="-list"]
 ) {
   border-color: var(--cc-border);
   background-color: var(--cc-surface);
   color: var(--cc-text);
 }
+
+/*:root[data-theme="dark"] .accounts-page :is(
+  [class]
+)*/
 
 :root[data-theme="dark"] .accounts-page :is(
   h1,
@@ -316,6 +321,172 @@ body,
 
 :root[data-theme="dark"] .accounts-page :disabled {
   opacity: 0.62;
+}
+
+@media (hover: hover) {
+  :root[data-theme="dark"] .accounts-page .account-row:hover {
+    background-color: var(--cc-surface-raised);
+    box-shadow: inset 4px 0 0 var(--cc-accent);
+  }
+}
+
+:root[data-theme="dark"] .accounts-page .local-tag {
+  border: 1px solid #365844;
+  background-color: #23392e;
+  color: #a6e3bc;
+}
+
+:root[data-theme="dark"] .accounts-page .currency-chip {
+  background-color: #2b3430;
+  color: #d7e5dd;
+}
+
+:root[data-theme="dark"] .accounts-page .summary-card > div > strong {
+  background-color: #2b3b32;
+  color: #bfe8cc;
+}
+
+:root[data-theme="dark"] .accounts-page .account-icon {
+  background-color: #22362e;
+  color: #95d5ae;
+}
+
+:root[data-theme="dark"] .accounts-page .empty-accounts > span {
+  background-color: #22362e;
+  color: #95d5ae;
+}
+
+:root[data-theme="dark"] .accounts-page .account-icon.banco {
+  background-color: #293447;
+  color: #b4c9f0;
+}
+
+:root[data-theme="dark"] .accounts-page .account-icon.billetera_digital {
+  background-color: #3c3323;
+  color: #e8ce91;
+}
+
+:root[data-theme="dark"] .accounts-page .list-labels > span,
+:root[data-theme="dark"] .accounts-page .account-name p,
+:root[data-theme="dark"] .accounts-page .account-balance small,
+:root[data-theme="dark"] .accounts-page .summary-card > small,
+:root[data-theme="dark"] .accounts-page .accounts-footnote {
+  color: var(--cc-form-muted);
+}
+
+:root[data-theme="dark"] .adopt-default-dialog {
+  border-color: var(--cc-border);
+  background: var(--cc-surface);
+  color: var(--cc-text);
+  color-scheme: dark;
+  box-shadow: 0 24px 90px rgb(0 0 0 / 60%);
+}
+
+:root[data-theme="dark"] .adopt-default-dialog::backdrop {
+  background: rgb(0 0 0 / 65%);
+}
+
+:root[data-theme="dark"] .adopt-default-header .eyebrow,
+:root[data-theme="dark"] .adopt-default-header p:last-child,
+:root[data-theme="dark"] .adopt-default-details small {
+  color: var(--cc-form-muted);
+}
+
+:root[data-theme="dark"] .adopt-default-list li label {
+  border-color: var(--cc-border);
+  background: var(--cc-surface-raised);
+  color: var(--cc-text);
+}
+
+:root[data-theme="dark"] .adopt-default-list input[type="checkbox"] {
+  accent-color: var(--cc-accent);
+}
+
+:root[data-theme="dark"] .new-account-dialog {
+  color-scheme: dark;
+}
+
+:root[data-theme="dark"] .new-account-dialog .account-type-options label {
+  border-color: var(--cc-border);
+  background: var(--cc-surface-muted);
+  color: var(--cc-text);
+}
+
+:root[data-theme="dark"] .new-account-dialog .account-type-options label.selected {
+  border-color: var(--cc-accent);
+  background: var(--cc-accent);
+  color: var(--cc-on-accent);
+}
+
+:root[data-theme="dark"] .new-account-dialog .account-type-options input {
+  accent-color: var(--cc-accent);
+}
+
+:root[data-theme="dark"] .movement-form-overlay {
+  background: #12211e50;
+}
+
+:root[data-theme="dark"] .movement-form-dialog {
+  border: 1px solid var(--cc-border);
+  background: var(--cc-surface);
+  color: var(--cc-text);
+  color-scheme: dark;
+  box-shadow: 0 24px 90px rgb(0 0 0 / 60%);
+}
+
+:root[data-theme="dark"] .movement-form-dialog .movement-form-panel {
+  background: var(--cc-surface);
+  color: var(--cc-text);
+}
+
+:root[data-theme="dark"] .accounts-page .balance-composition {
+  border-color: var(--cc-border);
+  background: var(--cc-surface);
+  color: var(--cc-text);
+}
+
+:root[data-theme="dark"] .accounts-page .composition-grid > div {
+  background: var(--cc-surface-raised);
+}
+
+:root[data-theme="dark"] .accounts-page .composition-grid span:not(.composition-dot),
+:root[data-theme="dark"] .accounts-page .movement-description span {
+  color: var(--cc-form-muted);
+}
+
+:root[data-theme="dark"] .accounts-page .movement-row.corrected {
+  background: var(--cc-surface-raised);
+}
+
+:root[data-theme="dark"] .accounts-page .movement-adjustment-row {
+  background: var(--cc-warning-surface);
+}
+
+:root[data-theme="dark"] .accounts-page .movement-icon.income {
+  background: #1d3828;
+  color: var(--cc-success);
+}
+
+:root[data-theme="dark"] .accounts-page .movement-icon.expense {
+  background: #3b2422;
+  color: var(--cc-danger);
+}
+
+:root[data-theme="dark"] .accounts-page .movement-icon.adjustment {
+  background: var(--cc-warning-surface);
+  color: var(--cc-warning);
+}
+
+:root[data-theme="dark"] .accounts-page .movement-amount.income {
+  color: var(--cc-success);
+}
+
+:root[data-theme="dark"] .accounts-page .movement-amount.expense {
+  color: var(--cc-danger);
+}
+
+:root[data-theme="dark"] .accounts-page .movement-corrected-label {
+  color: var(--cc-warning);
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -321,7 +321,16 @@ export default function PresupuestosPage() {
 
               <section className="budget-list" aria-label="Presupuestos del mes">
                 {budgets.length === 0 ? (
-                  <p className="accounts-feedback">No hay presupuestos definidos para {month}.</p>
+                  <div className="budget-empty-state" role="status">
+                    <span aria-hidden="true">▤</span>
+                    <div>
+                      <h3>Aún no hay presupuestos</h3>
+                      <p>
+                        No hay presupuestos definidos para {month}. Crea uno
+                        desde el formulario para empezar a controlar tus gastos.
+                      </p>
+                    </div>
+                  </div>
                 ) : budgets.map((budget) => {
                   const advance = progressByCategory.get(budget.categoria_id);
                   const percentage = advance?.porcentaje_gastado;
@@ -383,7 +392,7 @@ export default function PresupuestosPage() {
                 <>
                   <p className="report-currency">Montos en {report.moneda_base || "moneda base"}</p>
                   {report.categorias.map((category) => (
-                    <article className="report-category" key={category.categoria_id}>
+                    <article className="report-category report-card" key={category.categoria_id}>
                       <header>
                         <h2>{category.categoria_nombre}{category.archivada ? " · archivada" : ""}</h2>
                         <strong>{amountFromScaled(category.gastado, report.moneda_base, currencies)}</strong>

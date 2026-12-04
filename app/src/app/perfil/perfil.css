@@ -184,3 +184,30 @@
     align-self: flex-end;
   }
 }
+
+:root[data-theme="dark"] .accounts-page.profile-page :is(
+  .notifications-menu,
+  .friend-search-result,
+  .friends-empty
+) {
+  border-color: var(--cc-border);
+  background: var(--cc-surface-muted);
+  color: var(--cc-form-muted);
+}
+
+:root[data-theme="dark"] .accounts-page.profile-page .notification-item {
+  border-color: var(--cc-border);
+  color: var(--cc-text);
+}
+
+:root[data-theme="dark"] .accounts-page.profile-page .friend-search-result span {
+  color: var(--cc-form-muted);
+}
+
+:root[data-theme="dark"] .accounts-page.profile-page .friends-empty p {
+  color: var(--cc-text);
+}
+
+:root[data-theme="dark"] .accounts-page.profile-page .friends-empty span {
+  color: var(--cc-form-muted);
+}
