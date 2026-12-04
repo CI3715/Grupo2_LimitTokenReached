@@ -1,47 +1,56 @@
 use serde::{Deserialize, Serialize};
 
-/// evento de cambio recibido del servidor para sincronizar el libro personal.
-/// cumple con idempotencia y sincronización sin duplicados.
+/// evento de cambio recibido del servidor para sincronizar el libro personal
+/// cumple con idempotencia y sincronización sin duplicados
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct EventoCambioDTO {
-    pub id_evento: String, // identificador único e inmutable (INV-13)
-    pub tipo: String,      // ej. "GastoDeGrupoRegistrado"
+    pub id_evento: String,
+    pub tipo: String,
     pub grupo_id: String,
     pub gasto_id: String,
     pub concepto: String,
-    pub fecha: String,     // formato ISO 8601
+    pub fecha: String,
     pub moneda: String,
-    pub monto_parte: String, 
-    pub incluye_redondeo: bool, // marca de céntimos de residuo
-    pub posicion_cursor: u64,   // cursor creciente para paginación
+    pub monto_parte: String,
+    pub incluye_redondeo: bool,
+    pub posicion_cursor: u64,
 }
 
 /// respuesta del endpoint GET /cambios
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct RespuestaCambiosDTO {
-    pub eventos: Vec<EventoCambioDTO>, // max 100 eventos por lote
-    pub nuevo_cursor: u64,             // cursor para la próxima petición
-    pub hay_mas: bool,                 // es true si quedan más eventos por sincronizar
+    pub eventos: Vec<EventoCambioDTO>,
+    pub nuevo_cursor: u64,
+    pub hay_mas: bool,
 }
 
 /// query params para GET /cambios
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct ObtenerCambiosRequest {
-    pub desde: Option<u64>, // cursor a partir del cual obtener eventos
+    pub desde: Option<u64>,
 }
 
-/// representa la selección local del usuario para un grupo
-/// actualizado para la Entrega 9: ahora incluye la categoría elegida
+/// representa la selección local del usuario para un grupo (Entrega 7)
+/// se mantiene igual, sin cambios
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct CuentaGrupoSeleccionDTO {
     pub grupo_id: String,
     pub cuenta_id: String,
     pub moneda: String,
-    pub categoria_id: Option<String>, // categoría para las partes. None = "Otros gastos"
 }
 
-/// representa una parte que llegó sin cuenta elegida 
+/// representa la selección de categoría para las partes de un grupo (Entrega 9)
+/// sección 2.1: "el usuario puede elegir la categoría para las partes que bajen en adelante;
+/// si no elige, se usa 'Otros gastos'."
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct CategoriaGrupoSeleccionDTO {
+    pub grupo_id: String,
+    pub categoria_id: Option<String>, // None = "Otros gastos" (categoría por defecto)
+}
+
+/// representa una parte que llegó sin cuenta elegida (pendiente de clasificación)
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct ParteGrupoPendienteDTO {
@@ -51,7 +60,7 @@ pub struct ParteGrupoPendienteDTO {
     pub concepto: String,
     pub fecha: String,
     pub moneda: String,
-    pub monto_parte: String, 
+    pub monto_parte: String,
     pub incluye_redondeo: bool,
     pub posicion_cursor: u64,
 }
