@@ -108,7 +108,7 @@ export default function PerfilPage() {
   }
 
   return (
-    <div className="accounts-page">
+    <div className="accounts-page profile-page">
       <div className="accounts-shell">
         <AccountsSidebar
           active={usuario ? "profile" : "auth"}
