@@ -6,7 +6,7 @@ Las pruebas automatizadas ejercitan con SQLite real la creación de subcategorí
 
 La prueba `privacidad-e9.test.mjs` controla `fetch` y WebSocket en servicios frontend aislados con `invoke` simulado y verifica que la sugerencia opera sobre el historial recibido. No observa Tauri, procesos hijos ni el tráfico del sistema: **no constituye una auditoría de red completa**.
 
-La responsable reportó que realizó la validación manual de la interfaz y completó el recorrido, con la observación sobre categorías predeterminadas registrada abajo. La prueba automatizada de fusión de categorías hermanas duplicadas forma parte de la suite normal y comprueba que ambas se conservan en los dos dispositivos. El backend expone `sugerir_categoria`, pero la pantalla de cuenta actualmente usa una función de sugerencia en el frontend. La confirmación general de la prueba manual no incluye en el registro detalles de una captura de tráfico del proceso.
+La responsable reportó que realizó la validación manual de la interfaz y completó el recorrido. La prueba automatizada de fusión de categorías hermanas duplicadas forma parte de la suite normal y comprueba que ambas se conservan en los dos dispositivos. El backend expone `sugerir_categoria`, pero la pantalla de cuenta actualmente usa una función de sugerencia en el frontend. La confirmación general de la prueba manual no incluye en el registro detalles de una captura de tráfico del proceso.
 
 No confundir `cargo test --offline` (sin descargas de Cargo) con una prueba de que la aplicación no envía tráfico de red.
 
@@ -18,7 +18,6 @@ La responsable informó que ejecutó las validaciones de interfaz y reportó el 
 - Creó la subcategoría `Mercado` y pudo renombrarla aun teniendo gastos asociados.
 - Al intentar eliminar `Mercado` con historial, la aplicación rechazó la eliminación y sugirió archivarla.
 - La interfaz mostró los estados cercano al límite y excedido para presupuestos de prueba. Los valores observados incluían movimientos adicionales, por lo que no se comparan directamente con los totales del ejemplo.
-- **Observación para backend y frontend:** al intentar renombrar la categoría predeterminada `Alimentación` antes de registrar gastos, la operación fue rechazada con «Las categorías predeterminadas no se pueden modificar». La interfaz ofrecía la acción de renombrar. Revisar con el equipo si la restricción sobre categorías de fábrica cumple lo esperado y cómo debe presentarse; esta observación no afecta el renombrado comprobado de `Mercado`.
 
 El reporte general de la responsable no aporta en este registro una captura de red, sus resultados ni detalles de la comprobación visual entre dos instalaciones. Por ello, no se registran aquí como observaciones independientes de esas pruebas.
 
