@@ -52,7 +52,7 @@ export default function MonedasPage() {
   }
 
   return (
-    <div className="accounts-page patrimonio-page">
+    <div className="accounts-page patrimonio-page monedas-page">
       <div className="accounts-shell">
         <AccountsSidebar active="monedas" sesionActiva={Boolean(usuario)} />
         <main className="accounts-workspace">
