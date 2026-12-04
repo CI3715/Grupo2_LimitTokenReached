@@ -209,6 +209,22 @@
   cursor: not-allowed;
 }
 
+:root[data-theme="dark"] .accounts-page.tasas-page .rate-delete-actions .rate-delete-cancel {
+  border-color: var(--cc-border);
+  background: var(--cc-surface-muted);
+  color: var(--cc-text);
+}
+
+:root[data-theme="dark"] .accounts-page.tasas-page .rate-delete-actions .rate-delete-cancel:hover {
+  background: var(--cc-surface-raised);
+}
+
+:root[data-theme="dark"] .accounts-page.tasas-page .rate-delete-actions .rate-delete-confirm {
+  border-color: var(--cc-danger);
+  background: var(--cc-danger);
+  color: var(--cc-on-accent);
+}
+
 @media (max-width: 700px) {
   .tasas-header {
       align-items: stretch;
