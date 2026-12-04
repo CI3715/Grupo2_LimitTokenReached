@@ -63,7 +63,9 @@ async fn ejecutar_sincronizacion(app: &AppHandle) -> Result<u64, String> {
             .inner()
             .as_ref()
             .guardar_sesion_vencida(true);
-        return Err(manejar_error(app, error.clone()));
+        let mensaje = manejar_error(app, error.clone());
+        let _ = app.emit("sesion-vencida", &mensaje);
+        return Err(mensaje);
     }
     resultado_cola.map_err(|error| manejar_error(app, error))?;
 
@@ -105,7 +107,7 @@ pub async fn sincronizar_grupos(app: AppHandle) -> Result<u64, String> {
 
 pub fn iniciar_sincronizacion_automatica(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
-        // Primer tick al abrir la aplicación y luego cada 5 minutos (300 segundos)
+        // Primer tick al abrir la aplicación y luego cada 60 segundos (1 minuto)
         let mut intervalo = tokio::time::interval(Duration::from_secs(60));
 
         loop {

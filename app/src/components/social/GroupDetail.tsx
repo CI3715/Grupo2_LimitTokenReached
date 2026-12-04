@@ -8,15 +8,20 @@ import type {
   RegistrarGastoRequestDTO,
   UsuarioResumenDTO,
 } from "@/types/social";
+import type { CategoriaDTO } from "@/types/movements";
 
 export type GroupSyncView = {
   cuentas: Account[];
   seleccion: string;
+  categorias: CategoriaDTO[];
+  categoriaSeleccionada: string;
+  cargandoCategorias: boolean;
   estado: SyncStatus;
   guardando: boolean;
   sincronizando: boolean;
   error: string;
   vincular: (cuentaId: string) => Promise<boolean>;
+  cambiarCategoria: (categoriaId: string) => Promise<boolean>;
   sincronizar: () => Promise<boolean>;
 };
 
@@ -42,6 +47,13 @@ function formatSyncTimestamp(timestamp: string) {
     dateStyle: "short",
     timeStyle: "short",
   }).format(date);
+}
+
+function nombreCategoria(categoria: CategoriaDTO, categorias: CategoriaDTO[]) {
+  const padre = categoria.padre_id
+    ? categorias.find((item) => item.id === categoria.padre_id)
+    : undefined;
+  return padre ? `${padre.nombre} › ${categoria.nombre}` : categoria.nombre;
 }
 
 export function GroupDetail({
@@ -115,6 +127,30 @@ export function GroupDetail({
             </button>
           )}
         </div>
+
+        <label className="group-category-select">
+          Categoría para nuevos gastos recibidos
+          <select
+            value={sync.categoriaSeleccionada}
+            disabled={
+              sync.guardando ||
+              sync.cargandoCategorias ||
+              sync.categorias.length === 0
+            }
+            onChange={(event) => void sync.cambiarCategoria(event.target.value)}
+          >
+            {sync.categorias.map((categoria) => (
+              <option key={categoria.id} value={categoria.id}>
+                {nombreCategoria(categoria, sync.categorias)}
+              </option>
+            ))}
+          </select>
+          <small>
+            {sync.cargandoCategorias
+              ? "Cargando categorías…"
+              : "Se aplicará a las partes que se descarguen desde ahora. Si no eliges otra, se usará “Otros gastos”."}
+          </small>
+        </label>
 
         <div className="group-account-sync-status">
           {sync.estado.ultima_sincronizacion && (

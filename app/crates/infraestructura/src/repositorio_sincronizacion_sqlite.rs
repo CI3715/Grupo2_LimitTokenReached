@@ -185,10 +185,14 @@ impl RepositorioSincronizacion for RepositorioSincronizacionSqlite {
     ) -> Result<Option<contrato::sincronizacion::CategoriaGrupoSeleccionDTO>, String> {
         let conn = self.conexion.lock().map_err(|error| error.to_string())?;
         let perfil_id = crate::bd::exigir_perfil_activo(&conn)?;
+
         conn.query_row(
-            "SELECT grupo_id, categoria_id
-             FROM categoria_por_grupo
-             WHERE perfil_id = ?1 AND grupo_id = ?2",
+            "SELECT cpg.grupo_id, cpg.categoria_id
+             FROM categoria_por_grupo cpg
+             JOIN categoria c ON c.id = cpg.categoria_id
+             WHERE cpg.perfil_id = ?1
+               AND cpg.grupo_id = ?2
+               AND c.archivada = 0",
             params![perfil_id, grupo_id],
             |row| {
                 Ok(contrato::sincronizacion::CategoriaGrupoSeleccionDTO {
@@ -207,33 +211,37 @@ impl RepositorioSincronizacion for RepositorioSincronizacionSqlite {
     ) -> Result<(), String> {
         let conn = self.conexion.lock().map_err(|error| error.to_string())?;
         let perfil_id = crate::bd::exigir_perfil_activo(&conn)?;
-        let categoria_visible: bool = conn
+        let categoria_id = seleccion.categoria_id.trim();
+
+        let pertenece_a_perfil: Option<String> = conn
             .query_row(
-                "SELECT EXISTS (
-                    SELECT 1
-                    FROM categoria c
-                    LEFT JOIN categoria_propietario cp ON cp.categoria_id = c.id
-                    WHERE c.id = ?1
-                      AND (cp.perfil_id IS NULL OR cp.perfil_id = ?2)
-                )",
-                params![seleccion.categoria_id, perfil_id],
+                "SELECT c.id
+                 FROM categoria c
+                 LEFT JOIN categoria_propietario cp ON cp.categoria_id = c.id
+                 WHERE c.id = ?1
+                   AND (cp.perfil_id IS NULL OR cp.perfil_id = ?2)",
+                params![categoria_id, perfil_id],
                 |row| row.get(0),
             )
+            .optional()
             .map_err(|error| error.to_string())?;
-        if !categoria_visible {
+
+        if pertenece_a_perfil.is_none() {
             return Err("La categoría seleccionada no pertenece a tu perfil.".to_string());
         }
 
+        let ahora = chrono::Utc::now().to_rfc3339();
         conn.execute(
             "INSERT INTO categoria_por_grupo
              (perfil_id, grupo_id, categoria_id, actualizada_en)
-             VALUES (?1, ?2, ?3, CURRENT_TIMESTAMP)
+             VALUES (?1, ?2, ?3, ?4)
              ON CONFLICT(perfil_id, grupo_id) DO UPDATE SET
                 categoria_id = excluded.categoria_id,
                 actualizada_en = excluded.actualizada_en",
-            params![perfil_id, seleccion.grupo_id, seleccion.categoria_id],
+            params![perfil_id, seleccion.grupo_id, categoria_id, ahora],
         )
         .map_err(|error| error.to_string())?;
+
         Ok(())
     }
 

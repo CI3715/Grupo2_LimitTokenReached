@@ -296,6 +296,33 @@
   white-space: nowrap;
 }
 
+.group-category-select {
+  display: grid;
+  gap: 6px;
+  color: #42584f;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.group-category-select select {
+  width: 100%;
+  min-height: 40px;
+  padding: 9px 11px;
+  border: 1px solid #cbd9d2;
+  border-radius: 9px;
+  background: #fbfdfc;
+  color: #20352d;
+  font: inherit;
+  font-size: 13px;
+}
+
+.group-category-select small {
+  color: #71847a;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.45;
+}
+
 .group-linked-account {
   display: grid;
   justify-items: end;
@@ -692,6 +719,7 @@
   .group-expenses,
   .group-account-sync,
   .group-detail-header,
+  .group-category-select select,
   .group-member-card,
   .group-invitation-card,
   .group-list-card,
@@ -744,6 +772,7 @@
 :root[data-theme="dark"] .accounts-page.groups-page :is(
   .group-section-heading p,
   .group-muted,
+  .group-category-select small,
   .group-detail-header p,
   .group-account-sync-status small,
   .group-linked-account,
@@ -782,6 +811,7 @@
   .group-form label,
   .group-inline-form label,
   .group-account-sync label,
+  .group-category-select,
   .group-participant-list legend,
   .group-form .group-checkbox-row,
   .group-optional

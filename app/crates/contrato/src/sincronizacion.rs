@@ -48,7 +48,7 @@ pub struct ParteGrupoPendienteDTO {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct CuentaGrupoSeleccionDTO {
-    // epresenta la selección local del usuario.
+    // Representa la selección local del usuario.
     pub grupo_id: String,
     pub cuenta_id: String,
     pub moneda: String,

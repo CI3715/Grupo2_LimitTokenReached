@@ -66,6 +66,18 @@ function syncProps(overrides = {}) {
       },
     ],
     seleccion: '',
+    categorias: [
+      {
+        id: '00000000-0000-0000-0000-000000000007',
+        nombre: 'Otros gastos',
+        tipo: 'Gasto',
+        padre_id: null,
+        archivada: false,
+        creada_en: '2026-01-01T00:00:00Z',
+      },
+    ],
+    categoriaSeleccionada: '00000000-0000-0000-0000-000000000007',
+    cargandoCategorias: false,
     estado: {
       cursor: 0,
       ultima_sincronizacion: null,
@@ -75,6 +87,7 @@ function syncProps(overrides = {}) {
     sincronizando: false,
     error: '',
     vincular: async () => true,
+    cambiarCategoria: async () => true,
     sincronizar: async () => true,
     ...overrides,
   };
@@ -111,6 +124,48 @@ test('selector muestra solo cuentas activas de la moneda del grupo', () => {
 
   assert.match(html, /Disponible/);
   assert.doesNotMatch(html, /Inactiva|Otra moneda/);
+});
+
+test('selector de categoría muestra Otros gastos como predeterminada', () => {
+  const html = renderToStaticMarkup(
+    React.createElement(GroupDetail, detalleProps(syncProps())),
+  );
+
+  assert.match(html, /Categoría para nuevos gastos recibidos/);
+  assert.match(html, /Otros gastos/);
+  assert.match(html, /Se aplicará a las partes que se descarguen desde ahora/);
+});
+
+test('selector muestra subcategorías con el nombre de su padre', () => {
+  const categoriaPadre = {
+    id: 'category-parent',
+    nombre: 'Alimentación',
+    tipo: 'Gasto',
+    padre_id: null,
+    archivada: false,
+    creada_en: '2026-01-01T00:00:00Z',
+  };
+  const categoriaHija = {
+    id: 'category-child',
+    nombre: 'Mercado',
+    tipo: 'Gasto',
+    padre_id: 'category-parent',
+    archivada: false,
+    creada_en: '2026-01-01T00:00:00Z',
+  };
+  const html = renderToStaticMarkup(
+    React.createElement(
+      GroupDetail,
+      detalleProps(
+        syncProps({
+          categorias: [categoriaPadre, categoriaHija],
+          categoriaSeleccionada: 'category-child',
+        }),
+      ),
+    ),
+  );
+
+  assert.match(html, /Alimentación › Mercado/);
 });
 
 test('sesión vencida desactiva sincronización y muestra mensaje', () => {

@@ -24,26 +24,38 @@ pub async fn ejecutar(
                 mensaje,
             })?;
 
+    let mut nombres_grupo: HashMap<String, String> = HashMap::new();
+    let mut categorias_grupo: HashMap<String, Uuid> = HashMap::new();
+
     loop {
         let lote = cliente.obtener_cambios(cursor, token.clone()).await?;
-        let mut nombres_grupo: HashMap<String, Option<String>> = HashMap::new();
-        let mut categorias_grupo: HashMap<String, Uuid> = HashMap::new();
         let mut movimientos = Vec::new();
         let mut pendientes = Vec::new();
+
         for evento in &lote.eventos {
+            let ya_aplicado = repo_sincronizacion
+                .evento_ya_aplicado(&evento.id_evento)
+                .map_err(|mensaje| crate::puertos::ErrorOperacion {
+                    status: None,
+                    mensaje,
+                })?;
+            if ya_aplicado {
+                continue;
+            }
+
             if !nombres_grupo.contains_key(&evento.grupo_id) {
-                let nombre_grupo = match cliente
+                if let Ok(detalle) = cliente
                     .obtener_detalle_grupo(evento.grupo_id.clone(), token.clone())
                     .await
                 {
-                    Ok(detalle) => Some(detalle.nombre),
-                    Err(_) => None,
-                };
-                nombres_grupo.insert(evento.grupo_id.clone(), nombre_grupo);
+                    let nombre = detalle.nombre.trim();
+                    if !nombre.is_empty() {
+                        nombres_grupo.insert(evento.grupo_id.clone(), nombre.to_string());
+                    }
+                }
             }
-            let nombre_grupo = nombres_grupo
-                .get(&evento.grupo_id)
-                .and_then(|n| n.as_deref());
+            let nombre_grupo = nombres_grupo.get(&evento.grupo_id).map(|n| n.as_str());
+
             let categoria_id = match categorias_grupo.get(&evento.grupo_id) {
                 Some(categoria_id) => *categoria_id,
                 None => {
@@ -63,6 +75,7 @@ pub async fn ejecutar(
                     categoria_id
                 }
             };
+
             match preparar_evento_con_categoria(
                 evento,
                 nombre_grupo,
