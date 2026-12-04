@@ -33,6 +33,7 @@ fn gasto(id: &str, monto: &str, fecha: &str, categoria: &str) -> MovimientoDTO {
         monto_resultante: monto.to_string(),
         fecha: fecha.to_string(),
         categoria_id: Some(categoria.to_string()),
+        categoria_nombre: None,
         nota: None,
         es_correccion: false,
         movimiento_original_id: None,
