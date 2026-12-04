@@ -226,7 +226,7 @@ export default function TasasPage() {
                     <header>
                       <div>
                         <h2>
-                          {origin} → {destination}
+                          {origin} ➜ {destination}
                         </h2>
                         <p>
                           {originCurrency?.nombre ?? origin} a{" "}

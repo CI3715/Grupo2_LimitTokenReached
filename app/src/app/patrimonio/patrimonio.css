@@ -286,3 +286,37 @@
       padding: 18px;
     }
 }
+
+:root[data-theme="dark"] .patrimonio-page .patrimonio-total {
+  border-color: var(--cc-border);
+  background: var(--cc-success-surface);
+  color: var(--cc-success);
+}
+
+:root[data-theme="dark"] .patrimonio-page .patrimonio-total strong {
+  color: var(--cc-success);
+}
+
+:root[data-theme="dark"] .patrimonio-page .patrimonio-currency {
+  border-color: var(--cc-border);
+  background: var(--cc-surface);
+}
+
+:root[data-theme="dark"] .patrimonio-page .patrimonio-table thead th {
+  background: var(--cc-surface-muted);
+  color: var(--cc-form-muted);
+}
+
+:root[data-theme="dark"] .patrimonio-page .patrimonio-subtotal th {
+  background: var(--cc-surface-raised);
+  color: var(--cc-text);
+}
+
+:root[data-theme="dark"] .patrimonio-page .patrimonio-rate-content small,
+:root[data-theme="dark"] .patrimonio-page .patrimonio-rate-muted {
+  color: var(--cc-form-muted);
+}
+
+:root[data-theme="dark"] .patrimonio-page .patrimonio-rate-missing {
+  color: var(--cc-warning);
+}
