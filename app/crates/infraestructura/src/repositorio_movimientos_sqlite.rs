@@ -47,6 +47,28 @@ fn texto_a_tipo(valor: &str) -> Result<TipoMovimiento, String> {
     }
 }
 
+fn obtener_nombre_categoria(
+    conn: &Connection,
+    categoria_id: &Uuid,
+) -> Result<Option<String>, String> {
+    conn.query_row(
+        "
+        SELECT
+            CASE
+                WHEN p.nombre IS NOT NULL THEN p.nombre || ' › ' || c.nombre
+                ELSE c.nombre
+            END AS categoria_nombre
+        FROM categoria c
+        LEFT JOIN categoria p ON p.id = c.padre_id
+        WHERE c.id = ?1
+        ",
+        params![categoria_id.to_string()],
+        |row| row.get::<_, String>(0),
+    )
+    .optional()
+    .map_err(|e| format!("No se pudo obtener el nombre de la categoría: {e}"))
+}
+
 fn cargar_movimiento_desde(conn: &Connection, id: &Uuid) -> Result<Movimiento, String> {
     let perfil_id = crate::bd::exigir_perfil_activo(conn)?;
     let fila = conn
@@ -261,6 +283,8 @@ impl RepositorioMovimientos for RepositorioMovimientosSqlite {
         )
         .map_err(|e| format!("No se pudo actualizar el saldo: {e}"))?;
 
+        let categoria_nombre = obtener_nombre_categoria(&tx, &movimiento.categoria_id)?;
+
         tx.commit()
             .map_err(|e| format!("Error al confirmar el movimiento: {e}"))?;
 
@@ -275,6 +299,7 @@ impl RepositorioMovimientos for RepositorioMovimientosSqlite {
             monto_resultante: movimiento.monto.to_string(),
             fecha: movimiento.fecha.to_string(),
             categoria_id: Some(movimiento.categoria_id.to_string()),
+            categoria_nombre,
             nota: movimiento.nota.clone(),
             es_correccion: false,
             movimiento_original_id: None,
@@ -378,6 +403,8 @@ impl RepositorioMovimientos for RepositorioMovimientosSqlite {
 
         let monto_resultante =
             calcular_monto_resultante_ajuste(&tx, &ajuste.movimiento_original_id, &ajuste.id)?;
+        let categoria_nombre =
+            obtener_nombre_categoria(&tx, &movimiento_original.categoria_id)?;
 
         tx.commit()
             .map_err(|e| format!("Error al confirmar el ajuste: {e}"))?;
@@ -393,6 +420,7 @@ impl RepositorioMovimientos for RepositorioMovimientosSqlite {
             monto_resultante: monto_resultante.to_string(),
             fecha: movimiento_original.fecha.to_string(),
             categoria_id: Some(movimiento_original.categoria_id.to_string()),
+            categoria_nombre,
             nota: None,
             es_correccion: true,
             movimiento_original_id: Some(ajuste.movimiento_original_id.to_string()),
@@ -518,16 +546,20 @@ impl RepositorioMovimientos for RepositorioMovimientosSqlite {
             .prepare(
                 "
             SELECT
-                id,
-                cuenta_id,
-                tipo,
-                monto,
-                fecha,
-                categoria_id,
-                nota,
-                es_correccion,
-                movimiento_original_id,
-                orden_evento
+                movs.id,
+                movs.cuenta_id,
+                movs.tipo,
+                movs.monto,
+                movs.fecha,
+                movs.categoria_id,
+                CASE
+                    WHEN p.nombre IS NOT NULL THEN p.nombre || ' › ' || c.nombre
+                    ELSE c.nombre
+                END AS categoria_nombre,
+                movs.nota,
+                movs.es_correccion,
+                movs.movimiento_original_id,
+                movs.orden_evento
             FROM (
                 SELECT
                     m.id AS id,
@@ -572,12 +604,14 @@ impl RepositorioMovimientos for RepositorioMovimientosSqlite {
                        WHERE cuenta_id = a.cuenta_id),
                       'perfil-legado'
                   ) = ?2
-            )
-            ORDER BY fecha DESC,
-                     orden_movimiento DESC,
-                     es_correccion ASC,
-                     movimiento_original_id ASC,
-                     orden_evento DESC
+            ) movs
+            LEFT JOIN categoria c ON c.id = movs.categoria_id
+            LEFT JOIN categoria p ON p.id = c.padre_id
+            ORDER BY movs.fecha DESC,
+                     movs.orden_movimiento DESC,
+                     movs.es_correccion ASC,
+                     movs.movimiento_original_id ASC,
+                     movs.orden_evento DESC
             ",
             )
             .map_err(|e| format!("No se pudo preparar el historial: {e}"))?;
@@ -592,9 +626,10 @@ impl RepositorioMovimientos for RepositorioMovimientosSqlite {
                     row.get::<_, String>(4)?,
                     row.get::<_, String>(5)?,
                     row.get::<_, Option<String>>(6)?,
-                    row.get::<_, i64>(7)? != 0,
-                    row.get::<_, Option<String>>(8)?,
-                    row.get::<_, i64>(9)?,
+                    row.get::<_, Option<String>>(7)?,
+                    row.get::<_, i64>(8)? != 0,
+                    row.get::<_, Option<String>>(9)?,
+                    row.get::<_, i64>(10)?,
                 ))
             })
             .map_err(|e| format!("No se pudo consultar el historial: {e}"))?;
@@ -607,13 +642,13 @@ impl RepositorioMovimientos for RepositorioMovimientosSqlite {
         let mut correcciones_por_original: HashMap<String, Vec<(String, Decimal, i64)>> =
             HashMap::new();
         for fila in &filas {
-            if fila.7 {
-                if let Some(original_id) = fila.8.clone() {
+            if fila.8 {
+                if let Some(original_id) = fila.9.clone() {
                     let variacion = escalado_a_decimal(fila.3);
                     correcciones_por_original
                         .entry(original_id)
                         .or_default()
-                        .push((fila.0.clone(), variacion, fila.9));
+                        .push((fila.0.clone(), variacion, fila.10));
                 }
             } else {
                 montos_originales.insert(fila.0.clone(), escalado_a_decimal(fila.3));
@@ -642,6 +677,7 @@ impl RepositorioMovimientos for RepositorioMovimientosSqlite {
                     monto_raw,
                     fecha,
                     categoria_id,
+                    categoria_nombre,
                     nota,
                     es_correccion,
                     movimiento_original_id,
@@ -683,6 +719,7 @@ impl RepositorioMovimientos for RepositorioMovimientosSqlite {
                         },
                         fecha,
                         categoria_id: Some(categoria_id),
+                        categoria_nombre,
                         nota,
                         es_correccion,
                         movimiento_original_id,

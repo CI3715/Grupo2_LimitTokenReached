@@ -645,6 +645,7 @@ mod tests {
             monto_resultante: amount.to_string(),
             fecha: "2026-03-15".to_string(),
             categoria_id: Some("categoria".to_string()),
+            categoria_nombre: None,
             nota: Some("Compra".to_string()),
             es_correccion: correction,
             movimiento_original_id: correction.then(|| "original".to_string()),

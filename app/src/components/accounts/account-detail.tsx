@@ -197,7 +197,7 @@ export function AccountDetail({
                           {isExpense ? "−" : movement.es_correccion ? "↕" : "+"}
                         </span>
                         <div className="movement-description">
-                          <strong>{movement.es_correccion ? "Corrección" : movement.tipo}</strong>
+                          <strong>{movement.es_correccion ? "Corrección" : (movement.categoria_nombre ?? movement.tipo)}</strong>
                           <span>{movement.nota || "Sin nota"}</span>
                           <span className="movement-date">{movement.fecha}</span>
                           {!movement.es_correccion && isCorrected && <small className="movement-corrected-label">Corregido</small>}

@@ -43,6 +43,7 @@ pub struct MovimientoDTO {
     pub monto_resultante: String,
     pub fecha: String,
     pub categoria_id: Option<String>,
+    pub categoria_nombre: Option<String>,
     pub nota: Option<String>,
     pub es_correccion: bool,
     pub movimiento_original_id: Option<String>, // None si es original, Some(id) si es ajuste
