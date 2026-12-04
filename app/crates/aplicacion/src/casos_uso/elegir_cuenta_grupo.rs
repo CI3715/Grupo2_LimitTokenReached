@@ -24,7 +24,11 @@ pub fn ejecutar(
     repo_cuentas: &dyn RepositorioCuentas,
     repo_categorias: &dyn RepositorioCategorias,
 ) -> Result<usize, String> {
-    if seleccion.moneda != moneda_grupo {
+    if !seleccion
+        .moneda
+        .trim()
+        .eq_ignore_ascii_case(moneda_grupo.trim())
+    {
         return Err("La cuenta elegida no tiene la moneda del grupo.".to_string());
     }
 
@@ -32,7 +36,11 @@ pub fn ejecutar(
     if !cuenta.activa {
         return Err("La cuenta elegida no está activa.".to_string());
     }
-    if cuenta.moneda_codigo != moneda_grupo {
+    if !cuenta
+        .moneda_codigo
+        .trim()
+        .eq_ignore_ascii_case(moneda_grupo.trim())
+    {
         return Err("La cuenta elegida no tiene la moneda del grupo.".to_string());
     }
 

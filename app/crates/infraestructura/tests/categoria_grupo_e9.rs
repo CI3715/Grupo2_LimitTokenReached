@@ -160,7 +160,9 @@ fn usa_otros_gastos_cuando_la_categoria_elegida_se_archiva() {
 
 #[test]
 fn aplica_la_categoria_configurada_al_gasto_del_grupo() {
-    let (sync, _, conexion) = repositorios_y_conexion();
+    let (sync, categorias, conexion) = repositorios_y_conexion();
+    elegir_categoria_grupo::ejecutar(seleccion("grupo-1", ALIMENTACION), &sync, &categorias)
+        .unwrap();
     conexion
         .execute(
             "INSERT INTO cuenta
@@ -189,7 +191,9 @@ fn aplica_la_categoria_configurada_al_gasto_del_grupo() {
         incluye_redondeo: true,
         posicion_cursor: 7,
     };
-    let categoria_id = Uuid::parse_str(ALIMENTACION).unwrap();
+    let categoria = elegir_categoria_grupo::categoria_efectiva("grupo-1", &sync, &categorias)
+        .expect("Debería resolver la categoría elegida para el grupo");
+    let categoria_id = Uuid::parse_str(&categoria.id).unwrap();
 
     let resultado =
         preparar_evento_con_categoria(&evento, Some("Viaje"), categoria_id, &sync, &CuentasPrueba)

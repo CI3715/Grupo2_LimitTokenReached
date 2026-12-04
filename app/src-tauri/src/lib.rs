@@ -123,7 +123,7 @@ pub fn run() {
                 Box::new(ClienteSocialHttp::new(url_servidor));
             app.manage(cliente_social);
 
-            // Iniciar sincronización automática al arrancar y cada 5 minutos
+            // Iniciar sincronización automática al arrancar y cada 60 segundos
             comandos::sync::iniciar_sincronizacion_automatica(app.handle().clone());
 
             Ok(())

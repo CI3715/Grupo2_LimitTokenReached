@@ -4,8 +4,7 @@ use chrono::NaiveDate;
 use rust_decimal::Decimal;
 use uuid::Uuid;
 
-use crate::puertos::EventoGrupoPreparado;
-use crate::puertos::{RepositorioCuentas, RepositorioSincronizacion};
+use crate::puertos::{EventoGrupoPreparado, RepositorioCuentas, RepositorioSincronizacion};
 use contrato::EventoCambioDTO;
 use dominio::movimiento::{Movimiento, TipoMovimiento};
 
@@ -70,14 +69,11 @@ pub fn preparar_evento(
     repo_sincronizacion: &dyn RepositorioSincronizacion,
     repo_cuentas: &dyn RepositorioCuentas,
 ) -> Result<ResultadoPreparacion, String> {
-    let categoria_id =
-        Uuid::parse_str(crate::casos_uso::elegir_categoria_grupo::CATEGORIA_OTROS_GASTOS)
-            .map_err(|_| "La categoría de gastos de grupo no es válida.".to_string())?;
-
     preparar_evento_con_categoria(
         evento,
         nombre_grupo,
-        categoria_id,
+        Uuid::parse_str(crate::casos_uso::elegir_categoria_grupo::CATEGORIA_OTROS_GASTOS)
+            .map_err(|_| "La categoría de gastos de grupo no es válida.".to_string())?,
         repo_sincronizacion,
         repo_cuentas,
     )
@@ -104,7 +100,15 @@ pub fn preparar_evento_con_categoria(
     };
 
     let cuenta = repo_cuentas.obtener_cuenta_por_id(&seleccion.cuenta_id)?;
-    if !cuenta.activa || cuenta.moneda_codigo != evento.moneda || seleccion.moneda != evento.moneda
+    if !cuenta.activa
+        || !cuenta
+            .moneda_codigo
+            .trim()
+            .eq_ignore_ascii_case(evento.moneda.trim())
+        || !seleccion
+            .moneda
+            .trim()
+            .eq_ignore_ascii_case(evento.moneda.trim())
     {
         return Ok(ResultadoPreparacion::Pendiente(evento_preparado));
     }
