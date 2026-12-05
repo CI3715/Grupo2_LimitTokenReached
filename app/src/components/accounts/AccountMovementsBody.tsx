@@ -1,25 +1,24 @@
 import { MovimientoDTO } from "@/types/movements";
 import { minorUnits } from "@/types/account-money";
 import { Currency } from "@/types/accounts";
-import { useState } from "react";
-import { Decimal } from "decimal.js";
-import {amount, movementEffect} from "@/services/utils";
+import { amount } from "@/types/account-money";
+import { movementEffect} from "@/types/movements";
 interface AccountMovementsBodyProps {
     movements: MovimientoDTO[];
-    currency?: Currency;
+    currency: Currency;
     movementsError?: string | null; 
-
+    onCorrectMovement: (movement: MovimientoDTO) => void;
 }
 
 
-function AccountMovementsBody({movements, currency, movementsError}: AccountMovementsBodyProps) {
+function AccountMovementsBody({movements, currency, movementsError, onCorrectMovement}: AccountMovementsBodyProps) {
 
     //constantes usadas por el componente 
     const correctionByOriginal = new Map<string, MovimientoDTO[]>();
 
 
     //estados usados por el componente
-    const [correctionMovement, setCorrectionMovement] = useState<MovimientoDTO | null>(null);
+
     return (
         <section className="movements-list" aria-labelledby="movements-title">
                 <div className="section-heading">
@@ -58,7 +57,7 @@ function AccountMovementsBody({movements, currency, movementsError}: AccountMove
                                 type="button"
                                 className="account-secondary movement-correct-button"
                                 onClick={() => {
-                                  setCorrectionMovement(movement);
+                                  onCorrectMovement(movement);
                                 }}
                               >
                                 {isCorrected ? "Corregir nuevamente" : "Corregir"}

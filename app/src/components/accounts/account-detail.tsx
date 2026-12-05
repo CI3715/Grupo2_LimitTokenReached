@@ -6,12 +6,11 @@ import AccountCorrectionForm from "@/components/accounts/AccountCorrectionForm";
 import AccountSectionDetails from "./AccountSectionDetails";
 import AccountMovementsBody from "./AccountMovementsBody";
 import { useState } from "react";
-import Decimal from "decimal.js";
 import { minorUnits } from "@/types/account-money";
 import type { MovimientoDTO } from "@/types/movements";
 import { AccountsSidebar } from "@/components/accounts/accounts-sidebar";
 import AccountHeader from "./AccountHeader";
-import {movementEffect} from "@/services/utils";
+import {movementEffect} from "@/types/movements";
 
 
 
@@ -96,10 +95,11 @@ export function AccountDetail({
           )}
           {correctionMovement && currency && (
             <AccountCorrectionForm
-              movements={movements}
+              movement={correctionMovement}
               currency={currency}
               onCorrect={onCorrect}
               onMovementRegistered={onMovementRegistered}
+              onClose={() => setCorrectionMovement(null)}
             />
           )}
 
@@ -120,6 +120,8 @@ export function AccountDetail({
             movements={movements}
             currency={currency}
             movementsError={movementsError}
+            onCorrectMovement={setCorrectionMovement}
+
           />
         </main>
       </div>

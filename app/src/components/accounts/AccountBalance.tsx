@@ -1,11 +1,11 @@
-import {amount} from "@/services/utils";
+import {amount} from "@/types/account-money";
 import { minorUnits } from "@/types/account-money";
 import  {Account, Currency } from "@/types/accounts";
 
 
 interface AccountBallanceProps {
   account: Account;
-  currency?: Currency;
+  currency: Currency;
 }
 
 function AccountBallance ({account, currency}: AccountBallanceProps) {
