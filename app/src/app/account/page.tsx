@@ -44,11 +44,18 @@ function AccountDetailContent() {
     return <main className="account-detail-loading">Cargando cuenta...</main>;
   }
 
+  const currency = currencies.find(
+    (item) => item.codigo === account.moneda_codigo,
+  );
+  if (!currency) {
+    return <main className="account-detail-loading">Cargando moneda...</main>;
+  }
+
   return (
     <AccountDetail
       key={account.id}
       account={account}
-      currency={currencies.find((item) => item.codigo === account.moneda_codigo)}
+      currency={currency}
       movements={movements}
       movementsError={movementsError}
       formOpen={formOpen}
