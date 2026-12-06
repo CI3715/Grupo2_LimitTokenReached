@@ -1,6 +1,6 @@
 //Este componente contiene los detalles de la barra de las cuentas 
 //ES decir, es la seccion que maneja los gastos, los ingresos, ajustes, etc
-import ListItems from "../global/ListItems";
+import ListItems from "@/components/global/lists/ListItems";
 import initial from "decimal.js";
 import type {Currency} from "../../types/accounts";
 
