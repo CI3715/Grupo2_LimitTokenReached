@@ -1,10 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import type { UseFormReturn } from "react-hook-form";
-
+import { Button } from "../global/buttons/Button";
 import { GlobalForm, FormField } from "@/components/forms";
 import { PersistirSesionCheckbox } from "@/components/auth/PersistirSesionCheckbox";
+import { LoginFooter } from "@/components/auth/LoginFooter";
 import { loginSchema, type LoginFormValues } from "@/types/schemas";
 import "./auth.css";
 
@@ -73,23 +73,17 @@ export function LoginForm({
                 {mensaje}
               </p>
             )}
-            <button
+            <Button
               className="account-primary"
               type="submit"
               disabled={form.formState.isSubmitting || cargandoPreferencia}
             >
               {form.formState.isSubmitting ? "Conectando…" : "Iniciar sesión"}
-            </button>
+            </Button>
           </>
         )}
       </GlobalForm>
-      <p className="auth-footer">
-        ¿No tienes cuenta? <Link href="/registro/">Regístrate</Link>
-      </p>
-      <p className="auth-note">
-        Si el servidor no está disponible, tus datos financieros locales
-        seguirán funcionando.
-      </p>
+      <LoginFooter />
     </section>
   );
 }

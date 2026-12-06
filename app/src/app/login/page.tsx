@@ -1,21 +1,13 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
-import type { UseFormReturn } from "react-hook-form";
-
 import { AccountsSidebar } from "@/components/accounts/accounts-sidebar";
 import { LoginForm } from "@/components/auth/LoginForm";
-import { iniciarSesionDesdeFormulario } from "@/features/auth/login";
+import { useLogin } from "@/features/auth/useLogin";
 import { usePersistirSesion } from "@/features/auth/usePersistirSesion";
 import { useAuthSession } from "@/features/auth/useAuthSession";
-import type { IniciarSesionRequest } from "@/types/autenticacion";
-import type { LoginFormValues } from "@/types/schemas";
 
 export default function LoginPage() {
   const { usuario } = useAuthSession();
-  const router = useRouter();
-  const [mensaje, setMensaje] = useState("");
   const {
     persistirSesion,
     cargandoPreferencia,
@@ -23,26 +15,7 @@ export default function LoginPage() {
     errorPreferencia,
     cambiarPersistirSesion,
   } = usePersistirSesion();
-
-  function enviar(
-    datos: LoginFormValues,
-    form: UseFormReturn<LoginFormValues>,
-  ) {
-    setMensaje("");
-    const request: IniciarSesionRequest = {
-      ...datos,
-      persistir_sesion: persistirSesion,
-    };
-    return iniciarSesionDesdeFormulario(
-      request,
-      form,
-      setMensaje,
-      () => {
-        window.dispatchEvent(new Event("auth-session-changed"));
-        router.push("/");
-      },
-    );
-  }
+  const { mensaje, enviar } = useLogin(persistirSesion);
 
   return (
     <div className="accounts-page">
