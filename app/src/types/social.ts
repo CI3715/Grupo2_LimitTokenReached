@@ -1,3 +1,6 @@
+import { Account } from "@/types/accounts";
+import { CategoriaDTO } from "@/types/movements";
+import { SyncStatus } from "@/types/accounts";
 export interface UsuarioResumenDTO {
   nombre_usuario: string;
   nombre_visible: string;
@@ -107,3 +110,34 @@ export interface DetalleGrupoDTO extends GrupoDTO {
   balances: Record<string, string>;
   partes: ParteGastoDTO[];
 }
+
+
+//types utiles en los grupos de GroupDetail, requeridos para que el componente funcione bien
+export type GroupSyncView = {
+  cuentas: Account[];
+  seleccion: string;
+  categorias: CategoriaDTO[];
+  categoriaSeleccionada: string;
+  cargandoCategorias: boolean;
+  estado: SyncStatus;
+  guardando: boolean;
+  sincronizando: boolean;
+  error: string;
+  vincular: (cuentaId: string) => Promise<boolean>;
+  cambiarCategoria: (categoriaId: string) => Promise<boolean>;
+  sincronizar: () => Promise<boolean>;
+};
+
+export type Props = {
+  detalle: DetalleGrupoDTO;
+  usuarioActual: string;
+  amigos: UsuarioResumenDTO[];
+  pending: boolean;
+  gastoFeedback: string;
+  sync: GroupSyncView;
+  onInvite: (nombreUsuario: string) => Promise<boolean>;
+  onRegisterExpense: (datos: RegistrarGastoRequestDTO) => Promise<boolean>;
+  onPreview: (
+    datos: RegistrarGastoRequestDTO,
+  ) => Promise<ParteGastoDTO[]>;
+};
