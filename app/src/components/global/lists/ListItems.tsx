@@ -1,6 +1,6 @@
 //Imports necesarios
 import Decimal from "decimal.js";
-import type { Currency } from "../../types/accounts";
+import type { Currency } from "@/types/accounts";
 
 interface ListItemsProps{
     texto: string;
