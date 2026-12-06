@@ -1,5 +1,5 @@
 "use client";
-
+import { Button } from "@/components/global/buttons/Button";
 import { AccountsSidebar } from "@/components/accounts/accounts-sidebar";
 import { CategoryCreateForm } from "@/components/categories/CategoryCreateForm";
 import { CategoryTree } from "@/components/categories/CategoryTree";
@@ -31,14 +31,14 @@ export default function CategoriesPage() {
                 hasta dos niveles.
               </p>
             </div>
-            <button
+            <Button
               type="button"
               className="account-secondary"
               onClick={() => void management.load()}
               disabled={management.loading || management.busy}
             >
               Actualizar
-            </button>
+            </Button>
           </header>
 
           {management.notice && (
