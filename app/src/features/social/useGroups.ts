@@ -1,7 +1,9 @@
 "use client";
-
 import { useCallback, useEffect, useState } from "react";
+import type { UseFormReturn } from "react-hook-form";
 
+import { iniciarSesionDesdeFormulario } from "@/features/auth/login";
+import { reautenticarOnlineDesdeFormulario } from "@/features/auth/reautenticarOnline";
 import {
   crearGrupo,
   invitarMiembroGrupo,
@@ -18,14 +20,33 @@ import type {
   ParteGastoDTO,
   RegistrarGastoRequestDTO,
 } from "@/types/social";
+import type { IniciarSesionRequest } from "@/types/autenticacion";
+import type {
+  LoginFormValues,
+  ReautenticacionFormValues,
+} from "@/types/schemas";
 
 const listaInicial: ListaGruposDTO = { miembros: [], invitaciones: [] };
+
+interface OpcionesUseGroups {
+  persistirSesion: boolean;
+  correoUsuario: string | null;
+  mostrarMensajeLogin: (mensaje: string) => void;
+  alIniciarSesion: () => void;
+  alReautenticar: () => void | Promise<void>;
+}
+
+interface SincronizacionGastos {
+  seleccion: string;
+  sincronizando: boolean;
+  sincronizar: () => Promise<boolean>;
+}
 
 function mensajeDeError(error: unknown, fallback: string) {
   return typeof error === "string" ? error : fallback;
 }
 
-export function useGroups(activo: boolean) {
+export function useGroups(activo: boolean, opciones: OpcionesUseGroups) {
   const [grupos, setGrupos] = useState<ListaGruposDTO>(listaInicial);
   const [detalle, setDetalle] = useState<DetalleGrupoDTO | null>(null);
   const [grupoSeleccionado, setGrupoSeleccionado] = useState("");
@@ -69,6 +90,36 @@ export function useGroups(activo: boolean) {
       previsualizarDivisionGrupo(datos),
     [],
   );
+
+  function enviarLogin(
+    datos: LoginFormValues,
+    form: UseFormReturn<LoginFormValues>,
+  ) {
+    opciones.mostrarMensajeLogin("");
+    const request: IniciarSesionRequest = {
+      ...datos,
+      persistir_sesion: opciones.persistirSesion,
+    };
+    return iniciarSesionDesdeFormulario(
+      request,
+      form,
+      opciones.mostrarMensajeLogin,
+      opciones.alIniciarSesion,
+    );
+  }
+
+  function reautenticarOnline(
+    contrasena: string,
+    form: UseFormReturn<ReautenticacionFormValues>,
+  ) {
+    if (!opciones.correoUsuario) return;
+    return reautenticarOnlineDesdeFormulario(
+      opciones.correoUsuario,
+      contrasena,
+      form,
+      opciones.alReautenticar,
+    );
+  }
 
   useEffect(() => {
     void Promise.resolve().then(cargarGrupos);
@@ -120,7 +171,7 @@ export function useGroups(activo: boolean) {
     }
   }
 
-  async function registrarGasto(
+  async function registrarGastoEnGrupo(
     grupoId: string,
     datos: RegistrarGastoRequestDTO,
   ) {
@@ -147,6 +198,22 @@ export function useGroups(activo: boolean) {
     }
   }
 
+  async function registrarGasto(
+    datos: RegistrarGastoRequestDTO,
+    sincronizacion: SincronizacionGastos,
+  ) {
+    if (!grupoSeleccionado) return false;
+    const registrado = await registrarGastoEnGrupo(grupoSeleccionado, datos);
+    if (
+      registrado &&
+      sincronizacion.seleccion &&
+      !sincronizacion.sincronizando
+    ) {
+      await sincronizacion.sincronizar();
+    }
+    return registrado;
+  }
+
   return {
     grupos,
     detalle,
@@ -159,6 +226,8 @@ export function useGroups(activo: boolean) {
     cargarGrupos,
     cargarDetalle,
     previsualizar,
+    enviarLogin,
+    reautenticarOnline,
     crear,
     responderInvitacion,
     invitar,

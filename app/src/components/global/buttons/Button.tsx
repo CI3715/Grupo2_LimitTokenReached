@@ -3,17 +3,19 @@ import type { ReactNode } from "react";
 interface ButtonProps {
   type?: "button" | "submit";
   className?: string;
-  disabled: boolean;
+  pressed?:boolean;
+  disabled?: boolean;
   onClick?: () => void;
-  children: ReactNode;
+  children?: ReactNode;
   title?: string | undefined
 }
 
 export function Button({
   type = "button",
   className = "account-secondary",
-  disabled,
+  disabled = false,
   onClick,
+  pressed,
   children,
   title
 }: ButtonProps) {
@@ -22,6 +24,7 @@ export function Button({
       type={type}
       className={className}
       disabled={disabled}
+      aria-pressed={pressed}
       onClick={onClick}
       title={title}
     >
