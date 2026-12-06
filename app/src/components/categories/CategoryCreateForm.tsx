@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@/components/global/buttons/Button";
 import { useState } from "react";
 import type { CrearCategoriaRequest } from "@/types/categories";
 import type { CategoriaDTO, TipoCategoriaDTO } from "@/types/movements";
@@ -81,17 +82,17 @@ export function CategoryCreateForm({
           ))}
         </select>
       </label>
-      <button
+      <Button
         className="account-primary"
         type="submit"
         disabled={busy || !name.trim()}
-      >
+        >
         {busy
           ? "Guardando…"
           : parentId
             ? "Crear subcategoría"
             : "Crear categoría"}
-      </button>
+      </Button>
       {parentId && <small>Las subcategorías no pueden tener categorías hijas.</small>}
     </form>
   );
