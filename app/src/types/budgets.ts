@@ -3,6 +3,9 @@ export type EstadoPresupuesto =
   | "CercaDelLimite"
   | "Excedido";
 
+export type ViewMode = "budgets" | "report";
+
+
 export type DefinirPresupuestoRequest = {
   categoria_id: string;
   limite: number;
