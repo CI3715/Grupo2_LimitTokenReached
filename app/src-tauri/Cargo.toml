@@ -28,6 +28,7 @@ tauri-build = { version = "2.0", features = [] }
 [dependencies]
 # Framework ejecutable Tauri (Heredado del workspace)
 tauri = { workspace = true }
+tauri-plugin-dialog = "2"
 rusqlite = {version = "0.31", features = ["bundled"] }
 serde_json = {workspace = true}
 serde = { workspace = true}

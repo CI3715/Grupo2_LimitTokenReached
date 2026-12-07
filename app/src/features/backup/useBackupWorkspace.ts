@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { isTauri } from "@tauri-apps/api/core";
+import { open } from "@tauri-apps/plugin-dialog";
 import { useBackup } from "@/features/backup/useBackup";
 import {
   BACKUP_DESTINATION_STORAGE_KEY,
@@ -61,6 +63,7 @@ export function useBackupWorkspace(): BackupWorkspaceModel {
     syncResult,
   } = backup;
   const [pickerNotice, setPickerNotice] = useState("");
+  const [exportPickerNotice, setExportPickerNotice] = useState("");
   const [syncNotice, setSyncNotice] = useState("");
   const [savedDestination, setSavedDestination] =
     useState<BackupSyncDestination | null>(null);
@@ -93,6 +96,52 @@ export function useBackupWorkspace(): BackupWorkspaceModel {
     },
     [],
   );
+
+  const selectImportFile = useCallback(async () => {
+    setPickerNotice("");
+    if (!isTauri()) {
+      setPickerNotice(BACKUP_MESSAGES.filePickerUnavailable);
+      return null;
+    }
+
+    try {
+      const selected = await open({
+        multiple: false,
+        directory: false,
+        filters: [
+          {
+            name: "Copia de seguridad",
+            extensions: ["ccbak"],
+          },
+        ],
+      });
+      return typeof selected === "string" ? selected : null;
+    } catch (error: unknown) {
+      console.error(BACKUP_MESSAGES.filePickerLog, error);
+      setPickerNotice(BACKUP_MESSAGES.filePickerError);
+      return null;
+    }
+  }, []);
+
+  const selectExportDirectory = useCallback(async () => {
+    setExportPickerNotice("");
+    if (!isTauri()) {
+      setExportPickerNotice(BACKUP_MESSAGES.folderPickerUnavailable);
+      return null;
+    }
+
+    try {
+      const selected = await open({
+        multiple: false,
+        directory: true,
+      });
+      return typeof selected === "string" ? selected : null;
+    } catch (error: unknown) {
+      console.error(BACKUP_MESSAGES.folderPickerLog, error);
+      setExportPickerNotice(BACKUP_MESSAGES.folderPickerError);
+      return null;
+    }
+  }, []);
 
   const exportar = useCallback(
     (values: ExportBackupFormValues) =>
@@ -144,6 +193,7 @@ export function useBackupWorkspace(): BackupWorkspaceModel {
 
   return {
     backup,
+    exportPickerNotice,
     pickerNotice,
     syncNotice,
     savedDestination,
@@ -151,6 +201,8 @@ export function useBackupWorkspace(): BackupWorkspaceModel {
       ? formattedDate(syncResult.fecha_ultima_sync)
       : "sin registros en esta sesión",
     choosePath,
+    selectExportDirectory,
+    selectImportFile,
     exportar,
     importar,
     sincronizar,

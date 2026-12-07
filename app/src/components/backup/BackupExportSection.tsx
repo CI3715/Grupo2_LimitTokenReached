@@ -14,11 +14,15 @@ type BackupExportSectionProps = {
     BackupOperations,
     "exportResult" | "exportError" | "exporting"
   >;
+  pickerNotice: string;
+  selectDirectory: () => Promise<string | null>;
   onExport: (values: ExportBackupFormValues) => Promise<boolean>;
 };
 
 export function BackupExportSection({
   backup,
+  pickerNotice,
+  selectDirectory,
   onExport,
 }: BackupExportSectionProps) {
   const exportForm = useForm<ExportBackupFormValues>({
@@ -47,6 +51,16 @@ export function BackupExportSection({
     }
   }
 
+  async function handleSelectDirectory() {
+    const path = await selectDirectory();
+    if (path) {
+      exportForm.setValue("ruta_destino", path, {
+        shouldDirty: true,
+        shouldValidate: true,
+      });
+    }
+  }
+
   return (
     <section className="backup-panel" aria-labelledby="backup-export-title">
       <div className="backup-panel-heading">
@@ -70,12 +84,28 @@ export function BackupExportSection({
             className="backup-export-path"
           >
             {(props) => (
-              <input
-                {...exportForm.register("ruta_destino")}
-                {...props}
-                autoComplete="off"
-                placeholder={"C:\\User\\Desktop\\Copia\\"}
-              />
+              <>
+                <div className="backup-path-control">
+                  <input
+                    {...exportForm.register("ruta_destino")}
+                    {...props}
+                    autoComplete="off"
+                    placeholder={"C:\\User\\Desktop\\Copia\\"}
+                  />
+                  <button
+                    type="button"
+                    className="account-secondary"
+                    onClick={() => void handleSelectDirectory()}
+                  >
+                    Examinar
+                  </button>
+                </div>
+                {pickerNotice && (
+                  <p className="backup-note" role="status">
+                    {pickerNotice}
+                  </p>
+                )}
+              </>
             )}
           </FormField>
           <div className="backup-encryption-control">

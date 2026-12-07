@@ -1,6 +1,5 @@
 "use client";
 
-import { useRef } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { FormProvider, useForm } from "react-hook-form";
 import { FormField } from "@/components/forms/FormField";
@@ -16,20 +15,16 @@ type BackupImportSectionProps = {
     "importResult" | "importError" | "importing"
   >;
   pickerNotice: string;
-  choosePath: (
-    file: File | undefined,
-    setValue: (path: string) => void,
-  ) => void;
+  selectImportFile: () => Promise<string | null>;
   onImport: (values: ImportBackupFormValues) => Promise<boolean>;
 };
 
 export function BackupImportSection({
   backup,
   pickerNotice,
-  choosePath,
+  selectImportFile,
   onImport,
 }: BackupImportSectionProps) {
-  const importPicker = useRef<HTMLInputElement>(null);
   const importForm = useForm<ImportBackupFormValues>({
     resolver: zodResolver(importBackupSchema),
     defaultValues: { ruta_archivo: "", frase_de_paso: "" },
@@ -42,6 +37,13 @@ export function BackupImportSection({
         ruta_archivo: values.ruta_archivo,
         frase_de_paso: "",
       });
+    }
+  }
+
+  async function handleSelectFile() {
+    const path = await selectImportFile();
+    if (path) {
+      importForm.setValue("ruta_archivo", path, { shouldValidate: true });
     }
   }
 
@@ -75,28 +77,10 @@ export function BackupImportSection({
                   autoComplete="off"
                   placeholder={"C:\\Copias\\respaldo.ccbak"}
                 />
-                <input
-                  ref={importPicker}
-                  className="backup-file-picker"
-                  type="file"
-                  accept=".ccbak"
-                  aria-label="Seleccionar archivo de respaldo"
-                  onChange={(event) => {
-                    choosePath(
-                      event.currentTarget.files?.[0],
-                      (path) =>
-                        importForm.setValue("ruta_archivo", path, {
-                          shouldValidate: true,
-                        }),
-                    );
-                    event.currentTarget.value = "";
-                  }}
-                  id="backup-import-picker"
-                />
                 <button
                   type="button"
                   className="account-secondary"
-                  onClick={() => importPicker.current?.click()}
+                  onClick={() => void handleSelectFile()}
                 >
                   Examinar
                 </button>

@@ -10,12 +10,14 @@ export function BackupWorkspace({ model }: { model: BackupWorkspaceModel }) {
     <div className="backup-sections">
       <BackupExportSection
         backup={backup}
+        pickerNotice={model.exportPickerNotice}
+        selectDirectory={model.selectExportDirectory}
         onExport={model.exportar}
       />
       <BackupImportSection
         backup={backup}
         pickerNotice={model.pickerNotice}
-        choosePath={model.choosePath}
+        selectImportFile={model.selectImportFile}
         onImport={model.importar}
       />
       <BackupSyncSection

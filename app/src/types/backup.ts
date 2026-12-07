@@ -66,6 +66,7 @@ export type BackupOperations = {
 
 export type BackupWorkspaceModel = {
   backup: BackupOperations;
+  exportPickerNotice: string;
   pickerNotice: string;
   syncNotice: string;
   savedDestination: BackupSyncDestination | null;
@@ -74,6 +75,8 @@ export type BackupWorkspaceModel = {
     file: File | undefined,
     setValue: (path: string) => void,
   ) => void;
+  selectExportDirectory: () => Promise<string | null>;
+  selectImportFile: () => Promise<string | null>;
   exportar: (values: ExportBackupFormValues) => Promise<boolean>;
   importar: (values: ImportBackupFormValues) => Promise<boolean>;
   sincronizar: (values: DeviceSyncFormValues) => Promise<boolean>;
