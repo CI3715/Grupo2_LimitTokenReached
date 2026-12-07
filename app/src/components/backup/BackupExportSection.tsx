@@ -1,0 +1,178 @@
+"use client";
+
+import { zodResolver } from "@hookform/resolvers/zod";
+import { FormProvider, useForm, useWatch } from "react-hook-form";
+import { FormField } from "@/components/forms/FormField";
+import type { BackupOperations } from "@/types/backup";
+import {
+  exportBackupSchema,
+  type ExportBackupFormValues,
+} from "@/types/schemas";
+
+type BackupExportSectionProps = {
+  backup: Pick<
+    BackupOperations,
+    "exportResult" | "exportError" | "exporting"
+  >;
+  onExport: (values: ExportBackupFormValues) => Promise<boolean>;
+};
+
+export function BackupExportSection({
+  backup,
+  onExport,
+}: BackupExportSectionProps) {
+  const exportForm = useForm<ExportBackupFormValues>({
+    resolver: zodResolver(exportBackupSchema),
+    defaultValues: {
+      ruta_destino: "",
+      cifrar: true,
+      frase_de_paso: "",
+      confirmar_frase: "",
+    },
+  });
+  const encryptionEnabled = useWatch({
+    control: exportForm.control,
+    name: "cifrar",
+  });
+
+  async function submitExport(values: ExportBackupFormValues) {
+    const success = await onExport(values);
+    if (success) {
+      exportForm.reset({
+        ruta_destino: values.ruta_destino,
+        cifrar: values.cifrar,
+        frase_de_paso: "",
+        confirmar_frase: "",
+      });
+    }
+  }
+
+  return (
+    <section className="backup-panel" aria-labelledby="backup-export-title">
+      <div className="backup-panel-heading">
+        <span className="backup-icon" aria-hidden="true">
+          ↑
+        </span>
+        <div>
+          <h2 id="backup-export-title">Exportar copia de seguridad</h2>
+          <p>Crea una copia local de tus eventos.</p>
+        </div>
+      </div>
+      <FormProvider {...exportForm}>
+        <form
+          className="backup-form backup-export-form form-stack"
+          onSubmit={exportForm.handleSubmit(submitExport)}
+        >
+          <FormField<ExportBackupFormValues>
+            name="ruta_destino"
+            label="Ruta de destino"
+            help="Escribe una carpeta para guardar respaldo.ccbak, o indica directamente la ruta de un archivo .ccbak."
+            className="backup-export-path"
+          >
+            {(props) => (
+              <input
+                {...exportForm.register("ruta_destino")}
+                {...props}
+                autoComplete="off"
+                placeholder={"C:\\User\\Desktop\\Copia\\"}
+              />
+            )}
+          </FormField>
+          <div className="backup-encryption-control">
+            <strong>Cifrar copia de seguridad</strong>
+            <div
+              className="backup-toggle-group"
+              role="group"
+              aria-label="Cifrado de la copia"
+            >
+              <span
+                className={`backup-toggle-indicator${!encryptionEnabled ? " is-unciphered" : ""}`}
+                aria-hidden="true"
+              />
+              <button
+                type="button"
+                aria-pressed={encryptionEnabled}
+                className={encryptionEnabled ? "is-selected" : undefined}
+                onClick={() =>
+                  exportForm.setValue("cifrar", true, {
+                    shouldDirty: true,
+                    shouldValidate: true,
+                  })
+                }
+              >
+                Cifrar
+              </button>
+              <button
+                type="button"
+                aria-pressed={!encryptionEnabled}
+                className={!encryptionEnabled ? "is-selected" : undefined}
+                onClick={() =>
+                  exportForm.setValue("cifrar", false, {
+                    shouldDirty: true,
+                    shouldValidate: true,
+                  })
+                }
+              >
+                No cifrar
+              </button>
+            </div>
+          </div>
+          {!encryptionEnabled && (
+            <p className="backup-warning" role="alert">
+              La copia quedará sin cifrar y contendrá información financiera
+              legible.
+            </p>
+          )}
+          {encryptionEnabled && (
+            <div className="form-grid form-grid-two-columns backup-passphrase-fields">
+              <FormField<ExportBackupFormValues>
+                name="frase_de_paso"
+                label="Frase de paso"
+              >
+                {(props) => (
+                  <input
+                    {...exportForm.register("frase_de_paso")}
+                    {...props}
+                    type="password"
+                    autoComplete="new-password"
+                  />
+                )}
+              </FormField>
+              <FormField<ExportBackupFormValues>
+                name="confirmar_frase"
+                label="Repite la frase de paso"
+              >
+                {(props) => (
+                  <input
+                    {...exportForm.register("confirmar_frase")}
+                    {...props}
+                    type="password"
+                    autoComplete="new-password"
+                  />
+                )}
+              </FormField>
+            </div>
+          )}
+          {backup.exportError && (
+            <p className="backup-error" role="alert">
+              {backup.exportError}
+            </p>
+          )}
+          {backup.exportResult && (
+            <p className="backup-success" role="status">
+              Copia creada con {backup.exportResult.cantidad_eventos} eventos
+              en {backup.exportResult.ruta_archivo}.
+            </p>
+          )}
+          <button
+            className="account-primary"
+            type="submit"
+            disabled={backup.exporting}
+          >
+            {backup.exporting ? "Exportando…" : "Exportar copia"}
+          </button>
+        </form>
+      </FormProvider>
+    </section>
+  );
+}
