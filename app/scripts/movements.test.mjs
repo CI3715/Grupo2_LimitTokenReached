@@ -184,47 +184,38 @@ test('sin catálogo real muestra estado vacío y deshabilita el registro', () =>
   assert.match(html, /type="submit"[^>]*disabled/);
 });
 
-test('sugerencias: coincidencia exacta prioritaria y excluye categorías archivadas', () => {
-  const { suggestCategoryFromHistory } = load('src/features/movements/register-movement.ts', {
-    '@/services/budgets': { listBudgetProgress: async () => [] },
-    '@/services/registerMovement': { movementError() {}, registerMovement() {} },
+test('sugerencias: el formulario delega en el comando local del backend', async () => {
+  const invocaciones = [];
+  const invoke = async (nombre, datos) => {
+    invocaciones.push({ nombre, datos });
+    if (datos.texto === 'regalo para Ana') {
+      return { categoria_id: null, categoria_nombre: null, motivo: 'sin sugerencia' };
+    }
+    return {
+      categoria_id: 'transport',
+      categoria_nombre: 'Transporte',
+      motivo: 'coincidencia exacta',
+    };
+  };
+  const { suggestCategory } = load('src/services/suggestCategory.ts', {
+    '@tauri-apps/api/core': { invoke },
   });
-  const categories = [
-    { id: 'exacta', nombre: 'Alimentación', tipo: 'Gasto', padre_id: null, archivada: false },
-    { id: 'palabras', nombre: 'Transporte', tipo: 'Gasto', padre_id: null, archivada: false },
-    { id: 'archivada', nombre: 'Servicios', tipo: 'Gasto', padre_id: null, archivada: true },
-  ];
-  const history = [
-    { tipo: 'Gasto', es_correccion: false, nota: 'Compra del mercado', categoria_id: 'exacta', fecha: '2026-10-01' },
-    { tipo: 'Gasto', es_correccion: false, nota: 'Compra mercado', categoria_id: 'palabras', fecha: '2026-10-18' },
-    { tipo: 'Gasto', es_correccion: false, nota: 'pago mercado', categoria_id: 'archivada', fecha: '2026-10-19' },
-  ];
 
-  const result = suggestCategoryFromHistory('Compra del mercado', history, categories);
-  assert.equal(result.categoriaId, 'exacta');
+  const result = await suggestCategory('compra taxi');
+  assert.deepEqual(invocaciones, [
+    { nombre: 'sugerir_categoria', datos: { texto: 'compra taxi', grupo_id: null } },
+  ]);
+  assert.equal(result.categoriaId, 'transport');
+  assert.equal(result.categoriaNombre, 'Transporte');
+  assert.equal(result.nota, 'compra taxi');
   assert.match(result.motivo, /exacta/i);
-});
 
-test('sugerencias: desempata por fecha reciente y usa el diccionario de fábrica', () => {
-  const { suggestCategoryFromHistory } = load('src/features/movements/register-movement.ts', {
-    '@/services/budgets': { listBudgetProgress: async () => [] },
-    '@/services/registerMovement': { movementError() {}, registerMovement() {} },
+  const sinSugerencia = await suggestCategory('regalo para Ana', 'grupo-1');
+  assert.equal(sinSugerencia, null);
+  assert.deepEqual(invocaciones[1], {
+    nombre: 'sugerir_categoria',
+    datos: { texto: 'regalo para Ana', grupo_id: 'grupo-1' },
   });
-  const categories = [
-    { id: 'food', nombre: 'Alimentación', tipo: 'Gasto', padre_id: null, archivada: false },
-    { id: 'transport', nombre: 'Transporte', tipo: 'Gasto', padre_id: null, archivada: false },
-  ];
-  const history = [
-    { tipo: 'Gasto', es_correccion: false, nota: 'compra café', categoria_id: 'food', fecha: '2026-10-01' },
-    { tipo: 'Gasto', es_correccion: false, nota: 'compra taxi', categoria_id: 'transport', fecha: '2026-10-20' },
-  ];
-  assert.equal(
-    suggestCategoryFromHistory('compra', history, categories).categoriaId,
-    'transport',
-  );
-  const factorySuggestion = suggestCategoryFromHistory('Pagué la gasolina', [], categories);
-  assert.equal(factorySuggestion.categoriaId, 'transport');
-  assert.match(factorySuggestion.motivo, /fábrica/i);
 });
 
 test('aviso de presupuesto se emite solo al cruzar el umbral o el límite', () => {

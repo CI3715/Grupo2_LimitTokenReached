@@ -44,17 +44,21 @@ test('categorías y presupuestos se envían a comandos locales y no a fetch', as
   assert.equal(red.length, 0);
 });
 
-test('la sugerencia usa el historial recibido sin llamar red ni comandos', () => {
+test('la sugerencia consulta el comando local y no la red', async () => {
   const red = [];
   const comandos = [];
-  const modulo = cargar('src/features/movements/register-movement.ts', {
-    '@/services/budgets': { listBudgetProgress: () => { comandos.push('presupuestos'); } },
-    '@/services/registerMovement': { registerMovement: () => { comandos.push('movimiento'); }, movementError: (error) => error },
+  const invoke = async (nombre, datos) => {
+    comandos.push({ nombre, datos });
+    return { categoria_id: 'mercado', categoria_nombre: 'Mercado', motivo: 'coincidencia exacta' };
+  };
+  const modulo = cargar('src/services/suggestCategory.ts', {
+    '@tauri-apps/api/core': { invoke },
   }, red);
-  const categorias = [{ id: 'mercado', nombre: 'Mercado', tipo: 'Gasto', padre_id: null, archivada: false }];
-  const historial = [{ tipo: 'Gasto', nota: 'mercado privado', categoria_id: 'mercado', fecha: '2026-11-03', es_correccion: false }];
-  const sugerencia = modulo.suggestCategoryFromHistory('mercado privado', historial, categorias);
+  const sugerencia = await modulo.suggestCategory('mercado privado');
   assert.equal(sugerencia.categoriaId, 'mercado');
   assert.equal(red.length, 0);
-  assert.equal(comandos.length, 0);
+  assert.equal(comandos.length, 1);
+  assert.equal(comandos[0].nombre, 'sugerir_categoria');
+  assert.equal(comandos[0].datos.texto, 'mercado privado');
+  assert.equal(comandos[0].datos.grupo_id, null);
 });
