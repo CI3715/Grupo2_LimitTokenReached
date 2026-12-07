@@ -2,6 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { FormProvider, useForm, useWatch } from "react-hook-form";
+import { Button } from "@/components/global/buttons/Button";
 import { FormField } from "@/components/forms/FormField";
 import type { BackupOperations } from "@/types/backup";
 import {
@@ -92,13 +93,13 @@ export function BackupExportSection({
                     autoComplete="off"
                     placeholder={"C:\\User\\Desktop\\Copia\\"}
                   />
-                  <button
+                  <Button
                     type="button"
                     className="account-secondary"
                     onClick={() => void handleSelectDirectory()}
                   >
                     Examinar
-                  </button>
+                  </Button>
                 </div>
                 {pickerNotice && (
                   <p className="backup-note" role="status">
@@ -119,10 +120,10 @@ export function BackupExportSection({
                 className={`backup-toggle-indicator${!encryptionEnabled ? " is-unciphered" : ""}`}
                 aria-hidden="true"
               />
-              <button
+              <Button
                 type="button"
-                aria-pressed={encryptionEnabled}
-                className={encryptionEnabled ? "is-selected" : undefined}
+                pressed={encryptionEnabled}
+                className={encryptionEnabled ? "is-selected" : ""}
                 onClick={() =>
                   exportForm.setValue("cifrar", true, {
                     shouldDirty: true,
@@ -131,11 +132,11 @@ export function BackupExportSection({
                 }
               >
                 Cifrar
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
-                aria-pressed={!encryptionEnabled}
-                className={!encryptionEnabled ? "is-selected" : undefined}
+                pressed={!encryptionEnabled}
+                className={!encryptionEnabled ? "is-selected" : ""}
                 onClick={() =>
                   exportForm.setValue("cifrar", false, {
                     shouldDirty: true,
@@ -144,7 +145,7 @@ export function BackupExportSection({
                 }
               >
                 No cifrar
-              </button>
+              </Button>
             </div>
           </div>
           {!encryptionEnabled && (
@@ -194,13 +195,13 @@ export function BackupExportSection({
               en {backup.exportResult.ruta_archivo}.
             </p>
           )}
-          <button
+          <Button
             className="account-primary"
             type="submit"
             disabled={backup.exporting}
           >
             {backup.exporting ? "Exportando…" : "Exportar copia"}
-          </button>
+          </Button>
         </form>
       </FormProvider>
     </section>
