@@ -4,9 +4,9 @@
 
 Las pruebas automatizadas ejercitan con SQLite real la creación de subcategorías, el límite, los cuatro gastos y sus estados, la tasa histórica y la conservación de la categoría archivada en el informe. También comprueban la exportación de eventos de categorías y presupuestos, y la sincronización por carpeta y conflictos de presupuesto. El cifrador del transporte es un doble de prueba.
 
-La prueba `privacidad-e9.test.mjs` controla `fetch` y WebSocket en servicios frontend aislados con `invoke` simulado y verifica que la sugerencia opera sobre el historial recibido. No observa Tauri, procesos hijos ni el tráfico del sistema: **no constituye una auditoría de red completa**.
+La prueba `privacidad-e9.test.mjs` controla `fetch` y WebSocket en servicios frontend aislados con `invoke` simulado y verifica que la sugerencia se pide al comando local `sugerir_categoria`, sin usar la red. No observa Tauri, procesos hijos ni el tráfico del sistema: **no constituye una auditoría de red completa**.
 
-La responsable reportó que realizó la validación manual de la interfaz y completó el recorrido. La prueba automatizada de fusión de categorías hermanas duplicadas forma parte de la suite normal y comprueba que ambas se conservan en los dos dispositivos. El backend expone `sugerir_categoria`, pero la pantalla de cuenta actualmente usa una función de sugerencia en el frontend. La confirmación general de la prueba manual no incluye en el registro detalles de una captura de tráfico del proceso.
+La responsable reportó que realizó la validación manual de la interfaz y completó el recorrido. La prueba automatizada de fusión de categorías hermanas duplicadas forma parte de la suite normal y comprueba que ambas se conservan en los dos dispositivos. El backend expone `sugerir_categoria` y la pantalla de cuenta lo consume mediante `src/services/suggestCategory.ts`; toda la lógica de sugerencias vive en el backend. La confirmación general de la prueba manual no incluye en el registro detalles de una captura de tráfico del proceso.
 
 No confundir `cargo test --offline` (sin descargas de Cargo) con una prueba de que la aplicación no envía tráfico de red.
 

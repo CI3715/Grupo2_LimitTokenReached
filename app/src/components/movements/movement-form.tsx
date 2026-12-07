@@ -123,11 +123,14 @@ export function MovementForm({
       }
       void onSuggestCategory(noteValue)
         .then((suggestion) => {
-          if (active) setCategorySuggestion(suggestion);
+          if (active) {
+            setCategorySuggestion(suggestion);
+            setHistoryLoadFailed(false);
+          }
         })
         .catch((caught: unknown) => {
-        console.warn("No se pudieron cargar sugerencias locales.", caught);
-        if (active) setHistoryLoadFailed(true);
+          console.warn("No se pudieron cargar las sugerencias.", caught);
+          if (active) setHistoryLoadFailed(true);
         });
     }, 350);
     return () => {
@@ -414,7 +417,7 @@ export function MovementForm({
           </small>
           {historyLoadFailed && (
             <small role="status">
-              Las sugerencias locales no están disponibles en este momento.
+              Las sugerencias no están disponibles en este momento.
             </small>
           )}
           {categorySuggestion &&
