@@ -2,13 +2,13 @@
 
 import { AccountsSidebar } from "@/components/accounts/accounts-sidebar";
 import { BackupWorkspace } from "@/components/backup/BackupWorkspace";
-import { useBackup } from "@/features/backup/useBackup";
+import { useBackupWorkspace } from "@/features/backup/useBackupWorkspace";
 import { useAuthSession } from "@/features/auth/useAuthSession";
 import "./respaldo.css";
 
 export default function BackupPage() {
   const { usuario } = useAuthSession();
-  const backup = useBackup();
+  const backupWorkspace = useBackupWorkspace();
 
   return (
     <div className="accounts-page backup-page">
@@ -26,7 +26,7 @@ export default function BackupPage() {
               </p>
             </div>
           </header>
-          <BackupWorkspace backup={backup} />
+          <BackupWorkspace model={backupWorkspace} />
         </main>
       </div>
     </div>
