@@ -171,7 +171,7 @@ def test_sesion_dura_60_minutos_y_perfil_exige_bearer_valido(
     )
     assert perfil.status_code == 200
     assert UsuarioDTO.model_validate_json(perfil.text).correo == usuario["correo"]
-    assert "id" not in perfil.json()
+    assert perfil.json()["id"] == usuario["id"]
     assert registro_auth["contrasena"] not in perfil.text
 
 
