@@ -1,15 +1,15 @@
 
-function today() {
-  const date = new Date();
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-}
-
 type TasasHeaderProps = {
   date: string;
+  todayDate: string;
   onDateChange: (date: string) => void;
 };
 
-export function TasasHeader({ date, onDateChange }: TasasHeaderProps) {
+export function TasasHeader({
+  date,
+  todayDate,
+  onDateChange,
+}: TasasHeaderProps) {
   return (
     <header className="accounts-header tasas-header">
       <div>
@@ -24,7 +24,7 @@ export function TasasHeader({ date, onDateChange }: TasasHeaderProps) {
         <input
           type="date"
           value={date}
-          max={today()}
+          max={todayDate}
           onChange={(event) => onDateChange(event.currentTarget.value)}
         />
       </label>

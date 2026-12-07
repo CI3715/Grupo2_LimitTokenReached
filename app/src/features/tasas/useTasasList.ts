@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { deleteRate as deleteRateService } from "@/services/deleteRate";
 import { listRateHistory } from "@/services/listRateHistory";
+import { TASAS_MESSAGES } from "@/features/tasas/tasas.constants";
 import { parseErrorValidacion } from "@/types/error_validacion";
 import type { TasaDTO } from "@/types/tasas";
 
@@ -22,7 +23,9 @@ function errorMessage(error: unknown) {
   ) {
     return error.mensaje;
   }
-  return error instanceof Error ? error.message : "Ocurrió un error inesperado.";
+  return error instanceof Error
+    ? error.message
+    : TASAS_MESSAGES.unexpectedError;
 }
 
 export function useTasasList({
@@ -43,7 +46,7 @@ export function useTasasList({
       setRates(history);
       return true;
     } catch (loadError) {
-      console.error("No se pudo cargar el historial de tasas.", loadError);
+      console.error(TASAS_MESSAGES.historyLoadError, loadError);
       setError(errorMessage(loadError));
       return false;
     } finally {
@@ -69,11 +72,11 @@ export function useTasasList({
         const historyUpdated = await loadRates(date);
         onNotice(
           historyUpdated
-            ? "Tasa eliminada; su registro se conserva en el historial."
-            : "Tasa eliminada, pero no se pudo actualizar el historial.",
+            ? TASAS_MESSAGES.rateDeleted
+            : TASAS_MESSAGES.rateDeletedHistoryError,
         );
       } catch (deleteError) {
-        console.error("No se pudo eliminar la tasa.", deleteError);
+        console.error(TASAS_MESSAGES.deleteError, deleteError);
         setError(errorMessage(deleteError));
       } finally {
         setDeletingId(null);
