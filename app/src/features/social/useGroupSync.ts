@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { useAuthSession } from "@/features/auth/useAuthSession";
+import { useTauriEvento } from "@/features/tauri/useTauriEvento";
 import type { Account } from "@/types/accounts";
 import { listAccounts } from "@/services/listAccounts";
 import { listCategories } from "@/services/listCategories";
@@ -83,6 +84,27 @@ export function useGroupSync(grupoId: string | null, moneda: string) {
       setCargandoCategorias(false);
     }
   }, [grupoId, perfilLocalId, usuarioId]);
+
+  const actualizarEstado = useCallback(async () => {
+    try {
+      setEstado(await obtenerEstadoSincronizacion());
+    } catch (cause: unknown) {
+      console.error(
+        "No se pudo actualizar el estado de sincronización.",
+        cause,
+      );
+    }
+  }, []);
+
+  useTauriEvento<number>("sincronizacion-completada", (cursor) => {
+    setEstado((anterior) => ({ ...anterior, cursor }));
+    void actualizarEstado();
+  });
+
+  useTauriEvento<string>("sesion-vencida", (mensaje) => {
+    setEstado((anterior) => ({ ...anterior, sesion_vencida: true }));
+    setError(mensaje);
+  });
 
   useEffect(() => {
     if (authCargando) return;

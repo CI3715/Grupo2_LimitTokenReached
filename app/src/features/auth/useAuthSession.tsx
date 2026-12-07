@@ -11,6 +11,7 @@ import {
 } from "react";
 
 import { AdoptarCuentasDefaultDialog } from "@/components/accounts/AdoptarCuentasDefaultDialog";
+import { useTauriEvento } from "@/features/tauri/useTauriEvento";
 import {
   adoptarCuentasDefault,
   hayCuentasDefaultPendientes,
@@ -214,6 +215,16 @@ export function AuthSessionProvider({ children }: { children: ReactNode }) {
       }
     })();
   }, [abrirAdopcionCuentasDefault]);
+
+  const manejarSesionVencida = useCallback((mensaje: string) => {
+    setUsuario(null);
+    setMostrarAdopcionDefault(false);
+    setErrorPerfil(mensaje);
+    setMensajeSesion(mensaje);
+    setCargando(false);
+  }, []);
+
+  useTauriEvento<string>("sesion-vencida", manejarSesionVencida);
 
   useEffect(() => {
     void Promise.resolve().then(cargarPerfil);
