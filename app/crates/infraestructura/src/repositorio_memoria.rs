@@ -1,8 +1,10 @@
-use aplicacion::puertos::{ReporteIntegridad, RepositorioEventos, ResumenFusion};
-use dominio::libro::EventoLibro;
+use aplicacion::puertos::{ReporteIntegridad, RepositorioEventos};
+use dominio::libro::{EventoLibro, ResumenFusion};
 
-/// Repositorio en memoria (Fake) para pruebas de contrato
-/// Siguiendo sugerencias, ahora implementa el puerto real de `aplicacion::puertos` 
+/// repositorio en memoria (Fake) para pruebas de contrato
+/// 
+/// siguiendo sugerencias, ahora implementa el puerto real de `aplicacion::puertos` 
+/// 
 /// Nota: actualmente es un stub mínimo. Su uso en pruebas de contrato está pendiente 
 /// de ampliación, lo cual ya está documentado en el ADR-009
 pub struct RepositorioMemoria;
@@ -22,7 +24,7 @@ impl RepositorioEventos for RepositorioMemoria {
         Ok(Vec::new())
     }
 
-    fn fusionar_lote_transaccional(&self, _eventos: &[EventoLibro]) -> Result<ResumenFusion, String> {
+    fn fusionar_lote_transaccional(&self, _eventos: &[EventoLibro]) -> Result<ResumenFusion, 
         todo!("Stub: fusionar_lote_transaccional pendiente de implementación para tests de contrato")
     }
 
