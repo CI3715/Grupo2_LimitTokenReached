@@ -86,14 +86,9 @@ def test_registro_persiste_hash_y_responde_solo_usuario_publico(
     }
     assert cliente.post("/usuarios", json=segundo).status_code == 201
     with Session(engine_prueba) as db:
-        filas = list(db.scalars(select(UsuarioDB).order_by(UsuarioDB.correo)))
-        hashes = [fila.hash_contrasena for fila in filas]
-        assert len(hashes) == 2
-        assert all(hash_guardado.startswith("$argon2") for hash_guardado in hashes)
-        assert hashes[0] != hashes[1]
-        assert all(
-            registro["contrasena"]
-            not in json.dumps(
+        filas = list(db.scalars(select(UsuarioDB).order_by(UsuarioDB.nombre_usuario)))
+        persistidos = [
+            json.dumps(
                 {
                     columna.name: getattr(fila, columna.name)
                     for columna in UsuarioDB.__table__.columns
@@ -101,7 +96,20 @@ def test_registro_persiste_hash_y_responde_solo_usuario_publico(
                 default=str,
             )
             for fila in filas
+        ]
+        hashes = [fila.hash_contrasena for fila in filas]
+        assert len(hashes) == 2
+        assert all(hash_guardado.startswith("$argon2") for hash_guardado in hashes)
+        assert hashes[0] != hashes[1]
+        assert all(
+            registro["contrasena"] not in persistido
+            and segundo["contrasena"] not in persistido
+            and registro["correo"] not in persistido
+            and segundo["correo"] not in persistido
+            for persistido in persistidos
         )
+        assert all(fila.correo_cifrado.startswith("v1:") for fila in filas)
+        assert all(fila.correo_hmac.startswith("h1:") for fila in filas)
 
 
 @pytest.mark.parametrize(

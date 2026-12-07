@@ -14,6 +14,7 @@ dependencies = [
     "email-validator>=2,<3",
     "sqlalchemy>=2,<3",
     "psycopg[binary]>=3.2",
+    "cryptography>=44",
     "argon2-cffi>=23.1",
     "PyJWT>=2.8",
 ]
@@ -49,10 +50,6 @@ root_package = "cuentas_claras"
 [[tool.importlinter.contracts]]
 name = "Regla de dependencia hexagonal"
 type = "layers"
-ignore_imports = [
-    "cuentas_claras.infraestructura.base_datos -> cuentas_claras.app.config.config",
-    "cuentas_claras.infraestructura.seguridad_auth -> cuentas_claras.app.config.config",
-]
 layers = [
     "cuentas_claras.app",
     "cuentas_claras.infraestructura",
