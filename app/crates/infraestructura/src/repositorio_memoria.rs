@@ -1,18 +1,9 @@
+use crate::puertos::RepositorioEventos; // usamos el puerto real, no creamos uno nuevo
 use contrato::{CrearCuentaRequest, CuentaDTO, ErrorValidacionDTO};
 use std::sync::Arc;
 use tokio::sync::Mutex;
 
-/// Puerto del repositorio
-#[allow(async_fn_in_trait)]
-pub trait RepositorioEventos: Send + Sync {
-    async fn guardar_cuenta(
-        &self,
-        request: CrearCuentaRequest,
-    ) -> Result<CuentaDTO, ErrorValidacionDTO>;
-    async fn listar_cuentas(&self) -> Result<Vec<CuentaDTO>, String>;
-}
-
-/// Repositorio en memoria para pruebas (sin SQLite ni red)
+/// Repositorio en memoria para pruebas de contrato (sin SQLite ni red)
 pub struct RepositorioMemoria {
     cuentas: Arc<Mutex<Vec<CuentaDTO>>>,
 }
