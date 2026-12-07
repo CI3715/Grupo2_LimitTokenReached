@@ -37,6 +37,10 @@ def test_amistad_solo_nace_tras_aceptacion_y_solo_responde_destinatario(social):
         otro = "beto" if usuario == "ana" else "ana"
         assert otro not in estado["amigos"]
         assert otro in estado[lista]
+        assert any(
+            elemento["id"] == invitacion and elemento["nombre_usuario"] == otro
+            for elemento in respuesta.json()[lista]
+        )
     for usuario in ("ana", "diana"):
         social.responder_amigo(invitacion, usuario, codigo=403)
     social.responder_amigo(invitacion)
@@ -143,8 +147,9 @@ def test_ajeno_recibe_mismo_404_en_todas_las_rutas_del_grupo(
 @pytest.mark.parametrize("quien_elimina", ["ana", "beto"])
 def test_eliminar_amistad_no_borra_grupos_ni_gastos(social, quien_elimina):
     amistad = social.amistad()
+    nombre_amigo = "beto" if quien_elimina == "ana" else "ana"
     respuesta_id = social.enviar(
-        quien_elimina, "GET", "/amistades/beto/id", 200
+        quien_elimina, "GET", f"/amistades/{nombre_amigo}/id", 200
     )
     assert respuesta_id.json()["id"] == amistad
     grupo = social.grupo()

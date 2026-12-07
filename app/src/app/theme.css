@@ -22,6 +22,11 @@
   --cc-warning-surface: #fff6df;
   --cc-success: #1e613c;
   --cc-success-surface: #e8f5ed;
+  --cc-progress-track: #e7eee9;
+  --cc-progress: #43a66c;
+  --cc-progress-warning: #e3a323;
+  --cc-progress-danger: #d34b42;
+  --cc-card-shadow: 0 4px 18px rgb(22 48 34 / 4%);
 }
 
 :root[data-theme="dark"] {
@@ -48,6 +53,11 @@
   --cc-warning-surface: #3b301b;
   --cc-success: #a8e1b9;
   --cc-success-surface: #1d3828;
+  --cc-progress-track: var(--cc-surface-muted);
+  --cc-progress: #63bd85;
+  --cc-progress-warning: #e3b24d;
+  --cc-progress-danger: #ed827a;
+  --cc-card-shadow: 0 4px 18px rgb(0 0 0 / 18%);
 }
 
 
@@ -270,15 +280,15 @@
 }
 
 :root[data-theme="dark"] .accounts-page .budget-progress span {
-  background-color: #63bd85;
+  background-color: var(--cc-progress);
 }
 
 :root[data-theme="dark"] .accounts-page .budget-progress.is-near span {
-  background-color: #e3b24d;
+  background-color: var(--cc-progress-warning);
 }
 
 :root[data-theme="dark"] .accounts-page .budget-progress.is-exceeded span {
-  background-color: #ed827a;
+  background-color: var(--cc-progress-danger);
 }
 
 :root[data-theme="dark"] .accounts-page .rate-delete-overlay,

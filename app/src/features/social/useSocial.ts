@@ -33,9 +33,9 @@ export function useSocial(activo: boolean) {
   const [error, setError] = useState("");
   const [requiereSesionOnline, setRequiereSesionOnline] = useState(false);
 
-  const cargarAmistades = useCallback(async () => {
+  const cargarAmistades = useCallback(async (silenciosa = false) => {
     if (!activo) return;
-    setCargando(true);
+    if (!silenciosa) setCargando(true);
     try {
       setAmistades(await listarAmistades());
       setError("");
@@ -54,7 +54,7 @@ export function useSocial(activo: boolean) {
           : mensajeDeError(cause, "No se pudieron cargar las amistades."),
       );
     } finally {
-      setCargando(false);
+      if (!silenciosa) setCargando(false);
     }
   }, [activo]);
 
@@ -64,11 +64,18 @@ export function useSocial(activo: boolean) {
     const reintentarCarga = () => {
       void cargarAmistades();
     };
+    const actualizarSolicitudes = () => {
+      if (document.visibilityState === "visible") {
+        void cargarAmistades(true);
+      }
+    };
     void Promise.resolve().then(reintentarCarga);
+    const intervalo = window.setInterval(actualizarSolicitudes, 30_000);
     window.addEventListener("auth-session-changed", reintentarCarga);
     window.addEventListener("online", reintentarCarga);
     window.addEventListener("focus", reintentarCarga);
     return () => {
+      window.clearInterval(intervalo);
       window.removeEventListener("auth-session-changed", reintentarCarga);
       window.removeEventListener("online", reintentarCarga);
       window.removeEventListener("focus", reintentarCarga);
