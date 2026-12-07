@@ -6,8 +6,8 @@ import os
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-from cuentas_claras.app.config.config import settings
 from cuentas_claras.dominio.validacion_usuario import normalizar_correo
+from cuentas_claras.infraestructura.configuracion import settings
 
 
 def hash_correo(correo: str) -> str:
