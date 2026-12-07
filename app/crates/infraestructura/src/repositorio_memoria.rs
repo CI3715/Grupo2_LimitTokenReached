@@ -1,53 +1,41 @@
-use contrato::{CrearCuentaRequest, CuentaDTO, ErrorValidacionDTO};
-use std::sync::Arc;
-use tokio::sync::Mutex;
+use aplicacion::puertos::{ReporteIntegridad, RepositorioEventos};
+use dominio::libro::{EventoLibro, ResumenFusion};
 
-/// Puerto del repositorio
-#[allow(async_fn_in_trait)]
-pub trait RepositorioEventos: Send + Sync {
-    async fn guardar_cuenta(
-        &self,
-        request: CrearCuentaRequest,
-    ) -> Result<CuentaDTO, ErrorValidacionDTO>;
-    async fn listar_cuentas(&self) -> Result<Vec<CuentaDTO>, String>;
-}
-
-/// Repositorio en memoria para pruebas (sin SQLite ni red)
-pub struct RepositorioMemoria {
-    cuentas: Arc<Mutex<Vec<CuentaDTO>>>,
-}
+/// repositorio en memoria (Fake) para pruebas de contrato
+/// implementa el puerto real de `aplicacion::puertos`
+/// actualmente es un stub mínimo. Su uso en pruebas de contrato está pendiente 
+/// de ampliación, lo cual ya está documentado honestamente en el ADR-009.
+pub struct RepositorioMemoria;
 
 impl RepositorioMemoria {
     pub fn nuevo() -> Self {
-        Self {
-            cuentas: Arc::new(Mutex::new(Vec::new())),
-        }
+        Self
     }
 }
 
 impl RepositorioEventos for RepositorioMemoria {
-    async fn guardar_cuenta(
-        &self,
-        request: CrearCuentaRequest,
-    ) -> Result<CuentaDTO, ErrorValidacionDTO> {
-        // Simulamos una creación exitosa para que el esqueleto compile
-        let nueva_cuenta = CuentaDTO {
-            id: "test-id-123".to_string(),
-            nombre: request.nombre,
-            tipo: request.tipo,
-            moneda_codigo: request.moneda_codigo,
-            saldo: request.saldo_inicial,
-            creada_en: "2026-10-15T12:00:00Z".to_string(),
-            activa: true,
-        };
-
-        let mut cuentas = self.cuentas.lock().await;
-        cuentas.push(nueva_cuenta.clone());
-        Ok(nueva_cuenta)
+    fn obtener_device_id(&self) -> Result<String, String> {
+        Ok("test-device-123".to_string())
     }
 
-    async fn listar_cuentas(&self) -> Result<Vec<CuentaDTO>, String> {
-        let cuentas = self.cuentas.lock().await;
-        Ok(cuentas.clone())
+    fn listar_eventos_ordenados(&self) -> Result<Vec<EventoLibro>, String> {
+        Ok(Vec::new())
+    }
+
+    fn fusionar_lote_transaccional(&self, _eventos: &[EventoLibro]) -> Result<ResumenFusion, String> {
+        todo!("Stub: fusionar_lote_transaccional pendiente de implementación para tests de contrato")
+    }
+
+    fn reconstruir_proyecciones_desde_eventos(&self) -> Result<(), String> {
+        Ok(())
+    }
+
+    fn verificar_integridad(&self) -> Result<ReporteIntegridad, String> {
+        Ok(ReporteIntegridad {
+            integro: true,
+            total_eventos_verificados: 0,
+            cuentas_verificadas: 0,
+            discrepancias: Vec::new(),
+        })
     }
 }

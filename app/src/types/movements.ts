@@ -1,4 +1,6 @@
 // Espejo de crates/contrato/src/movimiento.rs. Los importes viajan como texto.
+import Decimal from "decimal.js";
+import {minorUnits} from "./account-money";
 import type {
   CorrectMovementFormValues,
   RegisterMovementFormValues,
@@ -61,4 +63,9 @@ export function expenseExceedsBalance(amount: string, balance: string): boolean 
     return negative ? -units : units;
   }
   return scaled(amount) > scaled(balance);
+}
+
+export function movementEffect(movement:MovimientoDTO):Decimal{
+  const value = minorUnits(movement.monto);
+  return movement.tipo === "Gasto" ? value.neg() : value;
 }

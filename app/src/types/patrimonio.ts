@@ -37,3 +37,25 @@ export type Patrimonio = {
   tasas_usadas: TasaUsada[];
   tasas_faltantes: TasaFaltante[];
 };
+
+export type RateCellPresentation =
+  | { kind: "base" }
+  | { kind: "missing"; message: string }
+  | { kind: "rate"; value: string; details: string };
+
+export type PatrimonioTableRowView = {
+  id: string;
+  accountName: string;
+  balance: string;
+  rate: RateCellPresentation;
+  convertedBalance: string | null;
+};
+
+export type PatrimonioTableView = {
+  currencyCode: string;
+  currencyTitle: string;
+  accountCount: number;
+  subtotal: string;
+  convertedSubtotal: string | null;
+  rows: PatrimonioTableRowView[];
+};

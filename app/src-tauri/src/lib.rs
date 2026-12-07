@@ -129,6 +129,7 @@ pub fn run() {
             Ok(())
         })
         .plugin(tauri_plugin_log::Builder::new().build())
+        .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             comandos::ping::ping_servidor,
             comandos::autenticacion::registrar_usuario,
