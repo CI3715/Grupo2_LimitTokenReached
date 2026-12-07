@@ -1,4 +1,4 @@
-use crate::puertos::RepositorioEventos; // usamos el puerto real, no creamos uno nuevo
+use aplicacion::puertos::RepositorioEventos; 
 use contrato::{CrearCuentaRequest, CuentaDTO, ErrorValidacionDTO};
 use std::sync::Arc;
 use tokio::sync::Mutex;
