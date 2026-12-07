@@ -18,6 +18,10 @@ from cuentas_claras.app.rutas.autenticacion import obtener_reloj_auth
 from cuentas_claras.infraestructura.base_datos import Base, obtener_db
 from cuentas_claras.infraestructura.modelos_usuario import UsuarioDB
 from cuentas_claras.infraestructura.seguridad_auth import crear_hash, crear_token
+from cuentas_claras.infraestructura.seguridad_correo import (
+    cifrar_correo,
+    hash_correo,
+)
 
 CLAVE_PRUEBA = "Clave-exclusiva-QA-123"
 USUARIOS = ("ana", "beto", "carla", "diana")
@@ -73,7 +77,10 @@ def crear_escenario() -> Iterator[EscenarioSocial]:
                 id=USUARIO_IDS[usuario],
                 nombre_usuario=usuario,
                 nombre_visible=usuario.title(),
-                correo=f"{usuario}@example.com",
+                correo_cifrado=cifrar_correo(
+                    f"{usuario}@example.com", USUARIO_IDS[usuario]
+                ),
+                correo_hmac=hash_correo(f"{usuario}@example.com"),
                 hash_contrasena=_hash_prueba(),
                 fecha_alta=reloj.ahora(),
             )

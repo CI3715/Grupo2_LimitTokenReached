@@ -8,6 +8,10 @@ import pytest
 os.environ["JWT_SECRET"] = "solo-qa-entrega6-no-usar-en-produccion-32-bytes"
 os.environ["JWT_TTL_MINUTES"] = "60"
 os.environ["DATABASE_PATH"] = ":memory:"
+os.environ["EMAIL_HMAC_SECRET"] = "solo-qa-entrega6-correo-hmac-no-usar-en-produccion"
+os.environ["EMAIL_ENCRYPTION_KEY"] = (
+    "3131313131313131313131313131313131313131313131313131313131313131"
+)
 
 
 @pytest.fixture

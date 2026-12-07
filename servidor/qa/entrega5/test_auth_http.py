@@ -137,6 +137,9 @@ def test_hash_persistido_no_es_texto_plano_y_usa_sal_distinta(
         # Inspeccionar la fila completa detecta también una columna de texto plano
         # adicional, aunque exista otra columna con un hash correcto.
         assert registro_auth["contrasena"] not in json.dumps(persistido, default=str)
+        assert correo not in json.dumps(persistido, default=str)
+        assert str(persistido["correo_cifrado"]).startswith("v1:")
+        assert str(persistido["correo_hmac"]).startswith("h1:")
         candidatos = [
             valor
             for valor in persistido.values()
