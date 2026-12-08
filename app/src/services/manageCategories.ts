@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
   ArchivarCategoriaRequest,
+  DesarchivarCategoriaRequest,
   EliminarCategoriaRequest,
   RenombrarCategoriaRequest,
 } from "@/types/categories";
@@ -16,6 +17,12 @@ export function archiveCategory(
   request: ArchivarCategoriaRequest,
 ): Promise<CategoriaDTO> {
   return invoke<CategoriaDTO>("archivar_categoria", { datos: request });
+}
+
+export function unarchiveCategory(
+  request: DesarchivarCategoriaRequest,
+): Promise<CategoriaDTO> {
+  return invoke<CategoriaDTO>("desarchivar_categoria", { datos: request });
 }
 
 export function deleteCategory(

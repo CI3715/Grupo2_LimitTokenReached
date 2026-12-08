@@ -305,6 +305,24 @@ impl RepositorioEventosSqlite {
                         })?;
                     }
                 }
+                "CategoriaDesarchivada" => {
+                    if let Some(id) = datos["id"].as_str() {
+                        tx.execute(
+                            "WITH RECURSIVE arbol(id) AS (
+                                SELECT ?1
+                                UNION ALL
+                                SELECT hija.id FROM categoria hija
+                                JOIN arbol padre ON hija.padre_id = padre.id
+                             )
+                             UPDATE categoria SET archivada = 0
+                             WHERE id IN (SELECT id FROM arbol)",
+                            [id],
+                        )
+                        .map_err(|e| {
+                            format!("Error proyectando CategoriaDesarchivada {}: {e}", ev.id)
+                        })?;
+                    }
+                }
                 "CategoriaEliminada" => {
                     if let Some(id) = datos["id"].as_str() {
                         let ids_descendentes: Vec<String> = {

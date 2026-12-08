@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::sync::Mutex;
 
 use chrono::Utc;
@@ -7,7 +8,7 @@ use uuid::Uuid;
 
 use aplicacion::puertos::RepositorioCategorias;
 use contrato::categoria::{CategoriaDTO, TipoCategoriaDTO};
-use dominio::categoria::{Categoria, TipoCategoria};
+use dominio::categoria::{Categoria, TipoCategoria, nombres_categoria_equivalentes};
 
 use crate::bd;
 
@@ -330,6 +331,144 @@ impl RepositorioCategorias for RepositorioCategoriasSqlite {
         transaccion
             .commit()
             .map_err(|e| format!("No se pudo confirmar el archivado: {e}"))?;
+        Ok(categoria)
+    }
+
+    fn desarchivar_categoria(
+        &self,
+        request: &contrato::categoria::DesarchivarCategoriaRequest,
+    ) -> Result<CategoriaDTO, String> {
+        let mut conexion = self.conexion.lock().map_err(|e| e.to_string())?;
+        let transaccion = conexion
+            .transaction()
+            .map_err(|e| format!("No se pudo iniciar la transacción: {e}"))?;
+        let perfil_id = bd::exigir_perfil_activo(&transaccion)?;
+        let mut categoria = Self::obtener_dto(&transaccion, &perfil_id, &request.categoria_id)?;
+        Self::exigir_categoria_propietaria(&transaccion, &perfil_id, &request.categoria_id)?;
+        if !categoria.archivada {
+            return Ok(categoria);
+        }
+
+        if let Some(padre_id) = &categoria.padre_id {
+            let padre_archivado: Option<i64> = transaccion
+                .query_row(
+                    "SELECT archivada FROM categoria WHERE id = ?1",
+                    [padre_id],
+                    |fila| fila.get(0),
+                )
+                .optional()
+                .map_err(|e| format!("No se pudo validar la categoría padre: {e}"))?;
+            if padre_archivado.unwrap_or(1) != 0 {
+                return Err("Primero debes desarchivar la categoría padre.".to_string());
+            }
+        }
+
+        type DatosCategoria = (String, String, String, Option<String>, bool);
+        let subarbol: Vec<DatosCategoria> = {
+            let mut consulta = transaccion
+                .prepare(
+                    "WITH RECURSIVE arbol(id) AS (
+                        SELECT ?1
+                        UNION ALL
+                        SELECT hija.id FROM categoria hija
+                        JOIN arbol padre ON hija.padre_id = padre.id
+                     )
+                     SELECT c.id, c.nombre, c.tipo, c.padre_id, c.archivada
+                     FROM categoria c JOIN arbol a ON a.id = c.id",
+                )
+                .map_err(|e| e.to_string())?;
+            consulta
+                .query_map([&request.categoria_id], |fila| {
+                    Ok((
+                        fila.get(0)?,
+                        fila.get(1)?,
+                        fila.get(2)?,
+                        fila.get(3)?,
+                        fila.get::<_, i64>(4)? != 0,
+                    ))
+                })
+                .map_err(|e| e.to_string())?
+                .collect::<Result<Vec<_>, _>>()
+                .map_err(|e| e.to_string())?
+        };
+        let ids_subarbol: HashSet<&str> = subarbol
+            .iter()
+            .map(|categoria| categoria.0.as_str())
+            .collect();
+        let categorias_activas: Vec<DatosCategoria> = {
+            let mut consulta = transaccion
+                .prepare(
+                    "SELECT c.id, c.nombre, c.tipo, c.padre_id, c.archivada
+                     FROM categoria c
+                     LEFT JOIN categoria_propietario cp ON cp.categoria_id = c.id
+                     WHERE c.archivada = 0
+                       AND (cp.perfil_id IS NULL OR cp.perfil_id = ?1)",
+                )
+                .map_err(|e| e.to_string())?;
+            consulta
+                .query_map([&perfil_id], |fila| {
+                    Ok((
+                        fila.get(0)?,
+                        fila.get(1)?,
+                        fila.get(2)?,
+                        fila.get(3)?,
+                        fila.get::<_, i64>(4)? != 0,
+                    ))
+                })
+                .map_err(|e| e.to_string())?
+                .collect::<Result<Vec<_>, _>>()
+                .map_err(|e| e.to_string())?
+        };
+
+        for (id, nombre, tipo, padre_id, archivada) in &subarbol {
+            if !archivada {
+                continue;
+            }
+            let conflicto_externo = categorias_activas.iter().any(
+                |(otro_id, otro_nombre, otro_tipo, otro_padre_id, _)| {
+                    !ids_subarbol.contains(otro_id.as_str())
+                        && tipo == otro_tipo
+                        && padre_id == otro_padre_id
+                        && nombres_categoria_equivalentes(nombre, otro_nombre)
+                },
+            );
+            let conflicto_interno =
+                subarbol
+                    .iter()
+                    .any(|(otro_id, otro_nombre, otro_tipo, otro_padre_id, _)| {
+                        id != otro_id
+                            && tipo == otro_tipo
+                            && padre_id == otro_padre_id
+                            && nombres_categoria_equivalentes(nombre, otro_nombre)
+                    });
+            if conflicto_externo || conflicto_interno {
+                return Err(
+                    "No se puede desarchivar porque ya existe una categoría hermana activa con ese nombre y tipo."
+                        .to_string(),
+                );
+            }
+        }
+
+        let datos_evento = json!({ "id": categoria.id });
+        bd::insertar_evento(&transaccion, "CategoriaDesarchivada", &datos_evento)
+            .map_err(|e| format!("No se pudo registrar el evento: {e}"))?;
+        transaccion
+            .execute(
+                "WITH RECURSIVE arbol(id) AS (
+                    SELECT ?1
+                    UNION ALL
+                    SELECT hija.id FROM categoria hija
+                    JOIN arbol padre ON hija.padre_id = padre.id
+                 )
+                 UPDATE categoria SET archivada = 0
+                 WHERE id IN (SELECT id FROM arbol)",
+                [&request.categoria_id],
+            )
+            .map_err(|e| format!("No se pudo desarchivar la categoría: {e}"))?;
+        categoria.archivada = false;
+        transaccion
+            .commit()
+            .map_err(|e| format!("No se pudo confirmar el desarchivado: {e}"))?;
         Ok(categoria)
     }
 

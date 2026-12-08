@@ -1,13 +1,19 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { archiveCategory, deleteCategory, renameCategory } from "@/services/manageCategories";
+import {
+  archiveCategory,
+  deleteCategory,
+  renameCategory,
+  unarchiveCategory,
+} from "@/services/manageCategories";
 import { createCategory as createCategoryService } from "@/services/createCategory";
 import { listCategoriesIncludingArchived } from "@/services/listCategories";
 import {
   errorText,
   type ArchivarCategoriaRequest,
   type CrearCategoriaRequest,
+  type DesarchivarCategoriaRequest,
   type EliminarCategoriaRequest,
   type RenombrarCategoriaRequest,
 } from "@/types/categories";
@@ -116,6 +122,26 @@ export function useCategoryManagement(
     }
   }
 
+  async function unarchive(category: CategoriaDTO): Promise<void> {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const request: DesarchivarCategoriaRequest = {
+        categoria_id: category.id,
+      };
+      await unarchiveCategory(request);
+      setNotice(`«${category.nombre}» fue desarchivada.`);
+      await load();
+    } catch (caught: unknown) {
+      console.error("No se pudo desarchivar la categoría.", caught);
+      setError("No se pudo desarchivar la categoría: " + errorText(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function remove(category: CategoriaDTO): Promise<void> {
     if (busy) return;
     setBusy(true);
@@ -149,6 +175,7 @@ export function useCategoryManagement(
     create,
     rename,
     archive,
+    unarchive,
     remove,
   };
 }

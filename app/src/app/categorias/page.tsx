@@ -5,11 +5,20 @@ import { CategoryCreateForm } from "@/components/categories/CategoryCreateForm";
 import { CategoryTree } from "@/components/categories/CategoryTree";
 import { useAuthSession } from "@/features/auth/useAuthSession";
 import { useCategoryManagement } from "@/features/categories/useCategoryManagement";
+import { useCategoryTree } from "@/features/categories/useCategoryTree";
 import "./categorias.css";
 
 export default function CategoriesPage() {
   const { usuario, perfilLocalId, cargando: authCargando } = useAuthSession();
   const management = useCategoryManagement(perfilLocalId, authCargando);
+  const tree = useCategoryTree({
+    categories: management.categories,
+    busy: management.busy,
+    onRename: management.rename,
+    onArchive: management.archive,
+    onUnarchive: management.unarchive,
+    onDelete: management.remove,
+  });
 
   return (
     <div className="accounts-page categories-page">
@@ -72,11 +81,24 @@ export default function CategoriesPage() {
                 onCreate={management.create}
               />
               <CategoryTree
-                categories={management.categories}
+                visibleRoots={tree.visibleRoots}
                 busy={management.busy}
-                onRename={management.rename}
-                onArchive={management.archive}
-                onDelete={management.remove}
+                showArchived={tree.showArchived}
+                duplicateIds={tree.duplicateIds}
+                categoryIdsWithChildren={tree.categoryIdsWithChildren}
+                editingId={tree.editingId}
+                editingName={tree.editingName}
+                pendingAction={tree.pendingAction}
+                onShowArchivedChange={tree.setShowArchived}
+                onChangeName={tree.setEditingName}
+                onStartRename={tree.startRename}
+                onCancelRename={tree.cancelRename}
+                onSubmitRename={tree.submitRename}
+                onArchive={tree.requestArchive}
+                onUnarchive={tree.unarchive}
+                onDelete={tree.requestDelete}
+                onCancelPendingAction={tree.cancelPendingAction}
+                onConfirmPendingAction={tree.confirmPendingAction}
               />
             </>
           )}
