@@ -5,6 +5,7 @@ use contrato::{
     ListaAmistadesDTO, RegistrarGastoRequestDTO, RespuestaInvitacionDTO,
     RespuestaInvitacionGrupoDTO, UsuarioResumenDTO,
 };
+use division::verificar_suma_balances_cero;
 use rust_decimal::Decimal;
 use std::str::FromStr;
 
@@ -121,17 +122,18 @@ pub async fn obtener_detalle_grupo(
 fn validar_balances(
     balances: &std::collections::HashMap<String, String>,
 ) -> Result<(), crate::puertos::ErrorOperacion> {
-    let mut suma = Decimal::ZERO;
+    let mut balances_decimal = Vec::with_capacity(balances.len());
 
     for (usuario, valor) in balances {
         let balance = Decimal::from_str(valor).map_err(|_| crate::puertos::ErrorOperacion {
             status: None,
             mensaje: format!("El balance de {usuario} no es un decimal válido."),
         })?;
-        suma += balance;
+        balances_decimal.push((usuario.clone(), balance));
     }
 
-    if suma != Decimal::ZERO {
+    if !verificar_suma_balances_cero(&balances_decimal) {
+        let suma: Decimal = balances_decimal.iter().map(|(_, balance)| *balance).sum();
         return Err(crate::puertos::ErrorOperacion {
             status: None,
             mensaje: format!(

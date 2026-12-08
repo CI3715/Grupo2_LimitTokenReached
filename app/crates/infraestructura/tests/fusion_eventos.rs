@@ -15,7 +15,8 @@ use comun::*;
 use contrato::{CuentaGrupoSeleccionDTO, EventoCambioDTO};
 use dominio::libro::EventoLibro;
 use infraestructura::{
-    RelojSistema, RepositorioSincronizacionSqlite, SerializadorLibroPlano, TransporteCarpeta, bd,
+    AlmacenArchivosFs, RelojSistema, RepositorioSincronizacionSqlite, SerializadorLibroPlano,
+    TransporteCarpeta, bd,
 };
 use rust_decimal::Decimal;
 use serde_json::json;
@@ -76,6 +77,7 @@ fn importar_el_mismo_archivo_dos_veces_es_igual_a_importarlo_una_vez() {
         &origen.repo,
         &serializador,
         &RelojSistema,
+        &AlmacenArchivosFs::new(),
     )
     .unwrap();
     assert_eq!(exportados, 44);
@@ -88,6 +90,7 @@ fn importar_el_mismo_archivo_dos_veces_es_igual_a_importarlo_una_vez() {
         &destino.repo,
         &serializador,
         &CifradorDePrueba,
+        &AlmacenArchivosFs::new(),
     )
     .unwrap();
     assert_eq!(primera.insertados, 44);
@@ -108,6 +111,7 @@ fn importar_el_mismo_archivo_dos_veces_es_igual_a_importarlo_una_vez() {
         &destino.repo,
         &serializador,
         &CifradorDePrueba,
+        &AlmacenArchivosFs::new(),
     )
     .unwrap();
     assert_eq!(segunda.insertados, 0);
@@ -129,6 +133,7 @@ fn importar_respaldo_antiguo_conserva_eventos_locales_recientes() {
         &origen.repo,
         &serializador,
         &RelojSistema,
+        &AlmacenArchivosFs::new(),
     )
     .unwrap();
     let resultado = importar_respaldo_cifrado::ejecutar(
@@ -137,6 +142,7 @@ fn importar_respaldo_antiguo_conserva_eventos_locales_recientes() {
         &destino.repo,
         &serializador,
         &CifradorDePrueba,
+        &AlmacenArchivosFs::new(),
     )
     .unwrap();
     assert_eq!(resultado.insertados, 0);

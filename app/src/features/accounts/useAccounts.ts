@@ -6,6 +6,7 @@ import { createAccount } from "@/services/createAcount";
 import { listAccounts } from "@/services/listAccounts";
 import { listCurrencies } from "@/services/listCurrencies";
 import { useAuthSession } from "@/features/auth/useAuthSession";
+import { useTauriEvento } from "@/features/tauri/useTauriEvento";
 import type { Account, CreateAccountInput, Currency } from "@/types/accounts";
 
 export function useAccounts() {
@@ -71,19 +72,24 @@ export function useAccounts() {
     return nextAccounts;
   }, [perfilLocalId]);
 
+  const recargarCuentas = useCallback(() => {
+    if (!perfilLocalId) return;
+    void refresh().catch((error: unknown) => {
+      console.error("No se pudieron actualizar las cuentas.", error);
+      setAnnouncement("No se pudieron actualizar las cuentas.");
+    });
+  }, [perfilLocalId, refresh]);
+
+  // Refresca los saldos cuando el ciclo de sincronización aplica gastos de grupo.
+  useTauriEvento<number>("sincronizacion-completada", recargarCuentas);
+
   useEffect(() => {
     if (authCargando || !perfilLocalId) return;
-    const recargarCuentas = () => {
-      void refresh().catch((error: unknown) => {
-        console.error("No se pudieron actualizar las cuentas.", error);
-        setAnnouncement("No se pudieron actualizar las cuentas.");
-      });
-    };
     window.addEventListener("accounts-changed", recargarCuentas);
     return () => {
       window.removeEventListener("accounts-changed", recargarCuentas);
     };
-  }, [authCargando, perfilLocalId, refresh]);
+  }, [authCargando, perfilLocalId, recargarCuentas]);
 
   return {
     accounts:

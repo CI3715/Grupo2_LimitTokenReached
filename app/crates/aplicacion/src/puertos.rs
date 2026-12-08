@@ -10,6 +10,7 @@ use dominio::categoria::Categoria;
 use dominio::libro::{EventoLibro, EventoRechazado, ResumenFusion};
 use dominio::movimiento::Movimiento;
 use std::future::Future;
+use std::path::Path;
 use std::pin::Pin;
 use uuid::Uuid;
 
@@ -56,6 +57,9 @@ pub struct ErrorOperacion {
 }
 
 pub trait ClienteSocial: Send + Sync {
+    fn hacer_ping(
+        &self,
+    ) -> Pin<Box<dyn Future<Output = Result<contrato::PingRespuesta, ErrorOperacion>> + Send + '_>>;
     fn buscar_usuario(
         &self,
         usuario: String,
@@ -210,6 +214,10 @@ pub trait RepositorioCategorias: Send + Sync {
     fn archivar_categoria(
         &self,
         request: &contrato::categoria::ArchivarCategoriaRequest,
+    ) -> Result<contrato::categoria::CategoriaDTO, String>;
+    fn desarchivar_categoria(
+        &self,
+        request: &contrato::categoria::DesarchivarCategoriaRequest,
     ) -> Result<contrato::categoria::CategoriaDTO, String>;
     fn eliminar_categoria(
         &self,
@@ -411,6 +419,15 @@ pub trait SerializadorLibro: Send + Sync {
 pub trait CifradorRespaldo: Send + Sync {
     fn cifrar(&self, datos_planos: &[u8], frase_paso: &str) -> Result<Vec<u8>, String>;
     fn descifrar(&self, paquete_cifrado: &[u8], frase_paso: &str) -> Result<Vec<u8>, String>;
+}
+
+/// Puerto de acceso al sistema de archivos para los respaldos.
+///
+/// La aplicación no toca el disco directamente: la infraestructura implementa
+/// la escritura atómica (temporal + renombrado) y la lectura completa.
+pub trait AlmacenArchivos: Send + Sync {
+    fn leer(&self, ruta: &Path) -> Result<Vec<u8>, String>;
+    fn escribir_atomico(&self, ruta: &Path, bytes: &[u8]) -> Result<(), String>;
 }
 
 // Adaptadores Fake

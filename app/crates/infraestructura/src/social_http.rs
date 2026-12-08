@@ -2,11 +2,11 @@ use aplicacion::puertos::{ClienteSocial, ErrorOperacion};
 use contrato::{
     AmistadCreadaDTO, CrearAmistadRequestDTO, CrearGrupoRequestDTO, DetalleGrupoDTO,
     GastoCreadoDTO, GrupoDTO, InvitacionGrupoCreadaDTO, InvitarMiembroGrupoRequestDTO,
-    ListaAmistadesDTO, ListaGruposDTO, RegistrarGastoRequestDTO, RespuestaInvitacionDTO,
-    RespuestaInvitacionGrupoDTO, UsuarioResumenDTO,
+    ListaAmistadesDTO, ListaGruposDTO, PingRespuesta, RegistrarGastoRequestDTO,
+    RespuestaInvitacionDTO, RespuestaInvitacionGrupoDTO, UsuarioResumenDTO,
 };
 use reqwest::{Client, Response, StatusCode};
-use serde::{Deserialize, Serialize, de::DeserializeOwned};
+use serde::{Deserialize, de::DeserializeOwned};
 use std::future::Future;
 use std::pin::Pin;
 use thiserror::Error;
@@ -14,14 +14,6 @@ use thiserror::Error;
 #[derive(Debug, Deserialize)]
 struct AmistadIdRespuesta {
     id: String,
-}
-
-#[derive(Debug, Serialize, Deserialize)]
-pub struct PingRespuesta {
-    pub estado: String,
-    pub mensaje: String,
-    pub version: String,
-    pub timestamp: String,
 }
 
 #[derive(Debug, Error)]
@@ -348,6 +340,19 @@ fn error_http(status: StatusCode, cuerpo: &str) -> SocialError {
 }
 
 impl ClienteSocial for ClienteSocialHttp {
+    fn hacer_ping(
+        &self,
+    ) -> Pin<Box<dyn Future<Output = Result<PingRespuesta, ErrorOperacion>> + Send + '_>> {
+        Box::pin(async move {
+            ClienteSocialHttp::hacer_ping(self)
+                .await
+                .map_err(|mensaje| ErrorOperacion {
+                    status: None,
+                    mensaje,
+                })
+        })
+    }
+
     fn buscar_usuario(
         &self,
         usuario: String,

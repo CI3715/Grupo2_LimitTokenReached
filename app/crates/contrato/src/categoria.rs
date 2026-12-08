@@ -15,7 +15,7 @@ pub struct CategoriaDTO {
     pub nombre: String,
     pub tipo: TipoCategoriaDTO,
     pub padre_id: Option<String>, // None si es raíz, Some(id) si es subcategoría
-    pub archivada: bool, // true si se archivó (INV-04: no se borra, solo se oculta)
+    pub archivada: bool,          // true si se archivó (INV-04: no se borra, solo se oculta)
     pub creada_en: String,
 }
 
@@ -37,6 +37,12 @@ pub struct RenombrarCategoriaRequest {
 /// Request para archivar una categoría (reemplaza a "eliminar" si tiene historial).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ArchivarCategoriaRequest {
+    pub categoria_id: String,
+}
+
+/// Request para restaurar una categoría archivada.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DesarchivarCategoriaRequest {
     pub categoria_id: String,
 }
 

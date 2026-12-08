@@ -3,7 +3,7 @@ use crate::casos_uso::aplicar_eventos_grupo::{
 };
 use crate::casos_uso::elegir_categoria_grupo::categoria_efectiva;
 use crate::puertos::{
-    AplicacionGastoPlan, ClienteSocial, LoteSincronizacionPlan, PartePendientePlan,
+    AplicacionGastoPlan, ClienteSocial, LoteSincronizacionPlan, PartePendientePlan, Reloj,
     RepositorioCategorias, RepositorioCuentas, RepositorioSincronizacion,
 };
 use std::collections::HashMap;
@@ -15,6 +15,7 @@ pub async fn ejecutar(
     repo_sincronizacion: &dyn RepositorioSincronizacion,
     repo_cuentas: &dyn RepositorioCuentas,
     repo_categorias: &dyn RepositorioCategorias,
+    reloj: &dyn Reloj,
 ) -> Result<u64, crate::puertos::ErrorOperacion> {
     let mut cursor =
         repo_sincronizacion
@@ -124,7 +125,7 @@ pub async fn ejecutar(
     }
 
     repo_sincronizacion
-        .guardar_ultima_sincronizacion(&chrono::Utc::now().to_rfc3339())
+        .guardar_ultima_sincronizacion(&reloj.ahora())
         .map_err(|mensaje| crate::puertos::ErrorOperacion {
             status: None,
             mensaje,

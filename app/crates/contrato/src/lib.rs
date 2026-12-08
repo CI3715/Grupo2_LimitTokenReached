@@ -8,6 +8,7 @@ pub mod errores_sync;
 pub mod moneda;
 pub mod movimiento;
 pub mod patrimonio;
+pub mod ping;
 pub mod respaldo_sincronizacion;
 pub mod sincronizacion;
 pub mod social;
@@ -38,6 +39,7 @@ pub use patrimonio::{
     ConsultarPatrimonioRequest, ConsultarPatrimonioResponse, SaldoCuentaDTO, SubtotalMonedaDTO,
     TasaFaltanteDTO, TasaUsadaDTO,
 };
+pub use ping::PingRespuesta;
 pub use respaldo_sincronizacion::{
     EncabezadoExportacionDTO, EventoRechazadoDTO, ReporteSincronizacionDTO,
 };

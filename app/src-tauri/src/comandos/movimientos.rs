@@ -1,6 +1,6 @@
 use aplicacion::puertos::{
-    Reloj, RepositorioCategorias, RepositorioCuentas, RepositorioMonedas,
-    RepositorioMovimientos, RepositorioSincronizacion,
+    Reloj, RepositorioCategorias, RepositorioCuentas, RepositorioMonedas, RepositorioMovimientos,
+    RepositorioSincronizacion,
 };
 use contrato::{
     error_validacion::ErrorValidacionDTO,

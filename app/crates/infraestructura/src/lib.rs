@@ -4,6 +4,7 @@ use chrono::Utc;
 pub mod repositorio_memoria;
 //
 
+pub mod almacen_archivos_fs;
 pub mod autenticacion_http;
 pub mod bd;
 pub mod criptografia_respaldo;
@@ -25,6 +26,7 @@ pub mod transporte_carpeta;
 pub mod transporte_git;
 pub mod transporte_memoria;
 
+pub use almacen_archivos_fs::AlmacenArchivosFs;
 pub use autenticacion_http::{
     ClienteAutenticacionHttp, ErrorApi, InicioSesionHttp, RegistroUsuarioHttp, SesionHttp,
     UsuarioHttp,
@@ -44,7 +46,7 @@ pub use repositorio_preferencias_sqlite::RepositorioPreferenciasSqlite;
 pub use repositorio_sincronizacion_sqlite::RepositorioSincronizacionSqlite;
 pub use repositorio_tasas_sqlite::RepositorioTasasSqlite;
 pub use serializador_libro::SerializadorLibroPlano;
-pub use social_http::{ClienteSocialHttp, PingRespuesta, SocialError};
+pub use social_http::{ClienteSocialHttp, SocialError};
 pub use transporte_carpeta::TransporteCarpeta;
 pub use transporte_git::TransporteGit;
 pub use transporte_memoria::AdaptadorMemoria;
