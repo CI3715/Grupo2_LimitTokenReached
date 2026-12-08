@@ -1,17 +1,18 @@
 pub mod comandos;
 
 use aplicacion::puertos::{
-    CifradorRespaldo, ClienteSocial, Reloj, RepositorioCategorias, RepositorioColaGastos,
-    RepositorioCuentas, RepositorioEventos, RepositorioMonedas, RepositorioMovimientos,
-    RepositorioPatrimonio, RepositorioPreferencias, RepositorioPresupuestos,
-    RepositorioSincronizacion, RepositorioTasas, SerializadorLibro,
+    AlmacenArchivos, CifradorRespaldo, ClienteSocial, Reloj, RepositorioCategorias,
+    RepositorioColaGastos, RepositorioCuentas, RepositorioEventos, RepositorioMonedas,
+    RepositorioMovimientos, RepositorioPatrimonio, RepositorioPreferencias,
+    RepositorioPresupuestos, RepositorioSincronizacion, RepositorioTasas, SerializadorLibro,
 };
 use infraestructura::{
-    CifradorRespaldoAesGcm, ClienteSocialHttp, RelojSistema, RepositorioCategoriasSqlite,
-    RepositorioColaGastosSqlite, RepositorioCuentasSqlite, RepositorioEventosSqlite,
-    RepositorioMonedasSqlite, RepositorioMovimientosSqlite, RepositorioPatrimonioSqlite,
-    RepositorioPerfilesSqlite, RepositorioPreferenciasSqlite, RepositorioPresupuestosSqlite,
-    RepositorioSincronizacionSqlite, RepositorioTasasSqlite, SerializadorLibroPlano, bd,
+    AlmacenArchivosFs, CifradorRespaldoAesGcm, ClienteSocialHttp, RelojSistema,
+    RepositorioCategoriasSqlite, RepositorioColaGastosSqlite, RepositorioCuentasSqlite,
+    RepositorioEventosSqlite, RepositorioMonedasSqlite, RepositorioMovimientosSqlite,
+    RepositorioPatrimonioSqlite, RepositorioPerfilesSqlite, RepositorioPreferenciasSqlite,
+    RepositorioPresupuestosSqlite, RepositorioSincronizacionSqlite, RepositorioTasasSqlite,
+    SerializadorLibroPlano, bd,
 };
 use tauri::Manager;
 
@@ -117,6 +118,9 @@ pub fn run() {
 
             let state_cifrador: Box<dyn CifradorRespaldo> = Box::new(CifradorRespaldoAesGcm::new());
             app.manage(state_cifrador);
+
+            let state_almacen: Box<dyn AlmacenArchivos> = Box::new(AlmacenArchivosFs::new());
+            app.manage(state_almacen);
 
             let url_servidor = option_env!("SERVER_HOST_IP").unwrap_or("http://localhost:8000");
             let cliente_social: Box<dyn ClienteSocial> =

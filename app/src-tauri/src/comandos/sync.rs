@@ -2,7 +2,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use aplicacion::puertos::{
-    ClienteSocial, RepositorioCategorias, RepositorioColaGastos, RepositorioCuentas,
+    ClienteSocial, Reloj, RepositorioCategorias, RepositorioColaGastos, RepositorioCuentas,
     RepositorioMovimientos, RepositorioSincronizacion,
 };
 use contrato::sincronizacion::CategoriaGrupoSeleccionDTO;
@@ -48,6 +48,7 @@ async fn ejecutar_sincronizacion(app: &AppHandle) -> Result<u64, String> {
     let repo_cuentas = app.state::<Box<dyn RepositorioCuentas>>();
     let repo_cola = app.state::<Box<dyn RepositorioColaGastos>>();
     let repo_categorias = app.state::<Box<dyn RepositorioCategorias>>();
+    let reloj = app.state::<Box<dyn Reloj>>();
 
     let resultado_cola = aplicacion::casos_uso::procesar_cola_gastos::ejecutar(
         cliente.inner().as_ref(),
@@ -75,6 +76,7 @@ async fn ejecutar_sincronizacion(app: &AppHandle) -> Result<u64, String> {
         repo_sincronizacion.inner().as_ref(),
         repo_cuentas.inner().as_ref(),
         repo_categorias.inner().as_ref(),
+        reloj.inner().as_ref(),
     )
     .await;
 

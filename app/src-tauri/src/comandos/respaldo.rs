@@ -7,7 +7,8 @@
 use std::path::{Path, PathBuf};
 
 use aplicacion::puertos::{
-    CifradorRespaldo, Reloj, ReporteSincronizacionLibro, RepositorioEventos, SerializadorLibro,
+    AlmacenArchivos, CifradorRespaldo, Reloj, ReporteSincronizacionLibro, RepositorioEventos,
+    SerializadorLibro,
 };
 use contrato::respaldo_sincronizacion::{EventoRechazadoDTO, ReporteSincronizacionDTO};
 use contrato::{
@@ -102,6 +103,7 @@ fn exportar_libro_impl(
     serializador: &dyn SerializadorLibro,
     cifrador: &dyn CifradorRespaldo,
     reloj: &dyn Reloj,
+    almacen: &dyn AlmacenArchivos,
 ) -> Result<ExportarLibroResponse, String> {
     if datos.ruta_destino.trim().is_empty() {
         return Err("La ruta de destino no puede estar vacía.".to_string());
@@ -120,6 +122,7 @@ fn exportar_libro_impl(
             serializador,
             cifrador,
             reloj,
+            almacen,
         )?
     } else {
         aplicacion::casos_uso::exportar_respaldo_cifrado::ejecutar_plano(
@@ -127,6 +130,7 @@ fn exportar_libro_impl(
             repo_eventos,
             serializador,
             reloj,
+            almacen,
         )?
     };
 
@@ -144,6 +148,7 @@ pub fn exportar_libro(
     serializador: State<'_, Box<dyn SerializadorLibro>>,
     cifrador: State<'_, Box<dyn CifradorRespaldo>>,
     reloj: State<'_, Box<dyn Reloj>>,
+    almacen: State<'_, Box<dyn AlmacenArchivos>>,
 ) -> Result<ExportarLibroResponse, ErrorRespaldoDTO> {
     exportar_libro_impl(
         datos,
@@ -151,6 +156,7 @@ pub fn exportar_libro(
         serializador.inner().as_ref(),
         cifrador.inner().as_ref(),
         reloj.inner().as_ref(),
+        almacen.inner().as_ref(),
     )
     .map_err(error_respaldo)
 }
@@ -164,6 +170,7 @@ fn importar_libro_impl(
     serializador: &dyn SerializadorLibro,
     cifrador: &dyn CifradorRespaldo,
     reloj: &dyn Reloj,
+    almacen: &dyn AlmacenArchivos,
 ) -> Result<ImportarLibroResponse, String> {
     if datos.ruta_archivo.trim().is_empty() {
         return Err("La ruta del archivo no puede estar vacía.".to_string());
@@ -175,6 +182,7 @@ fn importar_libro_impl(
         repo_eventos,
         serializador,
         cifrador,
+        almacen,
     )?;
 
     Ok(ImportarLibroResponse {
@@ -190,6 +198,7 @@ pub fn importar_libro(
     serializador: State<'_, Box<dyn SerializadorLibro>>,
     cifrador: State<'_, Box<dyn CifradorRespaldo>>,
     reloj: State<'_, Box<dyn Reloj>>,
+    almacen: State<'_, Box<dyn AlmacenArchivos>>,
 ) -> Result<ImportarLibroResponse, ErrorRespaldoDTO> {
     importar_libro_impl(
         datos,
@@ -197,6 +206,7 @@ pub fn importar_libro(
         serializador.inner().as_ref(),
         cifrador.inner().as_ref(),
         reloj.inner().as_ref(),
+        almacen.inner().as_ref(),
     )
     .map_err(error_respaldo)
 }
@@ -402,7 +412,8 @@ mod pruebas {
     use std::path::Path;
 
     use infraestructura::{
-        CifradorRespaldoAesGcm, RepositorioEventosSqlite, SerializadorLibroPlano, bd,
+        AlmacenArchivosFs, CifradorRespaldoAesGcm, RepositorioEventosSqlite,
+        SerializadorLibroPlano, bd,
     };
 
     struct RelojFijo;
@@ -468,6 +479,7 @@ mod pruebas {
         let serializador = SerializadorLibroPlano::new();
         let cifrador = CifradorRespaldoAesGcm::new();
         let reloj = RelojFijo;
+        let almacen = AlmacenArchivosFs::new();
         let ruta_respaldo = dir.como_texto("libro.txt");
 
         assert_eq!(
@@ -481,6 +493,7 @@ mod pruebas {
                 &serializador,
                 &cifrador,
                 &reloj,
+                &almacen,
             )
             .unwrap_err(),
             "La ruta de destino no puede estar vacía."
@@ -496,6 +509,7 @@ mod pruebas {
                 &serializador,
                 &cifrador,
                 &reloj,
+                &almacen,
             )
             .unwrap_err(),
             "La frase de paso es obligatoria para exportar cifrado."
@@ -511,6 +525,7 @@ mod pruebas {
             &serializador,
             &cifrador,
             &reloj,
+            &almacen,
         )
         .unwrap();
         assert!(exportado.exitoso);
@@ -527,6 +542,7 @@ mod pruebas {
             &serializador,
             &cifrador,
             &reloj,
+            &almacen,
         )
         .unwrap();
         assert!(importado.exitoso);
@@ -542,6 +558,7 @@ mod pruebas {
         let serializador = SerializadorLibroPlano::new();
         let cifrador = CifradorRespaldoAesGcm::new();
         let reloj = RelojFijo;
+        let almacen = AlmacenArchivosFs::new();
         let ruta_respaldo = dir.como_texto("libro.ccbak");
 
         exportar_libro_impl(
@@ -554,6 +571,7 @@ mod pruebas {
             &serializador,
             &cifrador,
             &reloj,
+            &almacen,
         )
         .unwrap();
 
@@ -571,6 +589,7 @@ mod pruebas {
             &serializador,
             &cifrador,
             &reloj,
+            &almacen,
         )
         .unwrap_err();
         assert_eq!(error, "Frase de paso incorrecta o archivo dañado.");
@@ -585,6 +604,7 @@ mod pruebas {
             &serializador,
             &cifrador,
             &reloj,
+            &almacen,
         )
         .unwrap();
         assert_eq!(importado.reporte.eventos_nuevos, 1);
