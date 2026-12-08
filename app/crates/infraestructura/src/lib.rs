@@ -44,7 +44,7 @@ pub use repositorio_preferencias_sqlite::RepositorioPreferenciasSqlite;
 pub use repositorio_sincronizacion_sqlite::RepositorioSincronizacionSqlite;
 pub use repositorio_tasas_sqlite::RepositorioTasasSqlite;
 pub use serializador_libro::SerializadorLibroPlano;
-pub use social_http::{ClienteSocialHttp, PingRespuesta, SocialError};
+pub use social_http::{ClienteSocialHttp, SocialError};
 pub use transporte_carpeta::TransporteCarpeta;
 pub use transporte_git::TransporteGit;
 pub use transporte_memoria::AdaptadorMemoria;

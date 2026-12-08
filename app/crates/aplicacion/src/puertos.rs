@@ -56,6 +56,9 @@ pub struct ErrorOperacion {
 }
 
 pub trait ClienteSocial: Send + Sync {
+    fn hacer_ping(
+        &self,
+    ) -> Pin<Box<dyn Future<Output = Result<contrato::PingRespuesta, ErrorOperacion>> + Send + '_>>;
     fn buscar_usuario(
         &self,
         usuario: String,
