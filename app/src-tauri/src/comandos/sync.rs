@@ -50,50 +50,22 @@ async fn ejecutar_sincronizacion(app: &AppHandle) -> Result<u64, String> {
     let repo_categorias = app.state::<Box<dyn RepositorioCategorias>>();
     let reloj = app.state::<Box<dyn Reloj>>();
 
-    let resultado_cola = aplicacion::casos_uso::procesar_cola_gastos::ejecutar(
-        cliente.inner().as_ref(),
-        token.clone(),
-        repo_cola.inner().as_ref(),
-    )
-    .await;
-
-    if let Err(error) = &resultado_cola
-        && error.status == Some(401)
-    {
-        let _ = repo_sincronizacion
-            .inner()
-            .as_ref()
-            .guardar_sesion_vencida(true);
-        let mensaje = manejar_error(app, error.clone());
-        let _ = app.emit("sesion-vencida", &mensaje);
-        return Err(mensaje);
-    }
-    resultado_cola.map_err(|error| manejar_error(app, error))?;
-
-    let resultado_cambios = aplicacion::casos_uso::sincronizar_cambios::ejecutar(
+    match aplicacion::casos_uso::sincronizar_grupos::ejecutar(
         cliente.inner().as_ref(),
         token,
         repo_sincronizacion.inner().as_ref(),
         repo_cuentas.inner().as_ref(),
         repo_categorias.inner().as_ref(),
+        repo_cola.inner().as_ref(),
         reloj.inner().as_ref(),
     )
-    .await;
-
-    match resultado_cambios {
+    .await
+    {
         Ok(cursor) => {
-            let _ = repo_sincronizacion
-                .inner()
-                .as_ref()
-                .guardar_sesion_vencida(false);
             let _ = app.emit("sincronizacion-completada", cursor);
             Ok(cursor)
         }
         Err(error) if error.status == Some(401) => {
-            let _ = repo_sincronizacion
-                .inner()
-                .as_ref()
-                .guardar_sesion_vencida(true);
             let mensaje = manejar_error(app, error);
             let _ = app.emit("sesion-vencida", &mensaje);
             Err(mensaje)

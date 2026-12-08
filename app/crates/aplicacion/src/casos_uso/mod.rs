@@ -23,6 +23,7 @@ pub mod registrar_movimiento;
 pub mod registrar_tasa;
 pub mod social;
 pub mod sincronizar_cambios;
+pub mod sincronizar_grupos;
 pub mod sincronizar_libro;
 pub mod sugerir_categoria;
 pub mod verificar_conexion;

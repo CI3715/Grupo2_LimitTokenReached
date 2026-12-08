@@ -1,8 +1,8 @@
-use crate::puertos::ClienteSocial;
+use crate::puertos::{ClienteSocial, RepositorioColaGastos};
 use contrato::{
     AmistadCreadaDTO, CrearAmistadRequestDTO, CrearGrupoRequestDTO, DetalleGrupoDTO,
     GastoCreadoDTO, GrupoDTO, InvitacionGrupoCreadaDTO, InvitarMiembroGrupoRequestDTO,
-    ListaAmistadesDTO, RegistrarGastoRequestDTO, RespuestaInvitacionDTO,
+    ListaAmistadesDTO, OperacionGastoOfflineDTO, RegistrarGastoRequestDTO, RespuestaInvitacionDTO,
     RespuestaInvitacionGrupoDTO, UsuarioResumenDTO,
 };
 use division::verificar_suma_balances_cero;
@@ -107,6 +107,61 @@ pub async fn registrar_gasto(
     cliente
         .registrar_gasto(grupo_id, datos, idempotency_key, token)
         .await
+}
+
+/// Resultado de registrar un gasto de grupo con la cola de pendientes.
+pub enum ResultadoRegistroGasto {
+    /// El servidor confirmó el gasto.
+    Enviado(GastoCreadoDTO),
+    /// No hubo red: la operación quedó encolada para reenviarse.
+    PendienteEnvio,
+}
+
+/// Registra un gasto de grupo; si falla por falta de red, lo guarda en la
+/// cola de pendientes con su clave de idempotencia y la moneda del grupo.
+pub async fn registrar_gasto_con_cola(
+    cliente: &dyn ClienteSocial,
+    repo_cola: &dyn RepositorioColaGastos,
+    grupo_id: String,
+    datos: RegistrarGastoRequestDTO,
+    token: String,
+) -> Result<ResultadoRegistroGasto, crate::puertos::ErrorOperacion> {
+    let clave = uuid::Uuid::new_v4().to_string();
+    let moneda = match cliente
+        .obtener_detalle_grupo(grupo_id.clone(), token.clone())
+        .await
+    {
+        Ok(detalle) => detalle.moneda,
+        Err(_) => String::new(),
+    };
+
+    match registrar_gasto(
+        cliente,
+        grupo_id.clone(),
+        datos.clone(),
+        Some(clave.clone()),
+        token,
+    )
+    .await
+    {
+        Ok(gasto) => Ok(ResultadoRegistroGasto::Enviado(gasto)),
+        Err(error) if error.status.is_none() => {
+            let operacion = OperacionGastoOfflineDTO {
+                idempotency_key: clave,
+                grupo_id,
+                moneda,
+                datos,
+            };
+            repo_cola.guardar_pendiente(&operacion).map_err(|mensaje| {
+                crate::puertos::ErrorOperacion {
+                    status: None,
+                    mensaje,
+                }
+            })?;
+            Ok(ResultadoRegistroGasto::PendienteEnvio)
+        }
+        Err(error) => Err(error),
+    }
 }
 
 pub async fn obtener_detalle_grupo(
