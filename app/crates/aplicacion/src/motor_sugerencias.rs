@@ -391,8 +391,8 @@ mod tests {
 
     use super::{
         MOTIVO_CATEGORIA_GRUPO, MOTIVO_COINCIDENCIA_EXACTA, MOTIVO_DICCIONARIO,
-        MOTIVO_PALABRA_EN_COMUN, MOTIVO_SIN_SUGERENCIA, MotorSugerencias,
-        MovimientoHistorial, normalizar, palabras_significativas,
+        MOTIVO_PALABRA_EN_COMUN, MOTIVO_SIN_SUGERENCIA, MotorSugerencias, MovimientoHistorial,
+        normalizar, palabras_significativas,
     };
     use crate::catalogo_categorias::CatalogoCategorias;
 

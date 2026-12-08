@@ -59,10 +59,16 @@ fn conserva_historial_de_presupuestos_por_mes_y_reconstruye_desde_eventos() {
     let (uri, repo) = repositorios();
     let categoria_id = Uuid::from_u128(1).to_string();
     let primero = repo
-        .definir(&definicion(&categoria_id, "2026-01", 100_000_000_000), "USD")
+        .definir(
+            &definicion(&categoria_id, "2026-01", 100_000_000_000),
+            "USD",
+        )
         .unwrap();
     let segundo = repo
-        .definir(&definicion(&categoria_id, "2026-02", 200_000_000_000), "USD")
+        .definir(
+            &definicion(&categoria_id, "2026-02", 200_000_000_000),
+            "USD",
+        )
         .unwrap();
 
     assert_eq!(repo.obtener_para_mes("2025-12").unwrap().len(), 0);
@@ -77,14 +83,8 @@ fn conserva_historial_de_presupuestos_por_mes_y_reconstruye_desde_eventos() {
 
     let eventos = RepositorioEventosSqlite::new(abrir_compartida(&uri));
     eventos.reconstruir_proyecciones_desde_eventos().unwrap();
-    assert_eq!(
-        repo.obtener_para_mes("2026-02").unwrap()[0].id,
-        segundo.id
-    );
-    assert_eq!(
-        repo.obtener_para_mes("2026-01").unwrap()[0].id,
-        primero.id
-    );
+    assert_eq!(repo.obtener_para_mes("2026-02").unwrap()[0].id, segundo.id);
+    assert_eq!(repo.obtener_para_mes("2026-01").unwrap()[0].id, primero.id);
 }
 
 #[test]
@@ -92,7 +92,10 @@ fn eliminar_un_presupuesto_no_altera_los_meses_anteriores() {
     let (_uri, repo) = repositorios();
     let categoria_id = Uuid::from_u128(1).to_string();
     let budget = repo
-        .definir(&definicion(&categoria_id, "2026-01", 100_000_000_000), "USD")
+        .definir(
+            &definicion(&categoria_id, "2026-01", 100_000_000_000),
+            "USD",
+        )
         .unwrap();
     repo.eliminar(
         &EliminarPresupuestoRequest {
@@ -118,7 +121,10 @@ fn rechaza_presupuesto_en_categoria_de_ingreso_o_inexistente() {
         )
         .is_err()
     );
-    assert!(repo.definir(&definicion("no-existe", "2026-01", 100), "USD").is_err());
+    assert!(
+        repo.definir(&definicion("no-existe", "2026-01", 100), "USD")
+            .is_err()
+    );
 }
 
 #[test]

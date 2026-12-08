@@ -3,9 +3,7 @@ use std::time::{Duration, Instant};
 use aplicacion::casos_uso::{elegir_categoria_grupo, sugerir_categoria};
 use aplicacion::puertos::RepositorioCuentas;
 use contrato::{
-    CrearCuentaRequest,
-    cuenta::TipoCuentaDTO,
-    sincronizacion::CategoriaGrupoSeleccionDTO,
+    CrearCuentaRequest, cuenta::TipoCuentaDTO, sincronizacion::CategoriaGrupoSeleccionDTO,
 };
 use infraestructura::{
     RepositorioCategoriasSqlite, RepositorioCuentasSqlite, RepositorioMovimientosSqlite,
@@ -87,7 +85,10 @@ fn la_sugerencia_usa_la_categoria_predeterminada_activa_del_grupo() {
     .unwrap();
 
     assert_eq!(sugerencia.categoria_id.as_deref(), Some(MERCADO));
-    assert_eq!(sugerencia.categoria_nombre.as_deref(), Some("Alimentación › Mercado"));
+    assert_eq!(
+        sugerencia.categoria_nombre.as_deref(),
+        Some("Alimentación › Mercado")
+    );
     assert_eq!(
         sugerencia.motivo,
         aplicacion::motor_sugerencias::MOTIVO_CATEGORIA_GRUPO
@@ -140,7 +141,11 @@ fn la_consulta_completa_cumple_el_limite_con_50_000_movimientos() {
     {
         let transaccion = conexion.transaction().unwrap();
         for indice in 0..50_000 {
-            let categoria_id = if indice == 49_999 { SALUD } else { ALIMENTACION };
+            let categoria_id = if indice == 49_999 {
+                SALUD
+            } else {
+                ALIMENTACION
+            };
             transaccion
                 .execute(
                     "INSERT INTO movimiento

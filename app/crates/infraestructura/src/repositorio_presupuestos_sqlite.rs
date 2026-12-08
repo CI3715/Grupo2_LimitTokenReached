@@ -75,12 +75,12 @@ impl RepositorioPresupuestosSqlite {
             let limite = fila
                 .3
                 .ok_or_else(|| format!("El presupuesto {} no tiene límite.", fila.0))?;
-            let umbral = fila.4.ok_or_else(|| {
-                format!("El presupuesto {} no tiene umbral de aviso.", fila.0)
-            })?;
-            let moneda_base = fila.5.ok_or_else(|| {
-                format!("El presupuesto {} no tiene moneda base.", fila.0)
-            })?;
+            let umbral = fila
+                .4
+                .ok_or_else(|| format!("El presupuesto {} no tiene umbral de aviso.", fila.0))?;
+            let moneda_base = fila
+                .5
+                .ok_or_else(|| format!("El presupuesto {} no tiene moneda base.", fila.0))?;
             let umbral_porcentaje = u8::try_from(umbral)
                 .map_err(|_| format!("El presupuesto {} tiene umbral inválido.", fila.0))?;
             por_categoria.insert(
@@ -228,11 +228,7 @@ impl RepositorioPresupuestos for RepositorioPresupuestosSqlite {
         })
     }
 
-    fn eliminar(
-        &self,
-        request: &EliminarPresupuestoRequest,
-        mes: &str,
-    ) -> Result<(), String> {
+    fn eliminar(&self, request: &EliminarPresupuestoRequest, mes: &str) -> Result<(), String> {
         Self::validar_mes(mes)?;
         let mut conexion = self.conexion.lock().map_err(|e| e.to_string())?;
         let tx = conexion.transaction().map_err(|e| e.to_string())?;
@@ -268,4 +264,3 @@ impl RepositorioPresupuestos for RepositorioPresupuestosSqlite {
         Self::leer_activos(&conexion, &perfil_id, mes)
     }
 }
-

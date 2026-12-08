@@ -403,8 +403,7 @@ impl RepositorioMovimientos for RepositorioMovimientosSqlite {
 
         let monto_resultante =
             calcular_monto_resultante_ajuste(&tx, &ajuste.movimiento_original_id, &ajuste.id)?;
-        let categoria_nombre =
-            obtener_nombre_categoria(&tx, &movimiento_original.categoria_id)?;
+        let categoria_nombre = obtener_nombre_categoria(&tx, &movimiento_original.categoria_id)?;
 
         tx.commit()
             .map_err(|e| format!("Error al confirmar el ajuste: {e}"))?;

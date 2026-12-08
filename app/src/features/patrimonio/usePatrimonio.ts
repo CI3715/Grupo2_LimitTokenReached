@@ -7,8 +7,11 @@ import { useAuthSession } from "@/features/auth/useAuthSession";
 import { changeBaseCurrency } from "@/services/changeBaseCurrency";
 import { consultarPatrimonio } from "@/services/consultarPatrimonio";
 import { listCurrencies } from "@/services/listCurrencies";
+import { listAccounts } from "@/services/listAccounts";
+import { getPatrimonyReport } from "@/services/informes";
 import { registrarTasa } from "@/services/registrarTasa";
-import type { Currency } from "@/types/accounts";
+import type { Account, Currency } from "@/types/accounts";
+import type { ReportePatrimonio } from "@/types/informes";
 import type {
   Patrimonio,
   PatrimonioTableView,
@@ -18,6 +21,7 @@ import type {
   TasaUsada,
 } from "@/types/patrimonio";
 import type { RegistrarTasaRequest } from "@/types/tasas";
+import { twelveCompleteMonths } from "@/utils/reportDates";
 
 function today() {
   const date = new Date();
@@ -120,6 +124,17 @@ export function usePatrimonio() {
   const [rateFormOpen, setRateFormOpen] = useState(false);
   const [rateNotice, setRateNotice] = useState("");
   const requestId = useRef(0);
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [chartDateRange] = useState(twelveCompleteMonths);
+  const [chartFrom, setChartFrom] = useState(chartDateRange.from);
+  const [chartTo, setChartTo] = useState(chartDateRange.to);
+  const [chartAccountId, setChartAccountId] = useState("");
+  const [chartReport, setChartReport] = useState<ReportePatrimonio | null>(null);
+  const [chartReportProfileId, setChartReportProfileId] = useState<string | null>(null);
+  const [chartLoading, setChartLoading] = useState(true);
+  const [chartError, setChartError] = useState("");
+  const [chartRefresh, setChartRefresh] = useState(0);
+  const chartRequestId = useRef(0);
 
   useEffect(() => {
     if (!rateNotice) return;
@@ -165,6 +180,62 @@ export function usePatrimonio() {
     return () => window.clearTimeout(request);
   }, [authCargando, date, load, perfilLocalId]);
 
+  const loadChartReport = useCallback(async () => {
+    if (!perfilLocalId) return;
+    const currentRequest = ++chartRequestId.current;
+    setChartLoading(true);
+    setChartError("");
+    setChartReport(null);
+    setChartReportProfileId(null);
+
+    if (!chartFrom || !chartTo || chartFrom > chartTo) {
+      setChartError("Indica un rango de fechas válido para el informe.");
+      setChartLoading(false);
+      return;
+    }
+
+    try {
+      const report = await getPatrimonyReport({
+        fecha_desde: chartFrom,
+        fecha_hasta: chartTo,
+        cuenta_id: chartAccountId || null,
+      });
+      if (currentRequest === chartRequestId.current) {
+        setChartReport(report);
+        setChartReportProfileId(perfilLocalId);
+      }
+    } catch (loadError) {
+      if (currentRequest !== chartRequestId.current) return;
+      console.error("No se pudo consultar la evolución del patrimonio.", loadError);
+      setChartError("No se pudo consultar el informe de patrimonio. Intenta nuevamente.");
+    } finally {
+      if (currentRequest === chartRequestId.current) setChartLoading(false);
+    }
+  }, [chartAccountId, chartFrom, chartTo, perfilLocalId]);
+
+  useEffect(() => {
+    if (authCargando || !perfilLocalId) return;
+    const request = window.setTimeout(() => void loadChartReport(), 0);
+    return () => window.clearTimeout(request);
+  }, [authCargando, chartRefresh, loadChartReport, perfilLocalId]);
+
+  useEffect(() => {
+    if (!perfilLocalId) return;
+    let active = true;
+    void listAccounts()
+      .then((nextAccounts) => {
+        if (active) setAccounts(nextAccounts);
+      })
+      .catch((loadError: unknown) => {
+        if (!active) return;
+        console.error("No se pudieron cargar las cuentas del informe.", loadError);
+        setChartError("No se pudieron cargar las cuentas.");
+      });
+    return () => {
+      active = false;
+    };
+  }, [perfilLocalId]);
+
   const cargandoDatos =
     authCargando ||
     Boolean(perfilLocalId && (loading || dataProfileId !== perfilLocalId));
@@ -186,6 +257,7 @@ export function usePatrimonio() {
     try {
       await changeBaseCurrency(code);
       await load(date);
+      setChartRefresh((current) => current + 1);
     } catch (changeError) {
       console.error("No se pudo cambiar la moneda base.", changeError);
       setError("No se pudo cambiar la moneda base. Intenta nuevamente.");
@@ -197,6 +269,7 @@ export function usePatrimonio() {
   async function handleRegisterRate(request: RegistrarTasaRequest) {
     await registrarTasa(request);
     await load(date);
+    setChartRefresh((current) => current + 1);
     setRateNotice("Tasa registrada y agregada al historial.");
   }
 
@@ -337,6 +410,25 @@ export function usePatrimonio() {
     changingBase,
     rateFormOpen,
     rateNotice,
+    accounts,
+    chartFrom,
+    setChartFrom,
+    chartTo,
+    setChartTo,
+    chartAccountId,
+    setChartAccountId,
+    chartReport:
+      !authCargando &&
+      perfilLocalId &&
+      chartReportProfileId === perfilLocalId
+        ? chartReport
+        : null,
+    chartLoading:
+      authCargando ||
+      Boolean(perfilLocalId && (
+        chartLoading || chartReportProfileId !== perfilLocalId
+      )),
+    chartError,
     cargandoDatos,
     hasMissingRates,
     missingRates,

@@ -1,7 +1,7 @@
-use std::sync::Mutex;
 use aplicacion::puertos::{LoteRecibido, TransporteSincronizacion};
+use std::sync::Mutex;
 
-/// Adaptador falso en memoria para pruebas de contrato 
+/// Adaptador falso en memoria para pruebas de contrato
 /// Simula un destino de sincronización sin tocar el sistema de archivos ni Git
 pub struct AdaptadorMemoria {
     lotes: Mutex<Vec<LoteRecibido>>,

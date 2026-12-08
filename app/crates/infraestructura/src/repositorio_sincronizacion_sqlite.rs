@@ -450,10 +450,7 @@ impl RepositorioSincronizacion for RepositorioSincronizacionSqlite {
         tx.execute(
             "INSERT INTO sincronizacion_grupo_meta (clave, valor) VALUES (?1, ?2)
              ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor",
-            params![
-                format!("cursor:{perfil_id}"),
-                plan.nuevo_cursor.to_string()
-            ],
+            params![format!("cursor:{perfil_id}"), plan.nuevo_cursor.to_string()],
         )
         .map_err(|error| error.to_string())?;
 

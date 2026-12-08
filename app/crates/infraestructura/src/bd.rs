@@ -70,10 +70,7 @@ pub fn exigir_perfil_activo(conn: &Connection) -> Result<String, String> {
         .ok_or_else(|| "Inicia sesión para acceder a tus datos locales.".to_string())
 }
 
-pub fn insertar_perfil_evento(
-    conn: &Connection,
-    evento_id: &str,
-) -> Result<(), rusqlite::Error> {
+pub fn insertar_perfil_evento(conn: &Connection, evento_id: &str) -> Result<(), rusqlite::Error> {
     let perfil_id = obtener_perfil_activo(conn)?.unwrap_or_else(|| PERFIL_LEGADO_ID.to_string());
     conn.execute(
         "INSERT OR IGNORE INTO evento_perfil (evento_id, perfil_id) VALUES (?1, ?2)",

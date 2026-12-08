@@ -50,11 +50,7 @@ pub fn validar_rango(
     Ok(())
 }
 
-pub fn evaluar_avance(
-    gastado: Decimal,
-    limite: Decimal,
-    umbral_porcentaje: u8,
-) -> EstadoAvance {
+pub fn evaluar_avance(gastado: Decimal, limite: Decimal, umbral_porcentaje: u8) -> EstadoAvance {
     if gastado > limite {
         return EstadoAvance::Excedido;
     }
