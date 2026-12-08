@@ -12,14 +12,16 @@ from cuentas_claras.app.rutas.social import router as social_router
 from cuentas_claras.contrato.autenticacion import error_datos_invalidos
 from cuentas_claras.contrato.ping import PingRespuesta
 from cuentas_claras.infraestructura.base_datos import Base, engine
-from cuentas_claras.infraestructura.migrar_correos import migrar_correos
 from cuentas_claras.infraestructura.reloj_sistema import RelojSistema
+from cuentas_claras.infraestructura.restaurar_correos import (
+    restaurar_correos_en_claro,
+)
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     Base.metadata.create_all(bind=engine)
-    migrar_correos(engine)
+    restaurar_correos_en_claro(engine)
     yield
 
 

@@ -120,7 +120,7 @@ def test_duplicados_devuelven_409_con_campo(
     assert ErrorAutenticacionDTO.model_validate_json(respuesta.text).campo == campo
 
 
-def test_hash_persistido_no_es_texto_plano_y_usa_sal_distinta(
+def test_contrasena_persistida_se_hashea_y_correo_se_guarda_en_texto_claro(
     cliente_auth: TestClient,
     registro_auth: dict[str, Any],
     escenario_auth: EscenarioAuth,
@@ -134,12 +134,8 @@ def test_hash_persistido_no_es_texto_plano_y_usa_sal_distinta(
     hashes = []
     for correo in [registro_auth["correo"], otro["correo"]]:
         persistido = escenario_auth.registro_persistido(correo)
-        # Inspeccionar la fila completa detecta también una columna de texto plano
-        # adicional, aunque exista otra columna con un hash correcto.
         assert registro_auth["contrasena"] not in json.dumps(persistido, default=str)
-        assert correo not in json.dumps(persistido, default=str)
-        assert str(persistido["correo_cifrado"]).startswith("v1:")
-        assert str(persistido["correo_hmac"]).startswith("h1:")
+        assert persistido["correo"] == correo
         candidatos = [
             valor
             for valor in persistido.values()
