@@ -39,6 +39,10 @@ fn normalizar(nombre: &str) -> String {
         .collect()
 }
 
+pub fn nombres_categoria_equivalentes(izquierdo: &str, derecho: &str) -> bool {
+    normalizar(izquierdo) == normalizar(derecho)
+}
+
 /// Categorías incluidas de fábrica. Los ids son fijos para que sean
 /// iguales en cualquier dispositivo.
 pub fn catalogo_de_fabrica() -> Vec<Categoria> {

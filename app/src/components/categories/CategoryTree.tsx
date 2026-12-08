@@ -11,6 +11,7 @@ interface CategoryTreeProps {
   busy: boolean;
   onRename: (category: CategoriaDTO, newName: string) => Promise<boolean>;
   onArchive: (category: CategoriaDTO) => Promise<void>;
+  onUnarchive: (category: CategoriaDTO) => Promise<void>;
   onDelete: (category: CategoriaDTO) => Promise<void>;
 }
 
@@ -19,6 +20,7 @@ export function CategoryTree({
   busy,
   onRename,
   onArchive,
+  onUnarchive,
   onDelete,
 }: CategoryTreeProps) {
   const [showArchived, setShowArchived] = useState(false);
@@ -173,7 +175,16 @@ export function CategoryTree({
               >
                 Renombrar
               </Button>
-              {!category.archivada && (
+              {category.archivada ? (
+                <Button
+                  type="button"
+                  className="account-secondary"
+                  disabled={busy}
+                  onClick={() => void onUnarchive(category)}
+                >
+                  Desarchivar
+                </Button>
+              ) : (
                 <Button
                   type="button"
                   className="account-secondary"

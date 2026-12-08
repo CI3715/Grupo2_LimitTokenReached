@@ -1,6 +1,6 @@
 use crate::puertos::RepositorioCategorias;
 use contrato::categoria::{
-    ArchivarCategoriaRequest, CategoriaDTO, EliminarCategoriaRequest,
+    ArchivarCategoriaRequest, CategoriaDTO, DesarchivarCategoriaRequest, EliminarCategoriaRequest,
     RenombrarCategoriaRequest,
 };
 use contrato::error_validacion::ErrorValidacionDTO;
@@ -30,6 +30,18 @@ pub fn archivar(
 ) -> Result<CategoriaDTO, ErrorValidacionDTO> {
     repositorio
         .archivar_categoria(&request)
+        .map_err(|mensaje| ErrorValidacionDTO {
+            campo: "categoria_id".to_string(),
+            mensaje,
+        })
+}
+
+pub fn desarchivar(
+    request: DesarchivarCategoriaRequest,
+    repositorio: &dyn RepositorioCategorias,
+) -> Result<CategoriaDTO, ErrorValidacionDTO> {
+    repositorio
+        .desarchivar_categoria(&request)
         .map_err(|mensaje| ErrorValidacionDTO {
             campo: "categoria_id".to_string(),
             mensaje,

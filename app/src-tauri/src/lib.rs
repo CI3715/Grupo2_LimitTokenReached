@@ -184,6 +184,7 @@ pub fn run() {
             comandos::categorias::listar_categorias_incluyendo_archivadas,
             comandos::categorias::renombrar_categoria,
             comandos::categorias::archivar_categoria,
+            comandos::categorias::desarchivar_categoria,
             comandos::categorias::eliminar_categoria,
             comandos::presupuestos::definir_presupuesto,
             comandos::presupuestos::eliminar_presupuesto,

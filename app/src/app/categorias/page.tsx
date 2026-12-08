@@ -76,6 +76,7 @@ export default function CategoriesPage() {
                 busy={management.busy}
                 onRename={management.rename}
                 onArchive={management.archive}
+                onUnarchive={management.unarchive}
                 onDelete={management.remove}
               />
             </>

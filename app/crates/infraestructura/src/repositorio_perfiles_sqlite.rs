@@ -307,11 +307,7 @@ impl RepositorioPerfilesSqlite {
 
     /// Verifica correo y contraseña contra el perfil local y activa la sesión
     /// sin depender del servidor.
-    pub fn autenticar_local(
-        &self,
-        correo: &str,
-        contrasena: &str,
-    ) -> Result<UsuarioHttp, String> {
+    pub fn autenticar_local(&self, correo: &str, contrasena: &str) -> Result<UsuarioHttp, String> {
         let mut conexion = self.conexion.lock().map_err(|e| e.to_string())?;
         let transaccion = conexion.transaction().map_err(|e| e.to_string())?;
         let fila: Option<(String, UsuarioHttp, String)> = transaccion
@@ -367,8 +363,7 @@ impl RepositorioPerfilesSqlite {
         if !leer_meta_booleana(&conexion, CLAVE_SESION_LOCAL)? {
             return Ok(None);
         }
-        let Some(perfil_id) =
-            bd::obtener_perfil_activo(&conexion).map_err(|e| e.to_string())?
+        let Some(perfil_id) = bd::obtener_perfil_activo(&conexion).map_err(|e| e.to_string())?
         else {
             return Ok(None);
         };
@@ -646,7 +641,10 @@ impl RepositorioPerfilesSqlite {
             .collect();
         for evento in &eventos {
             match evento.tipo.as_str() {
-                "CategoriaCreada" | "CategoriaRenombrada" | "CategoriaArchivada" => {
+                "CategoriaCreada"
+                | "CategoriaRenombrada"
+                | "CategoriaArchivada"
+                | "CategoriaDesarchivada" => {
                     if evento.datos["id"]
                         .as_str()
                         .is_some_and(|id| categorias_movidas.contains(id))
@@ -794,9 +792,7 @@ impl RepositorioPerfilesSqlite {
                 "categoria_propietario",
                 "evento_perfil",
             ] {
-                let consulta = format!(
-                    "UPDATE {tabla} SET perfil_id = ?1 WHERE perfil_id = ?2"
-                );
+                let consulta = format!("UPDATE {tabla} SET perfil_id = ?1 WHERE perfil_id = ?2");
                 transaccion
                     .execute(&consulta, params![perfil_id, PERFIL_LEGADO_ID])
                     .map_err(|e| e.to_string())?;
