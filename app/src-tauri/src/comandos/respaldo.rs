@@ -208,7 +208,13 @@ pub fn importar_libro(
         reloj.inner().as_ref(),
         almacen.inner().as_ref(),
     )
-    .map_err(error_respaldo)
+    .map_err(|error| {
+        let respuesta = error_respaldo(error.clone());
+        if matches!(&respuesta.codigo, CodigoErrorRespaldo::ErrorOperacion) {
+            log::error!("Error técnico al importar el respaldo local: {error}");
+        }
+        respuesta
+    })
 }
 
 /// Sincroniza el libro con una carpeta compartida: trae los lotes `*.ccbak`,
