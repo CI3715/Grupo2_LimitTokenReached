@@ -2,7 +2,8 @@ use rusqlite::{Connection, params};
 
 use aplicacion::puertos::{RepositorioCategorias, RepositorioEventos};
 use contrato::categoria::{
-    ArchivarCategoriaRequest, EliminarCategoriaRequest, RenombrarCategoriaRequest, TipoCategoriaDTO,
+    ArchivarCategoriaRequest, DesarchivarCategoriaRequest, EliminarCategoriaRequest,
+    RenombrarCategoriaRequest, TipoCategoriaDTO,
 };
 use dominio::categoria::{Categoria, TipoCategoria};
 use infraestructura::bd;
@@ -297,6 +298,134 @@ fn archivar_raiz_oculta_tambien_sus_subcategorias_y_conserva_su_visibilidad_hist
 }
 
 #[test]
+fn desarchivar_raiz_restaura_tambien_sus_subcategorias() {
+    let repositorio = crear_repositorio();
+    let padre = Categoria {
+        id: Uuid::from_u128(5210),
+        nombre: "Viajes".to_string(),
+        tipo: TipoCategoria::Gasto,
+        padre_id: None,
+        archivada: false,
+    };
+    let hija = Categoria {
+        id: Uuid::from_u128(5211),
+        nombre: "Hospedaje".to_string(),
+        tipo: TipoCategoria::Gasto,
+        padre_id: Some(padre.id),
+        archivada: false,
+    };
+    repositorio.guardar_categoria(&padre).unwrap();
+    repositorio.guardar_categoria(&hija).unwrap();
+    repositorio
+        .archivar_categoria(&ArchivarCategoriaRequest {
+            categoria_id: padre.id.to_string(),
+        })
+        .unwrap();
+
+    let restaurada = repositorio
+        .desarchivar_categoria(&DesarchivarCategoriaRequest {
+            categoria_id: padre.id.to_string(),
+        })
+        .unwrap();
+
+    assert!(!restaurada.archivada);
+    let activas = repositorio.listar_dtos().unwrap();
+    assert!(
+        activas
+            .iter()
+            .any(|categoria| categoria.id == padre.id.to_string())
+    );
+    assert!(
+        activas
+            .iter()
+            .any(|categoria| categoria.id == hija.id.to_string())
+    );
+    let conexion = repositorio.conexion.lock().unwrap();
+    let cantidad_eventos: i64 = conexion
+        .query_row(
+            "SELECT COUNT(*) FROM eventos WHERE tipo = 'CategoriaDesarchivada'
+             AND json_extract(datos, '$.id') = ?1",
+            [padre.id.to_string()],
+            |fila| fila.get(0),
+        )
+        .unwrap();
+    assert_eq!(cantidad_eventos, 1);
+}
+
+#[test]
+fn no_desarchiva_si_ya_existe_una_hermana_activa_equivalente() {
+    let repositorio = crear_repositorio();
+    let archivada = Categoria {
+        id: Uuid::from_u128(5220),
+        nombre: "Café".to_string(),
+        tipo: TipoCategoria::Gasto,
+        padre_id: None,
+        archivada: false,
+    };
+    repositorio.guardar_categoria(&archivada).unwrap();
+    repositorio
+        .archivar_categoria(&ArchivarCategoriaRequest {
+            categoria_id: archivada.id.to_string(),
+        })
+        .unwrap();
+
+    let activa = Categoria {
+        id: Uuid::from_u128(5221),
+        nombre: "Cafe".to_string(),
+        tipo: TipoCategoria::Gasto,
+        padre_id: None,
+        archivada: false,
+    };
+    repositorio.guardar_categoria(&activa).unwrap();
+
+    let error = repositorio
+        .desarchivar_categoria(&DesarchivarCategoriaRequest {
+            categoria_id: archivada.id.to_string(),
+        })
+        .unwrap_err();
+    assert!(error.contains("categoría hermana activa"));
+    let dto = repositorio
+        .obtener_dto_por_id(&archivada.id.to_string())
+        .unwrap()
+        .unwrap();
+    assert!(dto.archivada);
+}
+
+#[test]
+fn no_desarchiva_subcategoria_mientras_su_padre_siga_archivado() {
+    let repositorio = crear_repositorio();
+    let padre = Categoria {
+        id: Uuid::from_u128(5230),
+        nombre: "Jardín".to_string(),
+        tipo: TipoCategoria::Gasto,
+        padre_id: None,
+        archivada: false,
+    };
+    let hija = Categoria {
+        id: Uuid::from_u128(5231),
+        nombre: "Plantas".to_string(),
+        tipo: TipoCategoria::Gasto,
+        padre_id: Some(padre.id),
+        archivada: false,
+    };
+    repositorio.guardar_categoria(&padre).unwrap();
+    repositorio.guardar_categoria(&hija).unwrap();
+    repositorio
+        .archivar_categoria(&ArchivarCategoriaRequest {
+            categoria_id: padre.id.to_string(),
+        })
+        .unwrap();
+
+    let error = repositorio
+        .desarchivar_categoria(&DesarchivarCategoriaRequest {
+            categoria_id: hija.id.to_string(),
+        })
+        .unwrap_err();
+
+    assert!(error.contains("categoría padre"));
+}
+
+#[test]
 fn renombrar_actualiza_la_proyeccion_y_registra_el_evento() {
     let repositorio = crear_repositorio();
     let categoria = Categoria {
@@ -360,6 +489,11 @@ fn reconstruye_eventos_de_ciclo_de_vida_de_categoria() {
             categoria_id: archivada.id.to_string(),
         })
         .unwrap();
+    categorias
+        .desarchivar_categoria(&DesarchivarCategoriaRequest {
+            categoria_id: archivada.id.to_string(),
+        })
+        .unwrap();
 
     let eliminada = Categoria {
         id: Uuid::from_u128(5262),
@@ -387,6 +521,19 @@ fn reconstruye_eventos_de_ciclo_de_vida_de_categoria() {
     let eventos = RepositorioEventosSqlite::new(bd::abrir(&ruta).unwrap());
     eventos.reconstruir_proyecciones_desde_eventos().unwrap();
     drop(eventos);
+    let reconstruidas = RepositorioCategoriasSqlite::new(bd::abrir(&ruta).unwrap());
+    let activas = reconstruidas.listar_dtos().unwrap();
+    assert!(
+        activas
+            .iter()
+            .any(|categoria| categoria.id == archivada.id.to_string())
+    );
+    assert!(
+        activas
+            .iter()
+            .any(|categoria| categoria.id == hija_archivada.id.to_string())
+    );
+    drop(reconstruidas);
 
     let categorias = RepositorioCategoriasSqlite::new(bd::abrir(&ruta).unwrap());
     let historial = categorias.listar_dtos_incluyendo_archivadas().unwrap();
@@ -398,8 +545,8 @@ fn reconstruye_eventos_de_ciclo_de_vida_de_categoria() {
         .iter()
         .find(|categoria| categoria.id == hija_archivada.id.to_string())
         .unwrap();
-    assert!(archivada_dto.archivada);
-    assert!(hija_archivada_dto.archivada);
+    assert!(!archivada_dto.archivada);
+    assert!(!hija_archivada_dto.archivada);
     assert_eq!(hija_archivada_dto.nombre, "Limpieza del hogar");
     assert!(
         historial

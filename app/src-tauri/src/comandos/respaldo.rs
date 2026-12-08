@@ -51,7 +51,9 @@ fn error_respaldo(error: String) -> ErrorRespaldoDTO {
         {
             CodigoErrorRespaldo::DestinoInaccesibleOSinConexion
         }
-        mensaje if mensaje.starts_with("Evento con identificador repetido y contenido distinto") => {
+        mensaje
+            if mensaje.starts_with("Evento con identificador repetido y contenido distinto") =>
+        {
             CodigoErrorRespaldo::EventoConflictoContenido
         }
         mensaje if mensaje.starts_with("La frase de paso debe tener al menos 12 caracteres") => {
@@ -149,7 +151,8 @@ pub fn exportar_libro(
         serializador.inner().as_ref(),
         cifrador.inner().as_ref(),
         reloj.inner().as_ref(),
-    ).map_err(error_respaldo)
+    )
+    .map_err(error_respaldo)
 }
 
 /// Importa un respaldo cifrado o plano. El caso de uso valida todo el archivo
@@ -194,7 +197,8 @@ pub fn importar_libro(
         serializador.inner().as_ref(),
         cifrador.inner().as_ref(),
         reloj.inner().as_ref(),
-    ).map_err(error_respaldo)
+    )
+    .map_err(error_respaldo)
 }
 
 /// Sincroniza el libro con una carpeta compartida: trae los lotes `*.ccbak`,
@@ -241,7 +245,8 @@ pub fn sincronizar_carpeta_libro(
         serializador.inner().as_ref(),
         cifrador.inner().as_ref(),
         reloj.inner().as_ref(),
-    ).map_err(error_respaldo)
+    )
+    .map_err(error_respaldo)
 }
 
 /// Sincroniza el libro con un repositorio Git propio del usuario.
@@ -295,7 +300,8 @@ pub fn sincronizar_git_libro(
         .path()
         .app_data_dir()
         .map_err(|_| error_respaldo(ERROR_REPOSITORIO.to_string()))?;
-    std::fs::create_dir_all(&directorio).map_err(|_| error_respaldo(ERROR_REPOSITORIO.to_string()))?;
+    std::fs::create_dir_all(&directorio)
+        .map_err(|_| error_respaldo(ERROR_REPOSITORIO.to_string()))?;
 
     sincronizar_git_libro_impl(
         configuracion,
@@ -305,7 +311,8 @@ pub fn sincronizar_git_libro(
         serializador.inner().as_ref(),
         cifrador.inner().as_ref(),
         reloj.inner().as_ref(),
-    ).map_err(error_respaldo)
+    )
+    .map_err(error_respaldo)
 }
 
 #[cfg(test)]
@@ -315,14 +322,32 @@ mod pruebas {
     #[test]
     fn errores_serializan_codigos_sin_trazas() {
         for (entrada, esperado) in [
-            ("Frase de paso incorrecta o archivo dañado.", "FraseIncorrectaOArchivoDanado"),
-            ("Versión de formato no soportada: 2.0.", "VersionFormatoNoSoportada"),
-            ("No se pudo llegar a la carpeta; se reintentará.", "DestinoInaccesibleOSinConexion"),
-            ("Las credenciales fueron rechazadas; cómo actualizarlas.", "CredencialesGitInvalidas"),
-            ("Evento con identificador repetido y contenido distinto", "EventoConflictoContenido"),
+            (
+                "Frase de paso incorrecta o archivo dañado.",
+                "FraseIncorrectaOArchivoDanado",
+            ),
+            (
+                "Versión de formato no soportada: 2.0.",
+                "VersionFormatoNoSoportada",
+            ),
+            (
+                "No se pudo llegar a la carpeta; se reintentará.",
+                "DestinoInaccesibleOSinConexion",
+            ),
+            (
+                "Las credenciales fueron rechazadas; cómo actualizarlas.",
+                "CredencialesGitInvalidas",
+            ),
+            (
+                "Evento con identificador repetido y contenido distinto",
+                "EventoConflictoContenido",
+            ),
             ("panic src/secreto.rs", "ErrorOperacion"),
         ] {
-            assert_eq!(serde_json::to_value(error_respaldo(entrada.to_string())).unwrap(), serde_json::json!({"codigo": esperado}));
+            assert_eq!(
+                serde_json::to_value(error_respaldo(entrada.to_string())).unwrap(),
+                serde_json::json!({"codigo": esperado})
+            );
         }
     }
 
