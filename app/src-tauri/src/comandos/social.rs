@@ -158,35 +158,17 @@ pub async fn registrar_gasto(
     repo_cola: State<'_, Box<dyn aplicacion::puertos::RepositorioColaGastos>>,
 ) -> Result<GastoCreadoDTO, String> {
     let token = obtener_token(&app)?;
-    let clave = uuid::Uuid::new_v4().to_string();
-    let moneda = match cliente
-        .inner()
-        .as_ref()
-        .obtener_detalle_grupo(grupo_id.clone(), token.clone())
-        .await
-    {
-        Ok(detalle) => detalle.moneda,
-        Err(_) => String::new(),
-    };
-
-    match aplicacion::casos_uso::social::registrar_gasto(
+    match aplicacion::casos_uso::social::registrar_gasto_con_cola(
         cliente.inner().as_ref(),
-        grupo_id.clone(),
-        datos.clone(),
-        Some(clave.clone()),
+        repo_cola.inner().as_ref(),
+        grupo_id,
+        datos,
         token,
     )
     .await
     {
-        Ok(gasto) => Ok(gasto),
-        Err(error) if error.status.is_none() => {
-            let operacion = contrato::OperacionGastoOfflineDTO {
-                idempotency_key: clave,
-                grupo_id,
-                moneda,
-                datos,
-            };
-            repo_cola.inner().as_ref().guardar_pendiente(&operacion)?;
+        Ok(aplicacion::casos_uso::social::ResultadoRegistroGasto::Enviado(gasto)) => Ok(gasto),
+        Ok(aplicacion::casos_uso::social::ResultadoRegistroGasto::PendienteEnvio) => {
             Err("Gasto guardado pendiente de envío.".to_string())
         }
         Err(error) => Err(mensaje_error(&app, error)),
