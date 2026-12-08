@@ -1,6 +1,7 @@
 pub mod autenticacion;
 pub mod categorias;
 pub mod cuentas;
+pub mod informes;
 pub mod moneda;
 pub mod movimientos;
 pub mod patrimonio;

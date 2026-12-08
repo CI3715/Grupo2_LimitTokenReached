@@ -12,8 +12,7 @@ pub fn ejecutar(
     repo_categorias: &dyn RepositorioCategorias,
     repo_sincronizacion: &dyn RepositorioSincronizacion,
 ) -> Result<SugerenciaCategoriaDTO, String> {
-    let catalogo =
-        CatalogoCategorias::nuevo(repo_categorias.listar_dtos_incluyendo_archivadas()?);
+    let catalogo = CatalogoCategorias::nuevo(repo_categorias.listar_dtos_incluyendo_archivadas()?);
     let historial = repo_movimientos.obtener_historial_para_sugerencias()?;
     let categoria_grupo_id = grupo_id
         .map(|id| repo_sincronizacion.obtener_categoria_grupo(id))

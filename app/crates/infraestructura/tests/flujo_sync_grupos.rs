@@ -5,8 +5,7 @@ use contrato::{
     CuentaGrupoSeleccionDTO, EventoCambioDTO, OperacionGastoOfflineDTO, RegistrarGastoRequestDTO,
 };
 use infraestructura::{
-    RepositorioColaGastosSqlite, RepositorioMovimientosSqlite,
-    RepositorioSincronizacionSqlite, bd,
+    RepositorioColaGastosSqlite, RepositorioMovimientosSqlite, RepositorioSincronizacionSqlite, bd,
 };
 use rusqlite::Connection;
 use rust_decimal::Decimal;
@@ -186,7 +185,9 @@ fn cursor_partes_pendientes_y_cola_se_aislan_por_perfil() {
     };
     repo_cola.guardar_pendiente(&operacion).unwrap();
     repo_sync.guardar_cursor(12).unwrap();
-    repo_sync.guardar_ultima_sincronizacion("fecha-perfil-legado").unwrap();
+    repo_sync
+        .guardar_ultima_sincronizacion("fecha-perfil-legado")
+        .unwrap();
     repo_sync.guardar_sesion_vencida(true).unwrap();
     repo_sync
         .aplicar_lote_transaccional(&aplicacion::puertos::LoteSincronizacionPlan {
@@ -216,10 +217,12 @@ fn cursor_partes_pendientes_y_cola_se_aislan_por_perfil() {
     assert_eq!(repo_sync.obtener_cursor().unwrap(), 0);
     assert_eq!(repo_sync.obtener_ultima_sincronizacion().unwrap(), None);
     assert!(!repo_sync.obtener_sesion_vencida().unwrap());
-    assert!(repo_movimientos
-        .listar_partes_grupo_pendientes()
-        .unwrap()
-        .is_empty());
+    assert!(
+        repo_movimientos
+            .listar_partes_grupo_pendientes()
+            .unwrap()
+            .is_empty()
+    );
     assert!(repo_cola.listar_estados_en_orden().unwrap().is_empty());
 
     repo_sync.guardar_cursor(3).unwrap();
@@ -274,7 +277,10 @@ fn cursor_partes_pendientes_y_cola_se_aislan_por_perfil() {
     .unwrap();
     assert_eq!(repo_sync.obtener_cursor().unwrap(), 12);
     assert_eq!(
-        repo_sync.obtener_ultima_sincronizacion().unwrap().as_deref(),
+        repo_sync
+            .obtener_ultima_sincronizacion()
+            .unwrap()
+            .as_deref(),
         Some("fecha-perfil-legado")
     );
     assert!(repo_sync.obtener_sesion_vencida().unwrap());

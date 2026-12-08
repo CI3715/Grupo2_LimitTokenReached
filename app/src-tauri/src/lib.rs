@@ -181,6 +181,8 @@ pub fn run() {
             comandos::tasas::eliminar_tasa,
             comandos::tasas::listar_historial_tasas,
             comandos::patrimonio::consultar_patrimonio,
+            comandos::informes::consultar_evolucion_mensual,
+            comandos::informes::consultar_reporte_patrimonio,
             comandos::preferencias::cambiar_moneda_base,
             comandos::preferencias::consultar_moneda_base,
             comandos::categorias::crear_categoria,

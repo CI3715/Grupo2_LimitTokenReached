@@ -73,6 +73,7 @@ export function useBudgetWorkspace() {
   const [progress, setProgress] = useState<ReporteAvance[]>([]);
   const [report, setReport] = useState<ReporteGastoCategorias | null>(null);
   const [reportProfileId, setReportProfileId] = useState<string | null>(null);
+  const [reportCategoryId, setReportCategoryId] = useState("");
   const reportRequestId = useRef(0);
   const [categoryId, setCategoryId] = useState("");
   const [limit, setLimit] = useState("");
@@ -254,6 +255,8 @@ export function useBudgetWorkspace() {
     progressByCategory,
     report,
     reportProfileId,
+    reportCategoryId,
+    setReportCategoryId,
     categoryId,
     setCategoryId,
     limit,

@@ -8,6 +8,7 @@ import { BudgetReportSection } from "@/components/presupuesto/BudgetReportSectio
 import { BudgetTabs } from "@/components/presupuesto/BudgetTabs";
 import { AccountsSidebar } from "@/components/accounts/accounts-sidebar";
 import { useBudgetWorkspace } from "@/features/budgets/useBudgetWorkspace";
+import "../informes/informes.css";
 import "./presupuestos.css";
 
 export default function PresupuestosPage() {
@@ -31,6 +32,8 @@ export default function PresupuestosPage() {
     progressByCategory,
     report,
     reportProfileId,
+    reportCategoryId,
+    setReportCategoryId,
     categoryId,
     setCategoryId,
     limit,
@@ -113,10 +116,12 @@ export default function PresupuestosPage() {
               currencies={currencies}
               perfilLocalId={perfilLocalId}
               report={report}
+              reportCategoryId={reportCategoryId}
               reportFrom={reportFrom}
               reportProfileId={reportProfileId}
               reportTo={reportTo}
               setAccountId={setAccountId}
+              setReportCategoryId={setReportCategoryId}
               setReportFrom={setReportFrom}
               setReportTo={setReportTo}
               statusLabel={statusLabel}

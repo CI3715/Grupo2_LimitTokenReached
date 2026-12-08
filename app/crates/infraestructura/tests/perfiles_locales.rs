@@ -1,17 +1,17 @@
 use std::str::FromStr;
 
-use chrono::NaiveDate;
+use aplicacion::puertos::RepositorioEventos;
 use aplicacion::puertos::{RepositorioCategorias, RepositorioCuentas, RepositorioMovimientos};
+use chrono::NaiveDate;
+use contrato::{crear_cuenta::CrearCuentaRequest, cuenta::TipoCuentaDTO};
 use dominio::{
     categoria::{Categoria, TipoCategoria},
     movimiento::{Movimiento, TipoMovimiento},
 };
-use contrato::{crear_cuenta::CrearCuentaRequest, cuenta::TipoCuentaDTO};
 use infraestructura::{
-    RepositorioCategoriasSqlite, RepositorioCuentasSqlite, RepositorioMovimientosSqlite,
-    RepositorioEventosSqlite, RepositorioPerfilesSqlite, bd,
+    RepositorioCategoriasSqlite, RepositorioCuentasSqlite, RepositorioEventosSqlite,
+    RepositorioMovimientosSqlite, RepositorioPerfilesSqlite, bd,
 };
-use aplicacion::puertos::RepositorioEventos;
 use rusqlite::{Connection, OpenFlags, params};
 use rust_decimal::Decimal;
 use uuid::Uuid;
@@ -29,10 +29,7 @@ fn abrir_compartida(uri: &str) -> Connection {
 }
 
 fn nueva_bd() -> (String, Connection) {
-    let uri = format!(
-        "file:perfiles-{}?mode=memory&cache=shared",
-        Uuid::new_v4()
-    );
+    let uri = format!("file:perfiles-{}?mode=memory&cache=shared", Uuid::new_v4());
     let mut conexion = abrir_compartida(&uri);
     bd::migrar(&mut conexion).unwrap();
     (uri, conexion)

@@ -1,0 +1,155 @@
+.report-filters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+  gap: 1rem;
+  margin: 1.25rem 0;
+}
+
+.report-filters label,
+.report-category-select {
+  display: grid;
+  gap: 0.45rem;
+  color: var(--cc-form-label);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.report-filters input,
+.report-filters select,
+.report-category-select select {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.8rem;
+  border: 1px solid var(--cc-form-border);
+  border-radius: 0.6rem;
+  background: var(--cc-input);
+  color: var(--cc-text);
+  padding: 0.55rem 0.7rem;
+  font: inherit;
+}
+
+.report-chart-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.report-chart-card {
+  min-width: 0;
+  border: 1px solid var(--cc-border);
+  border-radius: 0.9rem;
+  background: var(--cc-surface);
+  padding: 1.15rem;
+  box-shadow: var(--cc-card-shadow);
+}
+
+.report-chart-card > header h2 {
+  margin: 0;
+  color: var(--cc-text);
+  font-size: 1.05rem;
+}
+
+.report-chart-card > header p {
+  margin: 0.45rem 0 0;
+  color: var(--cc-form-muted);
+  line-height: 1.5;
+}
+
+.report-chart-plot {
+  position: relative;
+  width: 100%;
+  height: 17rem;
+  margin: 1rem 0;
+}
+
+.report-chart-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.report-chart-table {
+  width: 100%;
+  min-width: 34rem;
+  border-collapse: collapse;
+  color: var(--cc-text);
+  font-size: 0.85rem;
+}
+
+.report-chart-table th,
+.report-chart-table td {
+  padding: 0.7rem;
+  border-bottom: 1px solid var(--cc-border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.report-chart-table thead th {
+  color: var(--cc-form-muted);
+  font-size: 0.75rem;
+}
+
+.report-chart-table td {
+  font-variant-numeric: tabular-nums;
+}
+
+.report-empty-state,
+.report-missing-rate {
+  margin: 1rem 0;
+  padding: 0.9rem 1rem;
+  border-radius: 0.65rem;
+  line-height: 1.5;
+}
+
+.report-empty-state {
+  border: 1px dashed var(--cc-form-border);
+  color: var(--cc-form-muted);
+}
+
+.report-missing-rate {
+  background: var(--cc-warning-surface);
+  color: var(--cc-warning);
+}
+
+.patrimonio-report-section {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 2rem;
+}
+
+.patrimonio-report-section > header h2 {
+  margin: 0;
+  color: var(--cc-text);
+  font-size: 1.2rem;
+}
+
+.patrimonio-report-section > header p {
+  margin: 0.4rem 0 0;
+  color: var(--cc-form-muted);
+}
+
+.report-category-select {
+  max-width: 25rem;
+}
+
+.reports-page .accounts-workspace {
+  min-width: 0;
+}
+
+.reports-page .report-chart-card {
+  margin-top: 1rem;
+}
+
+@media (max-width: 700px) {
+  .report-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .report-chart-card {
+    padding: 0.9rem;
+  }
+
+  .report-chart-plot {
+    height: 15rem;
+  }
+}

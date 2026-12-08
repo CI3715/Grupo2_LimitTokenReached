@@ -359,7 +359,11 @@ fn adopcion_transfiere_preferencias_de_categoria_solo_para_categorias_adoptadas(
     };
     insertar(bd::PERFIL_LEGADO_ID, "grupo-adoptado", &categoria_adoptada);
     insertar(bd::PERFIL_LEGADO_ID, "grupo-conflicto", &categoria_adoptada);
-    insertar(bd::PERFIL_LEGADO_ID, "grupo-conservado", &categoria_no_adoptada);
+    insertar(
+        bd::PERFIL_LEGADO_ID,
+        "grupo-conservado",
+        &categoria_no_adoptada,
+    );
     insertar(&perfil, "grupo-conflicto", &categoria_del_perfil);
 
     perfiles.adoptar_cuentas_default(&[cuenta.id]).unwrap();
@@ -386,11 +390,7 @@ fn adopcion_transfiere_preferencias_de_categoria_solo_para_categorias_adoptadas(
                 "grupo-adoptado".to_string(),
                 categoria_adoptada,
             ),
-            (
-                perfil,
-                "grupo-conflicto".to_string(),
-                categoria_del_perfil,
-            ),
+            (perfil, "grupo-conflicto".to_string(), categoria_del_perfil,),
             (
                 bd::PERFIL_LEGADO_ID.to_string(),
                 "grupo-conservado".to_string(),

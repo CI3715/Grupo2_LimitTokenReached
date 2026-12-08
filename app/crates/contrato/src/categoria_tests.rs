@@ -9,7 +9,10 @@ mod tests {
             tipo: TipoCategoriaDTO::Gasto,
             padre_id: None,
         };
-        assert!(req.padre_id.is_none(), "una categoría raíz no debe tener padre");
+        assert!(
+            req.padre_id.is_none(),
+            "una categoría raíz no debe tener padre"
+        );
     }
 
     #[test]
@@ -19,7 +22,10 @@ mod tests {
             tipo: TipoCategoriaDTO::Gasto,
             padre_id: Some("cat_123".to_string()),
         };
-        assert!(req.padre_id.is_some(), "una subcategoría debe tener un padre asignado");
+        assert!(
+            req.padre_id.is_some(),
+            "una subcategoría debe tener un padre asignado"
+        );
     }
 
     #[test]

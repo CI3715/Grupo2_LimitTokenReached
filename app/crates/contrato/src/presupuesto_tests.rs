@@ -20,7 +20,7 @@ mod tests {
         let en_orden = EstadoPresupuesto::EnOrden;
         let cerca = EstadoPresupuesto::CercaDelLimite;
         let excedido = EstadoPresupuesto::Excedido;
-        
+
         assert_ne!(en_orden, cerca);
         assert_ne!(cerca, excedido);
     }

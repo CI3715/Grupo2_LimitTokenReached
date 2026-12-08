@@ -16,8 +16,8 @@ use contrato::{
     tasa::TasaDTO,
 };
 use dominio::presupuesto::{self, EstadoAvance};
-use rust_decimal::prelude::ToPrimitive;
 use rust_decimal::Decimal;
+use rust_decimal::prelude::ToPrimitive;
 use std::{collections::BTreeMap, str::FromStr};
 use uuid::Uuid;
 
@@ -102,8 +102,12 @@ pub async fn consultar_avances(
         .categorias
         .into_iter()
         .flat_map(|categoria| {
-            std::iter::once(categoria.presupuesto)
-                .chain(categoria.subcategorias.into_iter().map(|subcategoria| subcategoria.presupuesto))
+            std::iter::once(categoria.presupuesto).chain(
+                categoria
+                    .subcategorias
+                    .into_iter()
+                    .map(|subcategoria| subcategoria.presupuesto),
+            )
         })
         .flatten()
         .collect())
@@ -153,9 +157,7 @@ fn calcular_reporte(
         .listar_dtos_incluyendo_archivadas()
         .map_err(|mensaje| error_validacion("general", mensaje))?;
     let mes = desde.format("%Y-%m").to_string();
-    let presupuestos = if request.cuenta_id.is_none()
-        && hasta.format("%Y-%m").to_string() == mes
-    {
+    let presupuestos = if request.cuenta_id.is_none() && hasta.format("%Y-%m").to_string() == mes {
         repositorio_presupuestos
             .obtener_para_mes(&mes)
             .map_err(|mensaje| error_validacion("general", mensaje))?
@@ -175,8 +177,9 @@ fn calcular_reporte(
     let cuentas = filtrar_cuentas(cuentas, request.cuenta_id.as_deref())?;
     let mut historiales = Vec::with_capacity(cuentas.len());
     for cuenta in cuentas {
-        let cuenta_id = Uuid::parse_str(&cuenta.id)
-            .map_err(|_| error_validacion("general", "Hay una cuenta con identificador inválido."))?;
+        let cuenta_id = Uuid::parse_str(&cuenta.id).map_err(|_| {
+            error_validacion("general", "Hay una cuenta con identificador inválido.")
+        })?;
         let historial = repositorio_movimientos
             .obtener_historial_de_cuenta(&cuenta_id)
             .map_err(|mensaje| error_validacion("general", mensaje))?;
@@ -189,8 +192,7 @@ fn calcular_reporte(
             .iter()
             .map(|presupuesto| presupuesto.moneda_base.clone()),
     );
-    let mut totales_por_moneda =
-        BTreeMap::<String, BTreeMap<String, Decimal>>::new();
+    let mut totales_por_moneda = BTreeMap::<String, BTreeMap<String, Decimal>>::new();
     let mut faltantes_por_moneda =
         BTreeMap::<String, BTreeMap<String, Vec<TasaFaltantePresupuestoDTO>>>::new();
     for moneda in monedas_necesarias {
@@ -241,8 +243,9 @@ fn calcular_reporte(
         .filter(|categoria| categoria.padre_id.is_none())
     {
         let subcategorias: Vec<_> = hijos.get(&raiz.id).cloned().unwrap_or_default();
-        let categorias_incluidas: Vec<_> =
-            std::iter::once(*raiz).chain(subcategorias.iter().copied()).collect();
+        let categorias_incluidas: Vec<_> = std::iter::once(*raiz)
+            .chain(subcategorias.iter().copied())
+            .collect();
         let mut total = Decimal::ZERO;
         let mut faltantes = Vec::new();
         for categoria in &categorias_incluidas {
@@ -333,15 +336,12 @@ fn calcular_reporte(
         .iter()
         .map(|categoria| categoria.categoria_id.clone())
         .collect();
-    for categoria in categorias_gasto
-        .iter()
-        .filter(|categoria| {
-            categoria
-                .padre_id
-                .as_deref()
-                .is_some_and(|padre_id| !raiz_ids.contains(padre_id))
-        })
-    {
+    for categoria in categorias_gasto.iter().filter(|categoria| {
+        categoria
+            .padre_id
+            .as_deref()
+            .is_some_and(|padre_id| !raiz_ids.contains(padre_id))
+    }) {
         let faltantes = faltantes_por_categoria
             .get(&categoria.id)
             .cloned()
@@ -365,12 +365,12 @@ fn calcular_reporte(
                 .get(&categoria.id)
                 .map(|p| {
                     crear_avance_para_categorias(
-                    p,
-                    std::slice::from_ref(&categoria.id),
-                    &totales_por_moneda,
-                    &faltantes_por_moneda,
-                    &mes,
-                )
+                        p,
+                        std::slice::from_ref(&categoria.id),
+                        &totales_por_moneda,
+                        &faltantes_por_moneda,
+                        &mes,
+                    )
                 })
                 .transpose()?,
             subcategorias: Vec::new(),
@@ -398,7 +398,9 @@ fn acumular_gastos(
     for movimiento in historial {
         if movimiento.es_correccion {
             if let Some(original_id) = &movimiento.movimiento_original_id {
-                correcciones.entry(original_id.clone()).or_insert(movimiento);
+                correcciones
+                    .entry(original_id.clone())
+                    .or_insert(movimiento);
             }
         } else {
             movimientos.insert(movimiento.id.clone(), movimiento);
@@ -479,7 +481,10 @@ fn decimal_tasa(tasa: &TasaDTO) -> Result<Decimal, ErrorValidacionDTO> {
     let valor = Decimal::from_str(&tasa.valor)
         .map_err(|_| error_validacion("general", "Hay una tasa de cambio inválida."))?;
     if valor <= Decimal::ZERO {
-        return Err(error_validacion("general", "Las tasas deben ser mayores que cero."));
+        return Err(error_validacion(
+            "general",
+            "Las tasas deben ser mayores que cero.",
+        ));
     }
     Ok(valor)
 }
@@ -488,10 +493,7 @@ fn crear_avance_para_categorias(
     budget: &PresupuestoDTO,
     category_ids: &[String],
     totals_by_currency: &BTreeMap<String, BTreeMap<String, Decimal>>,
-    missing_by_currency: &BTreeMap<
-        String,
-        BTreeMap<String, Vec<TasaFaltantePresupuestoDTO>>,
-    >,
+    missing_by_currency: &BTreeMap<String, BTreeMap<String, Vec<TasaFaltantePresupuestoDTO>>>,
     month: &str,
 ) -> Result<ReporteAvanceDTO, ErrorValidacionDTO> {
     let totals = totals_by_currency.get(&budget.moneda_base);
@@ -525,20 +527,13 @@ fn crear_avance(
     tasas_faltantes: Vec<TasaFaltantePresupuestoDTO>,
     mes: &str,
 ) -> Result<ReporteAvanceDTO, ErrorValidacionDTO> {
-    let montos = gastado.map(|gastado| {
-        (
-            Decimal::new(gastado, 8),
-            Decimal::new(budget.limite, 8),
-        )
-    });
-    let estado = montos.map(|(gastado, limite)| match presupuesto::evaluar_avance(
-        gastado,
-        limite,
-        budget.umbral_porcentaje,
-    ) {
-        EstadoAvance::EnOrden => EstadoPresupuesto::EnOrden,
-        EstadoAvance::CercaDelLimite => EstadoPresupuesto::CercaDelLimite,
-        EstadoAvance::Excedido => EstadoPresupuesto::Excedido,
+    let montos = gastado.map(|gastado| (Decimal::new(gastado, 8), Decimal::new(budget.limite, 8)));
+    let estado = montos.map(|(gastado, limite)| {
+        match presupuesto::evaluar_avance(gastado, limite, budget.umbral_porcentaje) {
+            EstadoAvance::EnOrden => EstadoPresupuesto::EnOrden,
+            EstadoAvance::CercaDelLimite => EstadoPresupuesto::CercaDelLimite,
+            EstadoAvance::Excedido => EstadoPresupuesto::Excedido,
+        }
     });
     let porcentaje_gastado = montos
         .map(|(gastado, limite)| {
@@ -574,13 +569,16 @@ fn filtrar_cuentas(
     cuenta_id: Option<&str>,
 ) -> Result<Vec<CuentaDTO>, ErrorValidacionDTO> {
     if let Some(cuenta_id) = cuenta_id {
-        let uuid = Uuid::parse_str(cuenta_id)
-            .map_err(|_| error_validacion("cuenta_id", "El identificador de cuenta no es válido."))?;
+        let uuid = Uuid::parse_str(cuenta_id).map_err(|_| {
+            error_validacion("cuenta_id", "El identificador de cuenta no es válido.")
+        })?;
         return cuentas
             .into_iter()
             .find(|cuenta| cuenta.id == uuid.to_string())
             .map(|cuenta| vec![cuenta])
-            .ok_or_else(|| error_validacion("cuenta_id", "No se encontró una cuenta de tu perfil."));
+            .ok_or_else(|| {
+                error_validacion("cuenta_id", "No se encontró una cuenta de tu perfil.")
+            });
     }
     Ok(cuentas)
 }
@@ -699,10 +697,7 @@ mod tests {
 
         acumular_gastos(&history, &account, &context, &mut totals, &mut missing).unwrap();
 
-        assert_eq!(
-            totals.get("categoria"),
-            Some(&Decimal::from(70))
-        );
+        assert_eq!(totals.get("categoria"), Some(&Decimal::from(70)));
         assert!(missing.is_empty());
     }
 
@@ -777,7 +772,6 @@ mod tests {
         assert_eq!(advance.moneda_base, "EUR");
     }
 }
-
 
 #[cfg(test)]
 mod pruebas_e9;

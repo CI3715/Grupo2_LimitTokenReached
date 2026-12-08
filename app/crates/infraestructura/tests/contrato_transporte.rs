@@ -32,12 +32,16 @@ fn contrato_multiples_dispositivos(transporte: &dyn TransporteSincronizacion) {
     transporte.publicar_lote("disp-b", b"lote-b").unwrap();
 
     let lotes = transporte.leer_lotes().unwrap();
-    assert!(lotes
-        .iter()
-        .any(|l| l.dispositivo == "disp-a" && l.contenido == b"lote-a"));
-    assert!(lotes
-        .iter()
-        .any(|l| l.dispositivo == "disp-b" && l.contenido == b"lote-b"));
+    assert!(
+        lotes
+            .iter()
+            .any(|l| l.dispositivo == "disp-a" && l.contenido == b"lote-a")
+    );
+    assert!(
+        lotes
+            .iter()
+            .any(|l| l.dispositivo == "disp-b" && l.contenido == b"lote-b")
+    );
 }
 
 // Tests para los 3 Adaptadores

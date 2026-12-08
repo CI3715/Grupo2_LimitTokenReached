@@ -7,6 +7,9 @@ import { usePatrimonio } from "@/features/patrimonio/usePatrimonio";
 import { HeritageWarning } from "@/components/patrimonio/HeritageWarning";
 import { HeritageRateAction } from "@/components/patrimonio/HeritageRateAction";
 import { HeritageHeader } from "@/components/patrimonio/HeritageHeader";
+import { PatrimonyReportCharts } from "@/components/patrimonio/PatrimonyReportCharts";
+import { ReportFilters } from "@/components/informes/ReportFilters";
+import "../informes/informes.css";
 import "./patrimonio.css";
 
 export default function PatrimonioPage() {
@@ -21,6 +24,16 @@ export default function PatrimonioPage() {
     error,
     changingBase,
     rateNotice,
+    accounts,
+    chartFrom,
+    setChartFrom,
+    chartTo,
+    setChartTo,
+    chartAccountId,
+    setChartAccountId,
+    chartReport,
+    chartLoading,
+    chartError,
     cargandoDatos,
     rateFormOpen,
     hasMissingRates,
@@ -92,6 +105,32 @@ export default function PatrimonioPage() {
               />
             </>
           )}
+          <section className="patrimonio-report-section">
+            <header>
+              <h2>Informe de patrimonio</h2>
+              <p>Composición por cuenta y evolución al cierre de cada mes.</p>
+            </header>
+            <ReportFilters
+              from={chartFrom}
+              setFrom={setChartFrom}
+              to={chartTo}
+              setTo={setChartTo}
+              accountId={chartAccountId}
+              setAccountId={setChartAccountId}
+              accounts={accounts}
+            />
+            {chartLoading && <p className="accounts-feedback">Consultando informe de patrimonio…</p>}
+            {!chartLoading && chartError && (
+              <p className="accounts-feedback" role="alert">{chartError}</p>
+            )}
+            {!chartLoading && !chartError && chartReport && (
+              chartReport.hay_datos ? (
+                <PatrimonyReportCharts report={chartReport} currencies={currencies} />
+              ) : (
+                <p className="report-empty-state">No hay patrimonio para mostrar en este rango.</p>
+              )
+            )}
+          </section>
         </main>
       </div>
     </div>
