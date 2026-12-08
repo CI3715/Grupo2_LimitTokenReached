@@ -12,16 +12,6 @@ from fastapi.testclient import TestClient
 from qa.entrega5.soporte_auth import EscenarioAuth
 
 
-def pytest_configure() -> None:
-    os.environ.setdefault(
-        "EMAIL_HMAC_SECRET", "only-for-automated-tests-email-hmac-secret-32-bytes"
-    )
-    os.environ.setdefault(
-        "EMAIL_ENCRYPTION_KEY",
-        "3030303030303030303030303030303030303030303030303030303030303030",
-    )
-
-
 @pytest.fixture
 def escenario_auth() -> Iterator[EscenarioAuth]:
     referencia = os.environ.get("CUENTAS_CLARAS_QA_AUTH_FACTORY", "")
