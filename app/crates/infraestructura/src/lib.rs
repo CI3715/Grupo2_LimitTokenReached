@@ -4,6 +4,7 @@ use chrono::Utc;
 pub mod repositorio_memoria;
 //
 
+pub mod almacen_archivos_fs;
 pub mod autenticacion_http;
 pub mod bd;
 pub mod criptografia_respaldo;
@@ -25,6 +26,7 @@ pub mod transporte_carpeta;
 pub mod transporte_git;
 pub mod transporte_memoria;
 
+pub use almacen_archivos_fs::AlmacenArchivosFs;
 pub use autenticacion_http::{
     ClienteAutenticacionHttp, ErrorApi, InicioSesionHttp, RegistroUsuarioHttp, SesionHttp,
     UsuarioHttp,

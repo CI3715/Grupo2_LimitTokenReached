@@ -1,13 +1,11 @@
 use std::collections::HashMap;
-use std::fs;
 use std::path::Path;
 
 use dominio::libro::{EventoLibro, ResumenFusion};
 
-use super::exportar_respaldo_cifrado::escribir_atomico;
 use crate::puertos::{
-    CifradorRespaldo, LibroDeserializado, MAGIA_RESPALDO_CIFRADO, RepositorioEventos,
-    SerializadorLibro,
+    AlmacenArchivos, CifradorRespaldo, LibroDeserializado, MAGIA_RESPALDO_CIFRADO,
+    RepositorioEventos, SerializadorLibro,
 };
 
 /// Quita copias exactas del mismo evento dentro del archivo importado.
@@ -48,9 +46,9 @@ pub fn ejecutar(
     repo_eventos: &dyn RepositorioEventos,
     serializador: &dyn SerializadorLibro,
     cifrador: &dyn CifradorRespaldo,
+    almacen: &dyn AlmacenArchivos,
 ) -> Result<ResumenFusion, String> {
-    let paquete = fs::read(ruta_origen)
-        .map_err(|e| format!("No se pudo leer el archivo de respaldo: {e}"))?;
+    let paquete = almacen.leer(ruta_origen)?;
 
     let es_cifrado = paquete.starts_with(MAGIA_RESPALDO_CIFRADO.as_bytes());
     let bytes_planos = if es_cifrado {
@@ -70,7 +68,7 @@ pub fn ejecutar(
     if !es_cifrado && eventos.len() < total_original {
         // `device_id` no forma parte del encabezado obligatorio de 3 líneas.
         let corregido = serializador.serializar_plano("", &exportado_en, &eventos)?;
-        escribir_atomico(ruta_origen, &corregido)?;
+        almacen.escribir_atomico(ruta_origen, &corregido)?;
     }
 
     repo_eventos.fusionar_lote_transaccional(&eventos)

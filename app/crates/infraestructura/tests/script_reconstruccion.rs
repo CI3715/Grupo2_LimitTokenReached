@@ -16,7 +16,7 @@ use aplicacion::casos_uso::aplicar_eventos_grupo::{
 use aplicacion::casos_uso::exportar_respaldo_cifrado;
 use aplicacion::puertos::Reloj;
 use comun::*;
-use infraestructura::SerializadorLibroPlano;
+use infraestructura::{AlmacenArchivosFs, SerializadorLibroPlano};
 use rusqlite::Connection;
 use rust_decimal::Decimal;
 use serde_json::{Value, json};
@@ -200,6 +200,7 @@ fn exportar_plano(origen: &Dispositivo) -> ArchivoTemporal {
         &origen.repo,
         &SerializadorLibroPlano::new(),
         &RelojFijo,
+        &AlmacenArchivosFs::new(),
     )
     .unwrap();
     archivo

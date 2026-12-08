@@ -14,7 +14,7 @@ use aplicacion::puertos::{MAGIA_RESPALDO_CIFRADO, Reloj, SerializadorLibro};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use comun::*;
 use dominio::libro::ResumenFusion;
-use infraestructura::{CifradorRespaldoAesGcm, SerializadorLibroPlano};
+use infraestructura::{AlmacenArchivosFs, CifradorRespaldoAesGcm, SerializadorLibroPlano};
 use rusqlite::Connection;
 use rust_decimal::Decimal;
 use serde_json::json;
@@ -98,6 +98,7 @@ fn exportar_cifrado(origen: &Dispositivo, frase: &str) -> Vec<u8> {
         &SerializadorLibroPlano::new(),
         &CifradorRespaldoAesGcm::new(),
         &RelojFijo,
+        &AlmacenArchivosFs::new(),
     )
     .unwrap();
     std::fs::read(&archivo.0).unwrap()
@@ -110,6 +111,7 @@ fn exportar_plano(origen: &Dispositivo) -> Vec<u8> {
         &origen.repo,
         &SerializadorLibroPlano::new(),
         &RelojFijo,
+        &AlmacenArchivosFs::new(),
     )
     .unwrap();
     std::fs::read(&archivo.0).unwrap()
@@ -135,6 +137,7 @@ fn importar_archivo(
         &destino.repo,
         &SerializadorLibroPlano::new(),
         &CifradorRespaldoAesGcm::new(),
+        &AlmacenArchivosFs::new(),
     )
 }
 
@@ -488,6 +491,7 @@ fn una_frase_demasiado_corta_no_exporta_nada() {
         &SerializadorLibroPlano::new(),
         &CifradorRespaldoAesGcm::new(),
         &RelojFijo,
+        &AlmacenArchivosFs::new(),
     );
 
     let error = resultado.expect_err("una frase de 5 caracteres no debe aceptarse");
