@@ -11,6 +11,10 @@ export interface ArchivarCategoriaRequest {
   categoria_id: string;
 }
 
+export interface DesarchivarCategoriaRequest {
+  categoria_id: string;
+}
+
 export interface EliminarCategoriaRequest {
   categoria_id: string;
 }
