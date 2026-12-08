@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { FormProvider, useForm, useWatch } from "react-hook-form";
+import { Button } from "@/components/global/buttons/Button";
 import { FormField } from "@/components/forms/FormField";
 import type {
   BackupOperations,
@@ -159,13 +160,13 @@ export function BackupSyncSection({
                       }}
                       id="backup-folder-picker"
                     />
-                    <button
+                    <Button
                       type="button"
                       className="account-secondary"
                       onClick={() => folderPicker.current?.click()}
                     >
                       Examinar
-                    </button>
+                    </Button>
                   </>
                 )}
               </div>
@@ -215,13 +216,13 @@ export function BackupSyncSection({
                 )}
             </div>
           )}
-          <button
+          <Button
             className="account-primary"
             type="submit"
             disabled={backup.syncing}
           >
             {backup.syncing ? "Sincronizando…" : "Guardar destino y sincronizar"}
-          </button>
+          </Button>
         </form>
       </FormProvider>
       <div className="backup-sync-status">
@@ -260,7 +261,7 @@ export function BackupSyncSection({
             )}
           </div>
         )}
-        <button
+        <Button
           type="button"
           className="account-secondary"
           disabled={
@@ -271,7 +272,7 @@ export function BackupSyncSection({
           onClick={synchronizeNow}
         >
           {backup.syncing ? "Sincronizando…" : "Sincronizar ahora"}
-        </button>
+        </Button>
       </div>
     </section>
   );

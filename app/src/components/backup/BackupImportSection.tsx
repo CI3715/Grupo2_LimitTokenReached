@@ -2,6 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { FormProvider, useForm } from "react-hook-form";
+import { Button } from "@/components/global/buttons/Button";
 import { FormField } from "@/components/forms/FormField";
 import type { BackupOperations } from "@/types/backup";
 import {
@@ -77,13 +78,13 @@ export function BackupImportSection({
                   autoComplete="off"
                   placeholder={"C:\\Copias\\respaldo.ccbak"}
                 />
-                <button
+                <Button
                   type="button"
                   className="account-secondary"
                   onClick={() => void handleSelectFile()}
                 >
                   Examinar
-                </button>
+                </Button>
               </div>
             )}
           </FormField>
@@ -111,13 +112,13 @@ export function BackupImportSection({
               {backup.importError}
             </p>
           )}
-          <button
+          <Button
             className="account-primary"
             type="submit"
             disabled={backup.importing}
           >
             {backup.importing ? "Importando…" : "Importar copia"}
-          </button>
+          </Button>
         </form>
       </FormProvider>
       {backup.importResult && (
