@@ -104,12 +104,12 @@ def test_registro_persiste_hash_y_responde_solo_usuario_publico(
         assert all(
             registro["contrasena"] not in persistido
             and segundo["contrasena"] not in persistido
-            and registro["correo"] not in persistido
-            and segundo["correo"] not in persistido
             for persistido in persistidos
         )
-        assert all(fila.correo_cifrado.startswith("v1:") for fila in filas)
-        assert all(fila.correo_hmac.startswith("h1:") for fila in filas)
+        assert {fila.correo for fila in filas} == {
+            registro["correo"],
+            segundo["correo"],
+        }
 
 
 @pytest.mark.parametrize(
