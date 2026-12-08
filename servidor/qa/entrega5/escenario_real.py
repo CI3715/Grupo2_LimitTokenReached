@@ -58,9 +58,7 @@ def crear_escenario() -> EscenarioAuth:
 
     def registro_persistido(correo: str) -> dict[str, object]:
         with Session(engine) as sesion:
-            fila = sesion.scalar(
-                select(UsuarioDB).where(UsuarioDB.correo == correo.casefold())
-            )
+            fila = sesion.scalar(select(UsuarioDB).where(UsuarioDB.correo == correo))
             if fila is None:
                 raise LookupError("No existe el usuario de prueba.")
             return {

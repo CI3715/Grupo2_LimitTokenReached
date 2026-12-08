@@ -19,18 +19,29 @@ export function ProfileNotificationWrapper({
     responder,
 }: ProfileNotificationWrapperProps
 ){
+    const solicitudesPendientes = amistades.recibidas.length;
+
     return (
         <div className="notifications-wrapper" ref={notificationRef}>
           <button
             className="account-secondary notification-action"
             type="button"
-            aria-label="Abrir notificaciones"
+            aria-label={
+              solicitudesPendientes === 0
+                ? "Abrir notificaciones"
+                : `Abrir notificaciones, ${solicitudesPendientes} solicitudes de amistad pendientes`
+            }
             aria-expanded={mostrarNotificaciones}
             onClick={() =>
               setMostrarNotificaciones((visible) => !visible)
             }
           >
             <span aria-hidden="true">🔔</span>
+            {solicitudesPendientes > 0 && (
+              <span className="notification-badge" aria-hidden="true">
+                {solicitudesPendientes}
+              </span>
+            )}
           </button>
           {mostrarNotificaciones && (
             <div className="notifications-menu" role="status">

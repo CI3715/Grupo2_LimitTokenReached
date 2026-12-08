@@ -7,7 +7,7 @@
 .report-controls label {
   display: grid;
   gap: 0.45rem;
-  color: #53615b;
+  color: var(--cc-form-label);
   font-size: 0.9rem;
   font-weight: 600;
 }
@@ -17,10 +17,10 @@
 .budget-form select,
 .report-controls select {
   min-height: 2.8rem;
-  border: 1px solid #cbd5cf;
+  border: 1px solid var(--cc-form-border);
   border-radius: 0.6rem;
-  background: #fff;
-  color: #1d2923;
+  background: var(--cc-input);
+  color: var(--cc-text);
   padding: 0.55rem 0.7rem;
   font: inherit;
 }
@@ -28,7 +28,7 @@
 .budgets-tabs {
   display: flex;
   gap: 0.5rem;
-  border-bottom: 1px solid #dfe6e1;
+  border-bottom: 1px solid var(--cc-border);
   margin: 1.5rem 0;
 }
 
@@ -36,7 +36,7 @@
   border: 0;
   border-bottom: 3px solid transparent;
   background: transparent;
-  color: #53615b;
+  color: var(--cc-form-muted);
   padding: 0.8rem 1rem;
   cursor: pointer;
   font: inherit;
@@ -44,8 +44,8 @@
 }
 
 .budgets-tabs button[aria-selected="true"] {
-  border-color: #25734b;
-  color: #174e34;
+  border-color: var(--cc-accent);
+  color: var(--cc-accent);
 }
 
 .budget-empty-state {
@@ -55,9 +55,9 @@
   gap: 1rem;
   min-height: 12rem;
   padding: 1.5rem;
-  border: 1px dashed #cbd5cf;
+  border: 1px dashed var(--cc-form-border);
   border-radius: 0.9rem;
-  background: #f8faf8;
+  background: var(--cc-surface-raised);
 }
 
 .budget-empty-state > span {
@@ -66,21 +66,21 @@
   height: 3rem;
   place-items: center;
   border-radius: 0.9rem;
-  background: #e8f5ed;
-  color: #1e613c;
+  background: var(--cc-success-surface);
+  color: var(--cc-success);
   font-size: 1.35rem;
   font-weight: 700;
 }
 
 .budget-empty-state h3 {
   margin: 0 0 0.4rem;
-  color: #1d3025;
+  color: var(--cc-text);
   font-size: 1rem;
 }
 
 .budget-empty-state p {
   margin: 0;
-  color: #65736b;
+  color: var(--cc-form-muted);
   line-height: 1.55;
 }
 
@@ -92,14 +92,14 @@
 }
 
 .budgets-notice {
-  background: #e8f5ed;
-  color: #1e613c;
+  background: var(--cc-success-surface);
+  color: var(--cc-success);
   margin-bottom: 24px;
 }
 
 .budgets-error {
-  background: #fff0ef;
-  color: #972b25;
+  background: var(--cc-danger-surface);
+  color: var(--cc-danger);
 }
 
 .budgets-layout {
@@ -112,11 +112,11 @@
 .budget-form,
 .budget-card,
 .report-category {
-  border: 1px solid #e0e7e2;
+  border: 1px solid var(--cc-border);
   border-radius: 0.9rem;
-  background: #fff;
+  background: var(--cc-surface);
   padding: 1.15rem;
-  box-shadow: 0 4px 18px rgb(22 48 34 / 4%);
+  box-shadow: var(--cc-card-shadow);
 }
 
 .budget-form {
@@ -128,7 +128,7 @@
 .budget-card h2,
 .report-category h2 {
   margin: 0;
-  color: #1d3025;
+  color: var(--cc-text);
   font-size: 1.05rem;
   font-weight: bold;
 }
@@ -150,7 +150,7 @@
 .budget-card header p,
 .report-controls p {
   margin: 0.4rem 0 0;
-  color: #65736b;
+  color: var(--cc-form-muted);
 }
 
 .budget-progress {
@@ -158,22 +158,22 @@
   height: 0.7rem;
   margin: 1rem 0 0.6rem;
   border-radius: 1rem;
-  background: #e7eee9;
+  background: var(--cc-progress-track);
 }
 
 .budget-progress span {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: #43a66c;
+  background: var(--cc-progress);
 }
 
 .budget-progress.is-near span {
-  background: #e3a323;
+  background: var(--cc-progress-warning);
 }
 
 .budget-progress.is-exceeded span {
-  background: #d34b42;
+  background: var(--cc-progress-danger);
 }
 
 .budget-card-footer,
@@ -181,18 +181,18 @@
   display: flex;
   justify-content: space-between;
   gap: 1rem;
-  color: #58665e;
+  color: var(--cc-form-muted);
   font-size: 0.9rem;
 }
 
 .budget-card-footer strong {
-  color: #314238;
+  color: var(--cc-form-label);
 }
 
 .budget-missing {
   margin: 0.9rem 0 0;
-  background: #fff6df;
-  color: #76520d;
+  background: var(--cc-warning-surface);
+  color: var(--cc-warning);
 }
 
 .report-controls {
@@ -208,24 +208,24 @@
 
 .report-controls input {
   min-height: 2.8rem;
-  border: 1px solid #cbd5cf;
+  border: 1px solid var(--cc-form-border);
   border-radius: 0.6rem;
-  background: #fff;
-  color: #1d2923;
+  background: var(--cc-input);
+  color: var(--cc-text);
   padding: 0.55rem 0.7rem;
   font: inherit;
 }
 
 .report-currency {
   margin: 0;
-  color: #53615b;
+  color: var(--cc-form-label);
   font-weight: 600;
 }
 
 .report-subcategory {
   padding: 0.75rem 0 0 1rem;
   margin-top: 0.75rem;
-  border-top: 1px solid #eef2ef;
+  border-top: 1px solid var(--cc-border);
 }
 
 :root[data-theme="dark"] .accounts-page.budgets-page .budgets-tabs button {

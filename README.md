@@ -284,11 +284,11 @@ Si el usuario cambia la base a USD: el efectivo se convierte con la inversa (88.
 
 La autenticación es opcional: solo identifica la cuenta ante el servidor. Las cuentas financieras, movimientos, saldos y tasas siguen en el SQLite local y **no se envían** con las peticiones de autenticación (INV-16, RES-02).
 
-- **Seguridad:** contraseñas con Argon2 (hash con sal única, nunca en texto plano, RNF-05) y tokens JWT firmados con vigencia de 60 minutos (RF-SOC-02, RES-07). El secreto se configura por variable de entorno.
+- **Seguridad:** contraseñas con Argon2 (hash con sal única, nunca en texto plano, RNF-05); los correos se almacenan en texto claro para permitir el inicio de sesión; tokens JWT firmados con vigencia de 60 minutos (RF-SOC-02, RES-07).
 - **Almacenamiento del token:** en el almacén de secretos del sistema (`keyring`); en Android se usa un archivo privado registrado como deuda técnica (ver `docs/deuda-tecnica.md`).
 - **Autonomía:** sin conexión o con el servidor apagado, las funciones personales siguen funcionando; solo el registro y el inicio de sesión muestran que no hay conexión (RNF-17).
 
-Para desarrollo, copia `.env.example` como `.env` en la raíz y configura `JWT_SECRET` y `DATABASE_URL` (ej. `sqlite:///./servidor.db`). Para el backend remoto, `DATABASE_URL` puede ser la URI PostgreSQL privada de Supabase y prevalece sobre `DATABASE_PATH`; no la incluyas en el frontend ni subas `.env` al repositorio.
+Para desarrollo, copia `.env.example` como `.env` en la raíz y configura `JWT_SECRET` y `DATABASE_URL` (ej. `sqlite:///./servidor.db`). Genera un secreto aleatorio para JWT con `python -c "import secrets; print(secrets.token_hex(32))"`. Para el backend remoto, `DATABASE_URL` puede ser la URI PostgreSQL privada de Supabase y prevalece sobre `DATABASE_PATH`; no la incluyas en el frontend ni subas `.env` al repositorio. Al migrar desde una base con correos cifrados, conserva temporalmente la clave `EMAIL_ENCRYPTION_KEY` original hasta que el servidor restaure los correos en texto claro.
 
 ### Decisiones Arquitectónicas (ADRs)
 - **ADR-014 (Autenticación local-servidor):** JWT, Argon2 y almacenamiento seguro del token.

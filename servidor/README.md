@@ -26,15 +26,16 @@ Si PowerShell bloquea la activación, puedes ejecutar los comandos con
 ## Variables de entorno
 
 La configuración se lee desde el archivo `.env` de la raíz del repositorio.
-Cópialo desde `.env.example` y genera un secreto para `JWT_SECRET` con:
+Cópialo desde `.env.example` y genera un secreto para JWT:
 
-    python -c "import secrets; print(secrets.token_hex(32))"
+    python -c "import secrets; print('JWT_SECRET='+secrets.token_hex(32))"
 
 Para desarrollo local, configura `DATABASE_PATH` con una ruta relativa a la raíz
 del repositorio para la SQLite **del servidor**. Para PostgreSQL, configura
 `DATABASE_URL` con la URI privada de conexión; si está definida, prevalece sobre
 `DATABASE_PATH`. En redes IPv4, usa la URI Session pooler de Supabase. No pongas
-esa URI en el frontend ni la subas a Git. `JWT_SECRET` también debe ser privado.
+esa URI en el frontend ni la subas a Git. Mantén `JWT_SECRET` privado. Los
+correos se guardan en texto claro y las contraseñas siguen protegidas con Argon2.
 `JWT_ISSUER` identifica al emisor del token. `SERVER_HOST_IP` configura la URL
 para el cliente Tauri y debe estar en el entorno al compilarlo o ejecutarlo;
 Tauri no lee automáticamente el `.env` del servidor.
@@ -99,13 +100,18 @@ Las dependencias van hacia adentro: app usa a infraestructura, esta a aplicacion
 La base SQLite de esta API es independiente de `libro.db`, que permanece en el
 dispositivo. Ninguna ruta de autenticación recibe datos financieros.
 
-## Esquema SQLite y migraciones
+## Esquema y migración de correos
 
 Al iniciar, la aplicación crea las tablas que falten con SQLAlchemy. La
 migración `migrations/002_entrega6_social.sql` documenta y permite aplicar
 explícitamente las tablas de amistades, grupos y gastos compartidos de E6. La
 tabla `usuarios` debe existir previamente (la crea el esquema de autenticación
-de E5).
+de E5). Si la base aún tiene los campos `correo_cifrado` y `correo_hmac`, el
+servidor restaura automáticamente los correos en `correo` al iniciar. Antes,
+respalda la base y conserva en `.env` la `EMAIL_ENCRYPTION_KEY` original. La
+migración falla sin modificar la base si la clave falta, es incorrecta o hay
+correos duplicados después de normalizarlos. Tras un arranque exitoso se puede
+quitar `EMAIL_ENCRYPTION_KEY` del `.env`.
 
 Para aplicarla con la biblioteca SQLite de Python, desde la raíz del
 repositorio usa la ruta configurada en `DATABASE_PATH` (por defecto,
