@@ -137,6 +137,9 @@ def test_hash_persistido_no_es_texto_plano_y_usa_sal_distinta(
         # Inspeccionar la fila completa detecta también una columna de texto plano
         # adicional, aunque exista otra columna con un hash correcto.
         assert registro_auth["contrasena"] not in json.dumps(persistido, default=str)
+        assert correo not in json.dumps(persistido, default=str)
+        assert str(persistido["correo_cifrado"]).startswith("v1:")
+        assert str(persistido["correo_hmac"]).startswith("h1:")
         candidatos = [
             valor
             for valor in persistido.values()
@@ -171,7 +174,7 @@ def test_sesion_dura_60_minutos_y_perfil_exige_bearer_valido(
     )
     assert perfil.status_code == 200
     assert UsuarioDTO.model_validate_json(perfil.text).correo == usuario["correo"]
-    assert "id" not in perfil.json()
+    assert perfil.json()["id"] == usuario["id"]
     assert registro_auth["contrasena"] not in perfil.text
 
 

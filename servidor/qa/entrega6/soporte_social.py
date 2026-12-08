@@ -21,6 +21,7 @@ La búsqueda tiene el esquema exigido directamente por la especificación.
 """
 
 from typing import Any, Protocol
+from uuid import uuid4
 
 from qa.entrega6.escenario import EscenarioSocial
 
@@ -51,8 +52,11 @@ class Social:
     def enviar(self, actor, metodo, ruta, codigo, operacion=None, **valores):
         datos = None if operacion is None else self.formato.datos(operacion, **valores)
         sin_libro_personal(datos)
+        cabeceras = self.escenario.cabecera(actor)
+        if operacion == "gasto":
+            cabeceras["Idempotency-Key"] = str(uuid4())
         respuesta = self.escenario.cliente.request(
-            metodo, ruta, headers=self.escenario.cabecera(actor), json=datos
+            metodo, ruta, headers=cabeceras, json=datos
         )
         assert (
             respuesta.status_code == codigo

@@ -16,6 +16,7 @@ from cuentas_claras.app.rutas.autenticacion import (
 )
 from cuentas_claras.infraestructura.base_datos import Base
 from cuentas_claras.infraestructura.modelos_usuario import UsuarioDB
+from cuentas_claras.infraestructura.seguridad_correo import hash_correo
 from qa.entrega5.soporte_auth import EscenarioAuth
 
 
@@ -59,7 +60,7 @@ def crear_escenario() -> EscenarioAuth:
     def registro_persistido(correo: str) -> dict[str, object]:
         with Session(engine) as sesion:
             fila = sesion.scalar(
-                select(UsuarioDB).where(UsuarioDB.correo == correo.casefold())
+                select(UsuarioDB).where(UsuarioDB.correo_hmac == hash_correo(correo))
             )
             if fila is None:
                 raise LookupError("No existe el usuario de prueba.")
