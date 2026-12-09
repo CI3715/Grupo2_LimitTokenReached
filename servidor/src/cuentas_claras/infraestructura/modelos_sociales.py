@@ -11,7 +11,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
-from cuentas_claras.infraestructura.base_datos import Base
+from cuentas_claras.infraestructura.base import Base
 
 
 class AmistadDB(Base):

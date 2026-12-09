@@ -1,11 +1,22 @@
+import os
 from importlib import import_module
+from pathlib import Path
 
 from alembic import context
 from sqlalchemy import engine_from_config, pool
 
-from cuentas_claras.infraestructura.base_datos import Base
+from cuentas_claras.infraestructura.base import Base
 
 config = context.config
+database_url = os.environ.get("DATABASE_URL")
+if database_url:
+    config.set_main_option("sqlalchemy.url", database_url.replace("%", "%%"))
+elif config.get_main_option("sqlalchemy.url") == "sqlite://":
+    ruta_db = Path(os.environ.get("DATABASE_PATH", "servidor/data/usuarios_auth.db"))
+    if not ruta_db.is_absolute():
+        ruta_db = Path(__file__).resolve().parents[3] / ruta_db
+    ruta_db.parent.mkdir(parents=True, exist_ok=True)
+    config.set_main_option("sqlalchemy.url", f"sqlite:///{ruta_db.as_posix()}")
 
 for modulo in (
     "cuentas_claras.infraestructura.modelos_sociales",

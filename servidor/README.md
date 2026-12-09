@@ -116,7 +116,9 @@ Para ejecutar la migración manualmente, desde `servidor`:
 En despliegues, configura `DATABASE_URL` con una URI PostgreSQL privada
 (`postgresql+psycopg://...`). El servidor local puede usar su propia SQLite; la
 SQLite del cliente sigue siendo independiente y conserva el libro personal en
-el dispositivo. Las migraciones no copian información entre bases de datos.
+el dispositivo. Al ejecutar Alembic manualmente contra PostgreSQL, exporta
+`DATABASE_URL` en el entorno del proceso. Las migraciones no copian información
+entre bases de datos.
 
 Si la base todavía tiene los campos `correo_cifrado` y `correo_hmac`, el
 servidor restaura automáticamente los correos en `correo` al iniciar. Antes,
