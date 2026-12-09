@@ -32,7 +32,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -e .
           pip install pydantic-settings httpx
-          pip install ruff mypy black import-linter pytest pip-licenses
+          pip install ruff mypy black import-linter pytest hypothesis pip-licenses
       - name: Check License Compatibility
         run: pip-licenses --fail-on="GPL;GPL-2.0;GPL-3.0;AGPL;AGPL-3.0;LGPL;LGPL-2.1;LGPL-3.0"
       - name: Run Ruff
@@ -43,6 +43,8 @@ jobs:
         run: PYTHONPATH=src lint-imports
       - name: Run server validation tests
         run: python -m pytest tests -q
+      - name: Run Python expense-splitting property tests
+        run: python -m pytest qa/entrega6/test_propiedades.py -q
 
   # FRONTEND (Next.js - TypeScript)
   frontend-lint:
