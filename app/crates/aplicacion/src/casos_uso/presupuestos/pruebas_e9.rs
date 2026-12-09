@@ -271,6 +271,14 @@ fn una_tasa_posterior_al_gasto_no_sirve_si_es_la_unica() {
 }
 
 #[test]
+fn una_tasa_faltante_en_otra_categoria_no_bloquea_el_avance() {
+    let gasto_de_salud = gasto("salud-usd", "30", "2026-11-10", "salud");
+    let avance = avance_de_alimentacion(&[mercado_03_11()], &[gasto_de_salud], &[]);
+
+    verificar(&avance, "20000", 33, EstadoPresupuesto::EnOrden, None);
+}
+
+#[test]
 fn una_tasa_del_mismo_dia_del_gasto_si_se_usa() {
     let tasas = [tasa("USD", "VES", "887.00", "2026-11-10")];
     let (totales, faltantes) = acumular(
