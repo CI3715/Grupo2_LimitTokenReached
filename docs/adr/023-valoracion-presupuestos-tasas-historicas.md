@@ -1,4 +1,4 @@
-# ADR-022: Valoración de presupuestos usando tasas de cambio históricas
+# ADR-023: Valoración de presupuestos usando tasas de cambio históricas
 
 **Fecha:** 2026-11-30
 **Estado:** Aceptado  
