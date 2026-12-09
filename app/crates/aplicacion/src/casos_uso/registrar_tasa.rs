@@ -1,5 +1,4 @@
 use crate::puertos::{Reloj, RepositorioMonedas, RepositorioTasas};
-use chrono::NaiveDate;
 use contrato::{
     error_validacion::ErrorValidacionDTO,
     tasa::{RegistrarTasaRequest, TasaDTO},
@@ -13,11 +12,7 @@ pub async fn ejecutar(
     reloj: &dyn Reloj,
 ) -> Result<TasaDTO, ErrorValidacionDTO> {
     let monedas = repo_monedas.obtener_monedas().map_err(error_general)?;
-    let hoy = reloj
-        .ahora()
-        .get(..10)
-        .and_then(|fecha| NaiveDate::parse_from_str(fecha, "%Y-%m-%d").ok())
-        .ok_or_else(|| error("fecha", "No se pudo obtener la fecha actual."))?;
+    let hoy = reloj.ahora().date_naive();
     let codigos_catalogo = monedas
         .iter()
         .map(|moneda| moneda.codigo.clone())

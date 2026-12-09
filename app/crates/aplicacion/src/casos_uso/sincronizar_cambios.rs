@@ -125,7 +125,7 @@ pub async fn ejecutar(
     }
 
     repo_sincronizacion
-        .guardar_ultima_sincronizacion(&reloj.ahora())
+        .guardar_ultima_sincronizacion(&reloj.ahora().to_rfc3339())
         .map_err(|mensaje| crate::puertos::ErrorOperacion {
             status: None,
             mensaje,

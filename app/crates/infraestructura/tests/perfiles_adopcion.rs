@@ -452,12 +452,14 @@ fn adopcion_mueve_eventos_y_perfiles_de_proyeccion_sin_reconstruir() {
         &conexion,
         "CuentaRenombrada",
         &serde_json::json!({"id": cuenta.id, "nombre": "Cuenta renombrada"}),
+        &infraestructura::RelojSistema,
     )
     .unwrap();
     bd::insertar_evento(
         &conexion,
         "CuentaArchivada",
         &serde_json::json!({"id": cuenta.id}),
+        &infraestructura::RelojSistema,
     )
     .unwrap();
     bd::insertar_evento(
@@ -469,6 +471,7 @@ fn adopcion_mueve_eventos_y_perfiles_de_proyeccion_sin_reconstruir() {
             "grupo_id": "grupo-1",
             "gasto_id": "gasto-1"
         }),
+        &infraestructura::RelojSistema,
     )
     .unwrap();
     conexion

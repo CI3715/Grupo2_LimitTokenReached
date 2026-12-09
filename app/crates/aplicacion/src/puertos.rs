@@ -1,5 +1,5 @@
 use crate::motor_sugerencias::MovimientoHistorial;
-use chrono::NaiveDate;
+use chrono::{DateTime, NaiveDate, Utc};
 use contrato::crear_cuenta::CrearCuentaRequest;
 use contrato::cuenta::CuentaDTO;
 use contrato::moneda::{CrearMonedaRequest, MonedaDTO};
@@ -47,7 +47,7 @@ pub struct LoteSincronizacionPlan {
 }
 
 pub trait Reloj: Send + Sync {
-    fn ahora(&self) -> String;
+    fn ahora(&self) -> DateTime<Utc>;
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -438,7 +438,9 @@ pub struct RelojPrueba;
 
 #[cfg(test)]
 impl Reloj for RelojPrueba {
-    fn ahora(&self) -> String {
-        "2026-10-06T12:00:00Z".to_string() // Fecha fija e inmutable para tests
+    fn ahora(&self) -> DateTime<Utc> {
+        DateTime::parse_from_rfc3339("2026-10-06T12:00:00Z")
+            .expect("fecha fija válida")
+            .with_timezone(&Utc)
     }
 }

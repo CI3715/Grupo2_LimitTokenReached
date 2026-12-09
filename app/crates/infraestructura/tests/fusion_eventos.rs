@@ -647,8 +647,10 @@ impl CifradorRespaldo for CifradorDePrueba {
 struct RelojFijo;
 
 impl Reloj for RelojFijo {
-    fn ahora(&self) -> String {
-        "2026-11-26T12:00:00Z".to_string()
+    fn ahora(&self) -> chrono::DateTime<chrono::Utc> {
+        chrono::DateTime::parse_from_rfc3339("2026-11-26T12:00:00Z")
+            .expect("fecha fija válida")
+            .with_timezone(&chrono::Utc)
     }
 }
 

@@ -537,6 +537,7 @@ fn la_exportacion_de_eventos_solo_lista_el_perfil_activo() {
         &conexion,
         "DatoLocal",
         &serde_json::json!({"valor": "solo-a"}),
+        &infraestructura::RelojSistema,
     )
     .unwrap();
 
@@ -545,6 +546,7 @@ fn la_exportacion_de_eventos_solo_lista_el_perfil_activo() {
         &conexion,
         "DatoLocal",
         &serde_json::json!({"valor": "solo-b"}),
+        &infraestructura::RelojSistema,
     )
     .unwrap();
 

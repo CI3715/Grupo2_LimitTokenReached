@@ -1,4 +1,4 @@
-use aplicacion::puertos::RepositorioSincronizacion;
+use aplicacion::puertos::{Reloj, RepositorioSincronizacion};
 use rusqlite::{Connection, OptionalExtension, params};
 use rust_decimal::Decimal;
 use rust_decimal::prelude::ToPrimitive;
@@ -39,12 +39,18 @@ fn clave_meta_por_perfil(conexion: &Connection, clave: &str) -> Result<String, S
 
 pub struct RepositorioSincronizacionSqlite {
     conexion: Mutex<Connection>,
+    reloj: Box<dyn Reloj>,
 }
 
 impl RepositorioSincronizacionSqlite {
     pub fn new(conexion: Connection) -> Self {
+        Self::nuevo_con_reloj(conexion, Box::new(crate::RelojSistema))
+    }
+
+    pub fn nuevo_con_reloj(conexion: Connection, reloj: Box<dyn Reloj>) -> Self {
         Self {
             conexion: Mutex::new(conexion),
+            reloj,
         }
     }
 }
@@ -239,7 +245,7 @@ impl RepositorioSincronizacion for RepositorioSincronizacionSqlite {
             return Err("La categoría seleccionada no pertenece a tu perfil.".to_string());
         }
 
-        let ahora = chrono::Utc::now().to_rfc3339();
+        let ahora = self.reloj.ahora().to_rfc3339();
         conn.execute(
             "INSERT INTO categoria_por_grupo
              (perfil_id, grupo_id, categoria_id, actualizada_en)

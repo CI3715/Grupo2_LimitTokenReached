@@ -69,28 +69,37 @@ pub fn run() {
             let conn_perfiles = bd::abrir(&ruta_db)?;
 
             // Registrar repositorios
-            let repo_cuentas_sqlite = RepositorioCuentasSqlite::new(conn_cuentas);
+            let repo_cuentas_sqlite =
+                RepositorioCuentasSqlite::nuevo_con_reloj(conn_cuentas, Box::new(RelojSistema));
             let state_cuentas: Box<dyn RepositorioCuentas> = Box::new(repo_cuentas_sqlite);
             app.manage(state_cuentas);
 
-            let repo_monedas_sqlite = RepositorioMonedasSqlite::new(conn_monedas);
+            let repo_monedas_sqlite =
+                RepositorioMonedasSqlite::nuevo_con_reloj(conn_monedas, Box::new(RelojSistema));
             let state_monedas: Box<dyn RepositorioMonedas> = Box::new(repo_monedas_sqlite);
             app.manage(state_monedas);
 
-            let repo_movimientos_sqlite = RepositorioMovimientosSqlite::new(conn_movimientos);
+            let repo_movimientos_sqlite = RepositorioMovimientosSqlite::nuevo_con_reloj(
+                conn_movimientos,
+                Box::new(RelojSistema),
+            );
 
             let state_movimientos: Box<dyn RepositorioMovimientos> =
                 Box::new(repo_movimientos_sqlite);
 
             app.manage(state_movimientos);
 
-            let repo_categorias_sqlite = RepositorioCategoriasSqlite::new(conn_categorias);
+            let repo_categorias_sqlite = RepositorioCategoriasSqlite::nuevo_con_reloj(
+                conn_categorias,
+                Box::new(RelojSistema),
+            );
             let state_categorias: Box<dyn RepositorioCategorias> = Box::new(repo_categorias_sqlite);
 
             app.manage(state_categorias);
 
-            let state_tasas: Box<dyn RepositorioTasas> =
-                Box::new(RepositorioTasasSqlite::new(conn_tasas));
+            let state_tasas: Box<dyn RepositorioTasas> = Box::new(
+                RepositorioTasasSqlite::nuevo_con_reloj(conn_tasas, Box::new(RelojSistema)),
+            );
             app.manage(state_tasas);
 
             let state_patrimonio: Box<dyn RepositorioPatrimonio> =
@@ -102,14 +111,21 @@ pub fn run() {
             app.manage(state_preferencias);
 
             let state_presupuestos: Box<dyn RepositorioPresupuestos> =
-                Box::new(RepositorioPresupuestosSqlite::new(conn_presupuestos));
+                Box::new(RepositorioPresupuestosSqlite::nuevo_con_reloj(
+                    conn_presupuestos,
+                    Box::new(RelojSistema),
+                ));
             app.manage(state_presupuestos);
 
             let state_sincronizacion: Box<dyn RepositorioSincronizacion> =
-                Box::new(RepositorioSincronizacionSqlite::new(conn_sincronizacion));
+                Box::new(RepositorioSincronizacionSqlite::nuevo_con_reloj(
+                    conn_sincronizacion,
+                    Box::new(RelojSistema),
+                ));
             app.manage(state_sincronizacion);
 
-            let repo_perfiles = RepositorioPerfilesSqlite::new(conn_perfiles);
+            let repo_perfiles =
+                RepositorioPerfilesSqlite::nuevo_con_reloj(conn_perfiles, Box::new(RelojSistema));
             // Sin persistencia explícita, cada arranque vuelve al perfil
             // default y descarta la sesión guardada.
             preparar_sesion_al_inicio(&repo_perfiles, || {

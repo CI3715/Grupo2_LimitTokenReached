@@ -187,7 +187,7 @@ fn importar_libro_impl(
 
     Ok(ImportarLibroResponse {
         exitoso: true,
-        reporte: mapear_importacion(&resumen, reloj.ahora()),
+        reporte: mapear_importacion(&resumen, reloj.ahora().to_rfc3339()),
     })
 }
 

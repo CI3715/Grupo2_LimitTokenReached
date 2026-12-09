@@ -20,11 +20,7 @@ pub async fn ejecutar(
     repo_monedas: &dyn RepositorioMonedas,
     reloj: &dyn Reloj,
 ) -> Result<ConsultarPatrimonioResponse, ErrorValidacionDTO> {
-    let hoy = reloj
-        .ahora()
-        .get(..10)
-        .and_then(|fecha| NaiveDate::parse_from_str(fecha, "%Y-%m-%d").ok())
-        .ok_or_else(|| error("fecha_consulta", "No se pudo obtener la fecha actual."))?;
+    let hoy = reloj.ahora().date_naive();
 
     let fecha = if datos.fecha_consulta.trim().is_empty() {
         hoy

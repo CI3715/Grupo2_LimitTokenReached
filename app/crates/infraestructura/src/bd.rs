@@ -1,4 +1,4 @@
-use chrono::Utc;
+use aplicacion::puertos::Reloj;
 use rusqlite::Connection;
 use rusqlite::OptionalExtension;
 use std::{path::Path, sync::Mutex};
@@ -136,9 +136,10 @@ pub fn insertar_evento(
     conn: &Connection,
     tipo: &str,
     datos: &serde_json::Value,
+    reloj: &dyn Reloj,
 ) -> Result<String, rusqlite::Error> {
     let id = Uuid::new_v4().to_string();
-    let registrado_en = Utc::now().to_rfc3339();
+    let registrado_en = reloj.ahora().to_rfc3339();
     let dispositivo = id_dispositivo(conn)?;
 
     conn.execute(

@@ -1,12 +1,11 @@
 use std::collections::HashSet;
 use std::sync::Mutex;
 
-use chrono::Utc;
 use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::json;
 use uuid::Uuid;
 
-use aplicacion::puertos::RepositorioCategorias;
+use aplicacion::puertos::{Reloj, RepositorioCategorias};
 use contrato::categoria::{CategoriaDTO, TipoCategoriaDTO};
 use dominio::categoria::{Categoria, TipoCategoria, nombres_categoria_equivalentes};
 
@@ -14,12 +13,18 @@ use crate::bd;
 
 pub struct RepositorioCategoriasSqlite {
     pub conexion: Mutex<Connection>,
+    reloj: Box<dyn Reloj>,
 }
 
 impl RepositorioCategoriasSqlite {
     pub fn new(conn: Connection) -> Self {
+        Self::nuevo_con_reloj(conn, Box::new(crate::RelojSistema))
+    }
+
+    pub fn nuevo_con_reloj(conn: Connection, reloj: Box<dyn Reloj>) -> Self {
         Self {
             conexion: Mutex::new(conn),
+            reloj,
         }
     }
 }
@@ -164,7 +169,7 @@ impl RepositorioCategorias for RepositorioCategoriasSqlite {
             .transaction()
             .map_err(|e| format!("No se pudo iniciar la transacción: {e}"))?;
         let perfil_id = bd::exigir_perfil_activo(&transaccion)?;
-        let creada_en = Utc::now().to_rfc3339();
+        let creada_en = self.reloj.ahora().to_rfc3339();
 
         if let Some(padre_id) = categoria.padre_id {
             let padre: Option<(String, Option<String>, i64)> = transaccion
@@ -203,8 +208,13 @@ impl RepositorioCategorias for RepositorioCategoriasSqlite {
             "creada_en": creada_en,
         });
 
-        bd::insertar_evento(&transaccion, "CategoriaCreada", &datos_evento)
-            .map_err(|e| format!("No se pudo registrar el evento: {e}"))?;
+        bd::insertar_evento(
+            &transaccion,
+            "CategoriaCreada",
+            &datos_evento,
+            self.reloj.as_ref(),
+        )
+        .map_err(|e| format!("No se pudo registrar el evento: {e}"))?;
 
         transaccion
             .execute(
@@ -274,8 +284,13 @@ impl RepositorioCategorias for RepositorioCategoriasSqlite {
             "id": categoria.id,
             "nuevo_nombre": nombre,
         });
-        bd::insertar_evento(&transaccion, "CategoriaRenombrada", &datos_evento)
-            .map_err(|e| format!("No se pudo registrar el evento: {e}"))?;
+        bd::insertar_evento(
+            &transaccion,
+            "CategoriaRenombrada",
+            &datos_evento,
+            self.reloj.as_ref(),
+        )
+        .map_err(|e| format!("No se pudo registrar el evento: {e}"))?;
         transaccion
             .execute(
                 "UPDATE categoria SET nombre = ?1 WHERE id = ?2",
@@ -312,8 +327,13 @@ impl RepositorioCategorias for RepositorioCategoriasSqlite {
         }
 
         let datos_evento = json!({ "id": categoria.id });
-        bd::insertar_evento(&transaccion, "CategoriaArchivada", &datos_evento)
-            .map_err(|e| format!("No se pudo registrar el evento: {e}"))?;
+        bd::insertar_evento(
+            &transaccion,
+            "CategoriaArchivada",
+            &datos_evento,
+            self.reloj.as_ref(),
+        )
+        .map_err(|e| format!("No se pudo registrar el evento: {e}"))?;
         transaccion
             .execute(
                 "WITH RECURSIVE arbol(id) AS (
@@ -450,8 +470,13 @@ impl RepositorioCategorias for RepositorioCategoriasSqlite {
         }
 
         let datos_evento = json!({ "id": categoria.id });
-        bd::insertar_evento(&transaccion, "CategoriaDesarchivada", &datos_evento)
-            .map_err(|e| format!("No se pudo registrar el evento: {e}"))?;
+        bd::insertar_evento(
+            &transaccion,
+            "CategoriaDesarchivada",
+            &datos_evento,
+            self.reloj.as_ref(),
+        )
+        .map_err(|e| format!("No se pudo registrar el evento: {e}"))?;
         transaccion
             .execute(
                 "WITH RECURSIVE arbol(id) AS (
@@ -512,8 +537,13 @@ impl RepositorioCategorias for RepositorioCategoriasSqlite {
         }
 
         let datos_evento = json!({ "id": request.categoria_id });
-        bd::insertar_evento(&transaccion, "CategoriaEliminada", &datos_evento)
-            .map_err(|e| format!("No se pudo registrar el evento: {e}"))?;
+        bd::insertar_evento(
+            &transaccion,
+            "CategoriaEliminada",
+            &datos_evento,
+            self.reloj.as_ref(),
+        )
+        .map_err(|e| format!("No se pudo registrar el evento: {e}"))?;
 
         let ids_descendentes: Vec<String> = {
             let mut consulta = transaccion

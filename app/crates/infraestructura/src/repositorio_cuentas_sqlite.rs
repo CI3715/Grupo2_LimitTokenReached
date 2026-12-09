@@ -1,5 +1,4 @@
 use crate::bd;
-use chrono::Utc;
 use rusqlite::Connection;
 use rusqlite::params;
 use rust_decimal::Decimal;
@@ -8,7 +7,7 @@ use serde_json::json;
 use std::sync::Mutex;
 use uuid::Uuid;
 
-use aplicacion::puertos::RepositorioCuentas;
+use aplicacion::puertos::{Reloj, RepositorioCuentas};
 use contrato::crear_cuenta::CrearCuentaRequest;
 use contrato::cuenta::{CuentaDTO, TipoCuentaDTO};
 
@@ -31,12 +30,18 @@ fn escalado_a_decimal(valor: i64) -> Decimal {
 
 pub struct RepositorioCuentasSqlite {
     pub conexion: Mutex<Connection>,
+    reloj: Box<dyn Reloj>,
 }
 
 impl RepositorioCuentasSqlite {
     pub fn new(conn: Connection) -> Self {
+        Self::nuevo_con_reloj(conn, Box::new(crate::RelojSistema))
+    }
+
+    pub fn nuevo_con_reloj(conn: Connection, reloj: Box<dyn Reloj>) -> Self {
         Self {
             conexion: Mutex::new(conn),
+            reloj,
         }
     }
 }
@@ -62,7 +67,7 @@ impl RepositorioCuentas for RepositorioCuentasSqlite {
         let saldo_escalado = decimal_a_escalado(saldo_decimal)?;
 
         let id_generado = Uuid::new_v4().to_string();
-        let creada_en = Utc::now().date_naive().to_string();
+        let creada_en = self.reloj.ahora().date_naive().to_string();
 
         // 2. Insertar evento inmutable CuentaCreada
         let datos_evento = json!({
@@ -74,7 +79,7 @@ impl RepositorioCuentas for RepositorioCuentasSqlite {
             "creada_en": creada_en
         });
 
-        bd::insertar_evento(&tx, "CuentaCreada", &datos_evento)
+        bd::insertar_evento(&tx, "CuentaCreada", &datos_evento, self.reloj.as_ref())
             .map_err(|e| format!("Error al registrar evento inmutable: {}", e))?;
 
         // 3. Insertar proyección en la tabla 'cuenta' con el saldo escalado (monto * 10^8)
@@ -110,7 +115,7 @@ impl RepositorioCuentas for RepositorioCuentasSqlite {
             tipo: req.tipo,
             moneda_codigo: req.moneda_codigo.clone(),
             saldo: escalado_a_decimal(saldo_escalado).to_string(),
-            creada_en: Utc::now().to_rfc3339(),
+            creada_en: self.reloj.ahora().to_rfc3339(),
             activa: true,
         })
     }
@@ -148,7 +153,7 @@ impl RepositorioCuentas for RepositorioCuentasSqlite {
                     tipo,
                     moneda_codigo,
                     saldo,
-                    creada_en: Utc::now().to_rfc3339(),
+                    creada_en: self.reloj.ahora().to_rfc3339(),
                     activa: activa != 0,
                 })
             })

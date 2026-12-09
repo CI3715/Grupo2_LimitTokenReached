@@ -1,6 +1,6 @@
 use std::sync::Mutex;
 
-use aplicacion::puertos::RepositorioTasas;
+use aplicacion::puertos::{Reloj, RepositorioTasas};
 use chrono::NaiveDate;
 use contrato::tasa::{RegistrarTasaRequest, TasaDTO};
 use rusqlite::{Connection, params};
@@ -8,12 +8,18 @@ use serde_json::json;
 
 pub struct RepositorioTasasSqlite {
     conexion: Mutex<Connection>,
+    reloj: Box<dyn Reloj>,
 }
 
 impl RepositorioTasasSqlite {
     pub fn new(conn: Connection) -> Self {
+        Self::nuevo_con_reloj(conn, Box::new(crate::RelojSistema))
+    }
+
+    pub fn nuevo_con_reloj(conn: Connection, reloj: Box<dyn Reloj>) -> Self {
         Self {
             conexion: Mutex::new(conn),
+            reloj,
         }
     }
 }
@@ -56,7 +62,7 @@ impl RepositorioTasas for RepositorioTasasSqlite {
             "fecha": request.fecha,
             "fuente": request.fuente
         });
-        crate::bd::insertar_evento(&tx, "TasaRegistrada", &datos_evento)
+        crate::bd::insertar_evento(&tx, "TasaRegistrada", &datos_evento, self.reloj.as_ref())
             .map_err(|e| format!("No se pudo registrar el evento de tasa: {e}"))?;
         tx.commit()
             .map_err(|e| format!("No se pudo confirmar la tasa: {e}"))?;
@@ -184,8 +190,13 @@ impl RepositorioTasas for RepositorioTasasSqlite {
             "tasa_id": tasa_id.to_string()
         });
 
-        crate::bd::insertar_evento(&transaccion, "TasaEliminada", &datos_evento)
-            .map_err(|error| format!("No se pudo registrar el evento de eliminación: {error}"))?;
+        crate::bd::insertar_evento(
+            &transaccion,
+            "TasaEliminada",
+            &datos_evento,
+            self.reloj.as_ref(),
+        )
+        .map_err(|error| format!("No se pudo registrar el evento de eliminación: {error}"))?;
 
         transaccion
             .commit()

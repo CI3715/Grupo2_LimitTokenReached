@@ -5,7 +5,6 @@ use argon2::{
     Argon2,
     password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString, rand_core::OsRng},
 };
-use chrono::Utc;
 use contrato::cuenta::{CuentaDTO, TipoCuentaDTO};
 use rusqlite::{Connection, OptionalExtension, params};
 use rust_decimal::Decimal;
@@ -14,6 +13,7 @@ use uuid::Uuid;
 
 use crate::autenticacion_http::UsuarioHttp;
 use crate::bd::{self, PERFIL_LEGADO_ID};
+use aplicacion::puertos::Reloj;
 
 const CLAVE_SESION_LOCAL: &str = "sesion_local";
 const CLAVE_PERSISTIR_SESION: &str = "persistir_sesion";
@@ -103,6 +103,7 @@ fn registrar_revision(
     conexion: &Connection,
     perfil_id: &str,
     resultado: &str,
+    reloj: &dyn Reloj,
 ) -> Result<(), String> {
     conexion
         .execute(
@@ -111,7 +112,7 @@ fn registrar_revision(
              ON CONFLICT(perfil_id) DO UPDATE SET
                  revisada_en = excluded.revisada_en,
                  resultado = excluded.resultado",
-            params![perfil_id, Utc::now().to_rfc3339(), resultado],
+            params![perfil_id, reloj.ahora().to_rfc3339(), resultado],
         )
         .map(|_| ())
         .map_err(|e| e.to_string())
@@ -155,12 +156,18 @@ fn eventos_legado(conexion: &Connection) -> Result<Vec<EventoLegado>, String> {
 
 pub struct RepositorioPerfilesSqlite {
     conexion: Mutex<Connection>,
+    reloj: Box<dyn Reloj>,
 }
 
 impl RepositorioPerfilesSqlite {
     pub fn new(conexion: Connection) -> Self {
+        Self::nuevo_con_reloj(conexion, Box::new(crate::RelojSistema))
+    }
+
+    pub fn nuevo_con_reloj(conexion: Connection, reloj: Box<dyn Reloj>) -> Self {
         Self {
             conexion: Mutex::new(conexion),
+            reloj,
         }
     }
 
@@ -188,7 +195,7 @@ impl RepositorioPerfilesSqlite {
                 .execute(
                     "INSERT INTO perfiles_locales (id, usuario_auth_id, creado_en)
                      VALUES (?1, ?2, ?3)",
-                    params![id, usuario_auth_id, Utc::now().to_rfc3339()],
+                    params![id, usuario_auth_id, self.reloj.ahora().to_rfc3339()],
                 )
                 .map_err(|e| e.to_string())?;
             id
@@ -214,6 +221,7 @@ impl RepositorioPerfilesSqlite {
         conexion: &Connection,
         usuario: &UsuarioHttp,
         hash_contrasena: Option<&str>,
+        reloj: &dyn Reloj,
     ) -> Result<String, String> {
         let existente: Option<String> = conexion
             .query_row(
@@ -225,7 +233,7 @@ impl RepositorioPerfilesSqlite {
             )
             .optional()
             .map_err(|e| e.to_string())?;
-        let actualizado_en = Utc::now().to_rfc3339();
+        let actualizado_en = reloj.ahora().to_rfc3339();
 
         if let Some(perfil_id) = existente {
             conexion
@@ -286,7 +294,12 @@ impl RepositorioPerfilesSqlite {
         let hash_contrasena = hashear_contrasena(contrasena)?;
         let mut conexion = self.conexion.lock().map_err(|e| e.to_string())?;
         let transaccion = conexion.transaction().map_err(|e| e.to_string())?;
-        let perfil_id = Self::guardar_perfil(&transaccion, usuario, Some(&hash_contrasena))?;
+        let perfil_id = Self::guardar_perfil(
+            &transaccion,
+            usuario,
+            Some(&hash_contrasena),
+            self.reloj.as_ref(),
+        )?;
         guardar_meta(&transaccion, CLAVE_PERFIL_ACTIVO, &perfil_id)?;
         guardar_meta(&transaccion, CLAVE_SESION_LOCAL, "1")?;
         transaccion.commit().map_err(|e| e.to_string())?;
@@ -298,7 +311,7 @@ impl RepositorioPerfilesSqlite {
     pub fn sincronizar_perfil(&self, usuario: &UsuarioHttp) -> Result<String, String> {
         let mut conexion = self.conexion.lock().map_err(|e| e.to_string())?;
         let transaccion = conexion.transaction().map_err(|e| e.to_string())?;
-        let perfil_id = Self::guardar_perfil(&transaccion, usuario, None)?;
+        let perfil_id = Self::guardar_perfil(&transaccion, usuario, None, self.reloj.as_ref())?;
         guardar_meta(&transaccion, CLAVE_PERFIL_ACTIVO, &perfil_id)?;
         guardar_meta(&transaccion, CLAVE_SESION_LOCAL, "1")?;
         transaccion.commit().map_err(|e| e.to_string())?;
@@ -478,7 +491,7 @@ impl RepositorioPerfilesSqlite {
         if perfil_id == PERFIL_LEGADO_ID {
             return Err("Inicia sesión con un usuario antes de omitir cuentas.".to_string());
         }
-        registrar_revision(&transaccion, &perfil_id, "omitida")?;
+        registrar_revision(&transaccion, &perfil_id, "omitida", self.reloj.as_ref())?;
         transaccion.commit().map_err(|e| e.to_string())
     }
 
@@ -504,7 +517,7 @@ impl RepositorioPerfilesSqlite {
         }
 
         if ids.is_empty() {
-            registrar_revision(&transaccion, &perfil_id, "omitida")?;
+            registrar_revision(&transaccion, &perfil_id, "omitida", self.reloj.as_ref())?;
             transaccion.commit().map_err(|e| e.to_string())?;
             return Ok(());
         }
@@ -744,7 +757,7 @@ impl RepositorioPerfilesSqlite {
                 .map_err(|e| e.to_string())?;
         }
 
-        registrar_revision(&transaccion, &perfil_id, "adoptada")?;
+        registrar_revision(&transaccion, &perfil_id, "adoptada", self.reloj.as_ref())?;
         transaccion.commit().map_err(|e| e.to_string())
     }
 

@@ -85,11 +85,12 @@ impl CifradorRespaldo for CifradorPrueba {
 }
 struct RelojPrueba(AtomicU64);
 impl Reloj for RelojPrueba {
-    fn ahora(&self) -> String {
-        format!(
-            "2026-12-01T00:00:{:02}Z",
-            self.0.fetch_add(1, Ordering::Relaxed)
-        )
+    fn ahora(&self) -> chrono::DateTime<chrono::Utc> {
+        let base = chrono::DateTime::parse_from_rfc3339("2026-12-01T00:00:00Z")
+            .expect("fecha base válida")
+            .with_timezone(&chrono::Utc);
+        let segundo = self.0.fetch_add(1, Ordering::Relaxed) as i64;
+        base + chrono::Duration::seconds(segundo)
     }
 }
 

@@ -15,8 +15,10 @@ use uuid::Uuid;
 struct RelojPrueba;
 
 impl Reloj for RelojPrueba {
-    fn ahora(&self) -> String {
-        "2026-12-31T00:00:00Z".to_string()
+    fn ahora(&self) -> chrono::DateTime<chrono::Utc> {
+        chrono::DateTime::parse_from_rfc3339("2026-12-31T00:00:00Z")
+            .expect("fecha fija válida")
+            .with_timezone(&chrono::Utc)
     }
 }
 

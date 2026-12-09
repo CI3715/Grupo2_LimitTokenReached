@@ -21,7 +21,8 @@ pub fn ejecutar(
     let eventos = repo_eventos.listar_eventos_ordenados()?;
     let total_eventos = eventos.len();
 
-    let bytes_planos = serializador.serializar_plano(&device_id, &reloj.ahora(), &eventos)?;
+    let bytes_planos =
+        serializador.serializar_plano(&device_id, &reloj.ahora().to_rfc3339(), &eventos)?;
     let paquete_cifrado = cifrador.cifrar(&bytes_planos, frase_paso)?;
     almacen.escribir_atomico(ruta_destino, &paquete_cifrado)?;
 
@@ -43,7 +44,8 @@ pub fn ejecutar_plano(
     let eventos = repo_eventos.listar_eventos_ordenados()?;
     let total_eventos = eventos.len();
 
-    let bytes_planos = serializador.serializar_plano(&device_id, &reloj.ahora(), &eventos)?;
+    let bytes_planos =
+        serializador.serializar_plano(&device_id, &reloj.ahora().to_rfc3339(), &eventos)?;
     almacen.escribir_atomico(ruta_destino, &bytes_planos)?;
 
     Ok(total_eventos)

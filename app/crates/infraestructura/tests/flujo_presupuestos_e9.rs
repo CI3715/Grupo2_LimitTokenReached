@@ -38,8 +38,10 @@ impl Drop for Directorio {
 }
 struct RelojFijo;
 impl Reloj for RelojFijo {
-    fn ahora(&self) -> String {
-        "2026-12-01T12:00:00Z".into()
+    fn ahora(&self) -> chrono::DateTime<chrono::Utc> {
+        chrono::DateTime::parse_from_rfc3339("2026-12-01T12:00:00Z")
+            .expect("fecha fija válida")
+            .with_timezone(&chrono::Utc)
     }
 }
 
