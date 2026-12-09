@@ -57,13 +57,7 @@ pub async fn ejecutar(
     };
 
     // 2. Obtener la fecha actual desde el puerto del Reloj
-    let hoy_str = reloj.ahora();
-    let hoy = hoy_str[..10]
-        .parse::<NaiveDate>()
-        .map_err(|_| ErrorValidacionDTO {
-            campo: "fecha".to_string(),
-            mensaje: "Error al leer el reloj del sistema".to_string(),
-        })?;
+    let hoy = reloj.ahora().date_naive();
 
     // 3. Obtener los datos accesorios (Moneda y Categorías) a través de los puertos
     let cuentas = repo_cuentas

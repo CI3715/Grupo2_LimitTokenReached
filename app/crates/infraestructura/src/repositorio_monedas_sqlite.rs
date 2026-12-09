@@ -1,18 +1,24 @@
 use rusqlite::Connection;
 use std::sync::Mutex;
 
-use aplicacion::puertos::RepositorioMonedas;
+use aplicacion::puertos::{Reloj, RepositorioMonedas};
 
 use contrato::moneda::{CODIGOS_MONEDAS_CATALOGO, CrearMonedaRequest, MonedaDTO};
 
 pub struct RepositorioMonedasSqlite {
     pub conexion: Mutex<Connection>,
+    reloj: Box<dyn Reloj>,
 }
 
 impl RepositorioMonedasSqlite {
     pub fn new(conn: Connection) -> Self {
+        Self::nuevo_con_reloj(conn, Box::new(crate::RelojSistema))
+    }
+
+    pub fn nuevo_con_reloj(conn: Connection, reloj: Box<dyn Reloj>) -> Self {
         Self {
             conexion: Mutex::new(conn),
+            reloj,
         }
     }
 }
@@ -78,8 +84,13 @@ impl RepositorioMonedas for RepositorioMonedasSqlite {
             .map_err(|error| format!("No se pudo eliminar la moneda '{codigo}': {error}"))?;
 
         let datos_evento = serde_json::json!({ "codigo": codigo });
-        crate::bd::insertar_evento(&transaccion, "MonedaEliminada", &datos_evento)
-            .map_err(|error| format!("No se pudo registrar el evento de eliminación: {error}"))?;
+        crate::bd::insertar_evento(
+            &transaccion,
+            "MonedaEliminada",
+            &datos_evento,
+            self.reloj.as_ref(),
+        )
+        .map_err(|error| format!("No se pudo registrar el evento de eliminación: {error}"))?;
 
         transaccion
             .commit()
@@ -154,8 +165,13 @@ impl RepositorioMonedas for RepositorioMonedasSqlite {
             "es_del_catalogo": false,
         });
 
-        crate::bd::insertar_evento(&transaccion, "MonedaCreada", &datos_evento)
-            .map_err(|error| format!("No se pudo registrar el evento de moneda: {error}"))?;
+        crate::bd::insertar_evento(
+            &transaccion,
+            "MonedaCreada",
+            &datos_evento,
+            self.reloj.as_ref(),
+        )
+        .map_err(|error| format!("No se pudo registrar el evento de moneda: {error}"))?;
 
         transaccion
             .commit()

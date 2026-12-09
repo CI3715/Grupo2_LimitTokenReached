@@ -41,7 +41,8 @@ pub fn ejecutar(
     let eventos_enviados = para_enviar.len();
 
     if !para_enviar.is_empty() {
-        let plano = serializador.serializar_plano(&device_id, &reloj.ahora(), &para_enviar)?;
+        let plano =
+            serializador.serializar_plano(&device_id, &reloj.ahora().to_rfc3339(), &para_enviar)?;
         let cifrado = cifrador.cifrar(&plano, frase_paso)?;
         transporte.publicar_lote(&device_id, &cifrado)?;
     }
@@ -51,7 +52,7 @@ pub fn ejecutar(
         eventos_recibidos: resumen.insertados,
         eventos_ya_existentes: resumen.ignorados_duplicados,
         rechazados: resumen.rechazados,
-        fecha_ultima_sincronizacion: reloj.ahora(),
+        fecha_ultima_sincronizacion: reloj.ahora().to_rfc3339(),
     })
 }
 
@@ -67,8 +68,10 @@ mod pruebas {
     struct RelojFijo;
 
     impl Reloj for RelojFijo {
-        fn ahora(&self) -> String {
-            FECHA.to_string()
+        fn ahora(&self) -> chrono::DateTime<chrono::Utc> {
+            chrono::DateTime::parse_from_rfc3339(FECHA)
+                .expect("fecha fija válida")
+                .with_timezone(&chrono::Utc)
         }
     }
 
@@ -271,7 +274,10 @@ mod pruebas {
         .unwrap();
         assert_eq!(primero.eventos_enviados, 1);
         assert_eq!(primero.eventos_recibidos, 0);
-        assert_eq!(primero.fecha_ultima_sincronizacion, FECHA);
+        assert_eq!(
+            primero.fecha_ultima_sincronizacion,
+            "2026-11-26T12:00:00+00:00"
+        );
         assert_eq!(transporte.cantidad(), 1);
 
         let telefono = RepositorioFalso::nuevo("disp-b", Vec::new());

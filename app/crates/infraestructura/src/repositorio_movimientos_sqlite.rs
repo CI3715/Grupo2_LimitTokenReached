@@ -8,7 +8,10 @@ use rust_decimal::prelude::ToPrimitive;
 use serde_json::json;
 use uuid::Uuid;
 
-use aplicacion::{motor_sugerencias::MovimientoHistorial, puertos::RepositorioMovimientos};
+use aplicacion::{
+    motor_sugerencias::MovimientoHistorial,
+    puertos::{Reloj, RepositorioMovimientos},
+};
 use contrato::movimiento::{MovimientoDTO, TipoMovimientoDTO};
 use dominio::categoria::{Categoria, TipoCategoria};
 use dominio::movimiento::{Ajuste, Movimiento, TipoMovimiento};
@@ -151,12 +154,18 @@ fn calcular_monto_resultante_ajuste(
 
 pub struct RepositorioMovimientosSqlite {
     pub conexion: Mutex<Connection>,
+    reloj: Box<dyn Reloj>,
 }
 
 impl RepositorioMovimientosSqlite {
     pub fn new(conn: Connection) -> Self {
+        Self::nuevo_con_reloj(conn, Box::new(crate::RelojSistema))
+    }
+
+    pub fn nuevo_con_reloj(conn: Connection, reloj: Box<dyn Reloj>) -> Self {
         Self {
             conexion: Mutex::new(conn),
+            reloj,
         }
     }
 }
@@ -246,8 +255,13 @@ impl RepositorioMovimientos for RepositorioMovimientosSqlite {
             "nota": movimiento.nota,
         });
 
-        crate::bd::insertar_evento(&tx, "MovimientoRegistrado", &datos_evento)
-            .map_err(|e| e.to_string())?;
+        crate::bd::insertar_evento(
+            &tx,
+            "MovimientoRegistrado",
+            &datos_evento,
+            self.reloj.as_ref(),
+        )
+        .map_err(|e| e.to_string())?;
 
         let saldo_actual_raw: i64 = tx
             .query_row(
@@ -323,7 +337,7 @@ impl RepositorioMovimientos for RepositorioMovimientosSqlite {
         if movimiento_original.cuenta_id != ajuste.cuenta_id {
             return Err("El movimiento no pertenece a la cuenta indicada.".to_string());
         }
-        let fecha_ajuste = chrono::Utc::now().date_naive().to_string();
+        let fecha_ajuste = self.reloj.ahora().date_naive().to_string();
 
         let efecto = match ajuste.tipo_original {
             TipoMovimiento::Ingreso => ajuste.variacion_monto,
@@ -364,8 +378,13 @@ impl RepositorioMovimientos for RepositorioMovimientosSqlite {
             "variacion_monto": ajuste.variacion_monto.to_string(),
         });
 
-        crate::bd::insertar_evento(&tx, "MovimientoCorregido", &datos_evento)
-            .map_err(|e| e.to_string())?;
+        crate::bd::insertar_evento(
+            &tx,
+            "MovimientoCorregido",
+            &datos_evento,
+            self.reloj.as_ref(),
+        )
+        .map_err(|e| e.to_string())?;
 
         let saldo_actual_raw: i64 = tx
             .query_row(

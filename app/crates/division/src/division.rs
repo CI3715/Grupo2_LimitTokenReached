@@ -205,6 +205,7 @@ fn dividir_por_montos_fijos(
 
 /// Calcula el balance de un miembro en un grupo
 /// Cumple INV-08: la suma de todos los balances es exactamente cero
+#[cfg(test)]
 pub fn calcular_balance(
     username: &str,
     gastos: &[(String, Decimal, Vec<ParteCalculada>)],

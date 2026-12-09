@@ -126,11 +126,7 @@ pub async fn consultar_reporte_patrimonio(
     let desde = parsear_fecha(&request.fecha_desde, "fecha_desde")?;
     let hasta = parsear_fecha(&request.fecha_hasta, "fecha_hasta")?;
     validar_rango(desde, hasta)?;
-    let hoy = reloj
-        .ahora()
-        .get(..10)
-        .and_then(|fecha| NaiveDate::parse_from_str(fecha, "%Y-%m-%d").ok())
-        .ok_or_else(|| error_validacion("general", "No se pudo obtener la fecha actual."))?;
+    let hoy = reloj.ahora().date_naive();
     if hasta > hoy {
         return Err(error_validacion(
             "fecha_hasta",

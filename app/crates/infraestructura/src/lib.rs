@@ -1,5 +1,5 @@
 use aplicacion::puertos::Reloj; // Importa el Trait definido en aplicacion
-use chrono::Utc;
+use chrono::{DateTime, Utc};
 // Módulo para el repositorio en memoria (Pruebas QA)
 pub mod repositorio_memoria;
 //
@@ -55,7 +55,7 @@ pub use transporte_memoria::AdaptadorMemoria;
 pub struct RelojSistema;
 
 impl Reloj for RelojSistema {
-    fn ahora(&self) -> String {
-        Utc::now().to_rfc3339() // Devuelve la fecha y hora real UTC en formato ISO 8601
+    fn ahora(&self) -> DateTime<Utc> {
+        Utc::now()
     }
 }

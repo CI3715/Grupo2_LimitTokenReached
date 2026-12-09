@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use aplicacion::puertos::RepositorioPresupuestos;
+use aplicacion::puertos::{Reloj, RepositorioPresupuestos};
 use chrono::NaiveDate;
 use contrato::presupuesto::{
     DefinirPresupuestoRequest, EliminarPresupuestoRequest, PresupuestoDTO,
@@ -13,12 +13,18 @@ use crate::bd;
 
 pub struct RepositorioPresupuestosSqlite {
     conexion: Mutex<Connection>,
+    reloj: Box<dyn Reloj>,
 }
 
 impl RepositorioPresupuestosSqlite {
     pub fn new(conexion: Connection) -> Self {
+        Self::nuevo_con_reloj(conexion, Box::new(crate::RelojSistema))
+    }
+
+    pub fn nuevo_con_reloj(conexion: Connection, reloj: Box<dyn Reloj>) -> Self {
         Self {
             conexion: Mutex::new(conexion),
+            reloj,
         }
     }
 
@@ -194,8 +200,13 @@ impl RepositorioPresupuestos for RepositorioPresupuestosSqlite {
             "umbral_porcentaje": request.umbral_porcentaje,
             "moneda_base": moneda_base,
         });
-        let evento_id = bd::insertar_evento(&tx, "PresupuestoDefinido", &evento_datos)
-            .map_err(|e| format!("No se pudo registrar el evento del presupuesto: {e}"))?;
+        let evento_id = bd::insertar_evento(
+            &tx,
+            "PresupuestoDefinido",
+            &evento_datos,
+            self.reloj.as_ref(),
+        )
+        .map_err(|e| format!("No se pudo registrar el evento del presupuesto: {e}"))?;
         let creado_en: String = tx
             .query_row(
                 "SELECT registrado_en FROM eventos WHERE id = ?1",
@@ -241,8 +252,9 @@ impl RepositorioPresupuestos for RepositorioPresupuestosSqlite {
             "categoria_id": activo.categoria_id,
             "mes": mes,
         });
-        let evento_id = bd::insertar_evento(&tx, "PresupuestoEliminado", &datos)
-            .map_err(|e| format!("No se pudo registrar el evento de eliminación: {e}"))?;
+        let evento_id =
+            bd::insertar_evento(&tx, "PresupuestoEliminado", &datos, self.reloj.as_ref())
+                .map_err(|e| format!("No se pudo registrar el evento de eliminación: {e}"))?;
         Self::insertar_proyeccion(
             &tx,
             &evento_id,
