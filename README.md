@@ -163,6 +163,26 @@ pnpm run tauri build
 
 El comando Rust utiliza por defecto `http://localhost:8000` como URL base y añade `/ping`. Si se necesita otra dirección, `SERVER_HOST_IP` debe contener la URL base completa, sin `/docs` ni `/ping`, y estar definida en el entorno al compilar o ejecutar `pnpm run tauri dev`: el código Rust la lee en compilación mediante `option_env!`. Un archivo `.env` del backend no configura automáticamente esta variable para Tauri. En Android Emulator, el host de la computadora suele ser `http://10.0.2.2:8000`.
 
+Para que la app local use el servidor desplegado en Render, no enciendas el
+FastAPI local: desde `app/`, compila/ejecuta Tauri con la URL HTTPS pública del
+servicio:
+
+```bash
+SERVER_HOST_IP=https://<servicio>.onrender.com pnpm run tauri dev
+```
+
+En PowerShell:
+
+```powershell
+$env:SERVER_HOST_IP = "https://<servicio>.onrender.com"
+pnpm run tauri dev
+```
+
+Define `SERVER_HOST_IP` también al generar el instalador (`pnpm run tauri
+build`). Esta URL es pública; no configures `DATABASE_URL` ni `JWT_SECRET` en
+la app. La configuración de Docker y Render, que utiliza la base PostgreSQL
+existente en Supabase, está en `servidor/README.md`.
+
 ## Verificaciones
 
 Desde `app/`:

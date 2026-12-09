@@ -53,6 +53,26 @@ detenerlo, usa Ctrl+C.
 HTTP es apropiado para desarrollo local; en un despliegue, configura HTTPS en
 el proxy o servidor frontal.
 
+## Desplegar en Render
+
+El `Dockerfile` está en la raíz del repositorio. En Render crea un **Web
+Service** con runtime **Docker**, deja la raíz del repositorio como contexto y
+usa `/Dockerfile`. Configura `/ping` como health check.
+
+Añade estas variables en Render:
+
+- `DATABASE_URL`: URL privada de la base PostgreSQL existente en Supabase
+  (preferiblemente la Session Pooler). El servidor adapta los esquemas
+  `postgres://` y `postgresql://` al driver psycopg 3 incluido.
+- `JWT_SECRET`: secreto aleatorio de al menos 32 bytes.
+- `JWT_ISSUER`: opcional; por defecto `cuentas-claras`.
+- `EMAIL_ENCRYPTION_KEY`: solo si la base aún requiere restaurar correos
+  cifrados.
+
+No crees otra base en Render ni copies `.env` al contenedor. Al iniciar, el
+servidor aplica las migraciones versionadas sobre la base Supabase configurada.
+El contenedor escucha en el puerto `PORT` que Render asigna.
+
 ## Pruebas y revisiones
 
     pytest

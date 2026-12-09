@@ -6,9 +6,13 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from cuentas_claras.infraestructura.base import Base as Base
 from cuentas_claras.infraestructura.configuracion import BASE_DIR, settings
+from cuentas_claras.infraestructura.url_base_datos import normalizar_url_base_datos
 
 if settings.DATABASE_URL:
-    engine = create_engine(settings.DATABASE_URL, pool_pre_ping=True)
+    engine = create_engine(
+        normalizar_url_base_datos(settings.DATABASE_URL),
+        pool_pre_ping=True,
+    )
 else:
     ruta_db = Path(settings.DATABASE_PATH)
     if not ruta_db.is_absolute():
