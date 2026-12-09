@@ -1,4 +1,4 @@
-# ADR-018: Sincronización Idempotente y Basada en Cursor para Gastos de Grupo
+# ADR-021: Sincronización Idempotente y Basada en Cursor para Gastos de Grupo
 
 **Fecha:** 2026-11-19  
 **Estado:** Aceptado  
