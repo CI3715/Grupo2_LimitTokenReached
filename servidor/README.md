@@ -102,26 +102,30 @@ dispositivo. Ninguna ruta de autenticación recibe datos financieros.
 
 ## Esquema y migración de correos
 
-Al iniciar, la aplicación crea las tablas que falten con SQLAlchemy. La
-migración `migrations/002_entrega6_social.sql` documenta y permite aplicar
-explícitamente las tablas de amistades, grupos y gastos compartidos de E6. La
-tabla `usuarios` debe existir previamente (la crea el esquema de autenticación
-de E5). Si la base aún tiene los campos `correo_cifrado` y `correo_hmac`, el
+El arranque ejecuta `alembic upgrade head`. La revisión inicial crea únicamente
+las tablas e índices que falten y registra la versión del esquema; si ya hay
+tablas y datos, no los borra ni recrea. Las revisiones siguientes deben ser
+migraciones incrementales y compatibles con datos existentes. La antigua
+migración `migrations/002_entrega6_social.sql` se conserva como referencia para
+instalaciones SQLite anteriores.
+
+Para ejecutar la migración manualmente, desde `servidor`:
+
+    python -m alembic -c alembic.ini upgrade head
+
+En despliegues, configura `DATABASE_URL` con una URI PostgreSQL privada
+(`postgresql+psycopg://...`). El servidor local puede usar su propia SQLite; la
+SQLite del cliente sigue siendo independiente y conserva el libro personal en
+el dispositivo. Al ejecutar Alembic manualmente contra PostgreSQL, exporta
+`DATABASE_URL` en el entorno del proceso. Las migraciones no copian información
+entre bases de datos.
+
+Si la base todavía tiene los campos `correo_cifrado` y `correo_hmac`, el
 servidor restaura automáticamente los correos en `correo` al iniciar. Antes,
 respalda la base y conserva en `.env` la `EMAIL_ENCRYPTION_KEY` original. La
 migración falla sin modificar la base si la clave falta, es incorrecta o hay
 correos duplicados después de normalizarlos. Tras un arranque exitoso se puede
 quitar `EMAIL_ENCRYPTION_KEY` del `.env`.
-
-Para aplicarla con la biblioteca SQLite de Python, desde la raíz del
-repositorio usa la ruta configurada en `DATABASE_PATH` (por defecto,
-`servidor/data/usuarios_auth.db`):
-
-    python -c "import sqlite3; from pathlib import Path; db=sqlite3.connect('servidor/data/usuarios_auth.db'); db.executescript(Path('servidor/migrations/002_entrega6_social.sql').read_text()); db.close()"
-
-Si `DATABASE_PATH` apunta a otro archivo, reemplaza la ruta de la base de datos
-en el comando. La migración no copia usuarios ni gastos entre equipos; crea
-solo el esquema y sus índices.
 
 ## OpenAPI
 

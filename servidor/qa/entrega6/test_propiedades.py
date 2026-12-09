@@ -5,12 +5,11 @@ que deben cumplirse siempre, no solo en los ejemplos del documento.
 """
 
 from decimal import Decimal
-from types import SimpleNamespace
 
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from cuentas_claras.app.rutas.social import _dividir
+from cuentas_claras.dominio.gasto_compartido import dividir_gasto
 
 NOMBRES = st.lists(
     st.text(alphabet="abcdefghijklmnopqrstuvwxyz", min_size=3, max_size=8),
@@ -20,10 +19,6 @@ NOMBRES = st.lists(
 )
 # Hasta 10 billones de céntimos: cubre montos grandes.
 MONTOS = st.integers(min_value=1, max_value=10**13)
-
-
-def _participantes(nombres: list[str]) -> list[SimpleNamespace]:
-    return [SimpleNamespace(nombre_usuario=n) for n in nombres]
 
 
 def _marcados(resultado: dict[str, tuple[int, bool]]) -> list[str]:
@@ -52,7 +47,7 @@ def porcentajes(draw: st.DrawFn, nombres: list[str]) -> dict[str, Decimal]:
 def test_iguales_suman_el_monto_y_el_residuo_va_por_orden_alfabetico(
     nombres: list[str], monto: int
 ) -> None:
-    resultado = _dividir(monto, "iguales", {}, _participantes(nombres))
+    resultado = dividir_gasto(monto, "iguales", {}, nombres)
     ordenados = sorted(nombres)
     assert sum(parte for parte, _ in resultado.values()) == monto
     assert _marcados(resultado) == ordenados[: monto % len(nombres)]
@@ -67,7 +62,12 @@ def test_porcentajes_suman_el_monto_sin_perder_ni_inventar_centimos(
     data: st.DataObject, nombres: list[str], monto: int
 ) -> None:
     valores = data.draw(porcentajes(nombres))
-    resultado = _dividir(monto, "porcentajes", valores, _participantes(nombres))
+    resultado = dividir_gasto(
+        monto,
+        "porcentajes",
+        {nombre: str(valor) for nombre, valor in valores.items()},
+        nombres,
+    )
     ordenados = sorted(nombres)
     marcados = _marcados(resultado)
     assert sum(parte for parte, _ in resultado.values()) == monto
@@ -91,7 +91,12 @@ def test_montos_fijos_que_cuadran_se_guardan_tal_cual_sin_residuo(
 ) -> None:
     total = sum(montos.values())
     valores = {n: Decimal(c).scaleb(-2) for n, c in montos.items()}
-    resultado = _dividir(total, "fijos", valores, _participantes(list(montos)))
+    resultado = dividir_gasto(
+        total,
+        "fijos",
+        {nombre: str(valor) for nombre, valor in valores.items()},
+        list(montos),
+    )
     assert {n: parte for n, (parte, _) in resultado.items()} == montos
     assert _marcados(resultado) == []
 
@@ -99,6 +104,6 @@ def test_montos_fijos_que_cuadran_se_guardan_tal_cual_sin_residuo(
 @settings(max_examples=200)
 @given(nombres=NOMBRES, monto=MONTOS)
 def test_la_division_es_determinista(nombres: list[str], monto: int) -> None:
-    primero = _dividir(monto, "iguales", {}, _participantes(nombres))
-    segundo = _dividir(monto, "iguales", {}, _participantes(list(reversed(nombres))))
+    primero = dividir_gasto(monto, "iguales", {}, nombres)
+    segundo = dividir_gasto(monto, "iguales", {}, list(reversed(nombres)))
     assert primero == segundo

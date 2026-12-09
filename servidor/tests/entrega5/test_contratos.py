@@ -96,9 +96,7 @@ def test_contrato_de_auth_rechaza_datos_financieros(
     assert error_datos_invalidos(resultado.value.errors()).campo == "general"
 
 
-@pytest.mark.parametrize(
-    "campo", ["contrasena", "password", "hash_contrasena", "hash"]
-)
+@pytest.mark.parametrize("campo", ["contrasena", "password", "hash_contrasena", "hash"])
 def test_usuario_publico_rechaza_campos_secretos(
     contratos_auth: dict[str, Any], campo: str
 ) -> None:
@@ -106,6 +104,7 @@ def test_usuario_publico_rechaza_campos_secretos(
         UsuarioDTO.model_validate(dict(contratos_auth["usuario"], **{campo: "secreto"}))
     usuario = UsuarioDTO.model_validate(contratos_auth["usuario"])
     assert set(usuario.model_dump()) == set(contratos_auth["usuario"])
+
 
 def test_usuario_publico_expone_id_estable(
     contratos_auth: dict[str, Any],

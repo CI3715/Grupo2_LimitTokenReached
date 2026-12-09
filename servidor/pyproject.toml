@@ -13,6 +13,7 @@ dependencies = [
     "pydantic-settings",
     "email-validator>=2,<3",
     "sqlalchemy>=2,<3",
+    "alembic>=1.13,<2",
     "psycopg[binary]>=3.2",
     "cryptography>=44",
     "argon2-cffi>=23.1",
@@ -46,6 +47,7 @@ line-length = 88
 
 [tool.importlinter]
 root_package = "cuentas_claras"
+include_external_packages = true
 
 [[tool.importlinter.contracts]]
 name = "Regla de dependencia hexagonal"
@@ -55,4 +57,16 @@ layers = [
     "cuentas_claras.infraestructura",
     "cuentas_claras.aplicacion",
     "cuentas_claras.dominio",
+]
+
+[[tool.importlinter.contracts]]
+name = "La ruta de gastos no importa persistencia directamente"
+type = "forbidden"
+source_modules = ["cuentas_claras.app.rutas.gastos_sociales"]
+allow_indirect_imports = true
+forbidden_modules = [
+    "sqlalchemy",
+    "cuentas_claras.infraestructura.base_datos",
+    "cuentas_claras.infraestructura.modelos_sociales",
+    "cuentas_claras.infraestructura.modelos_usuario",
 ]

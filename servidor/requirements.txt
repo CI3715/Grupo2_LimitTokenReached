@@ -8,6 +8,7 @@ pyyaml
 fastapi
 uvicorn
 sqlalchemy
+alembic>=1.13,<2
 psycopg[binary]>=3.2
 cryptography>=44
 argon2-cffi>=23.1

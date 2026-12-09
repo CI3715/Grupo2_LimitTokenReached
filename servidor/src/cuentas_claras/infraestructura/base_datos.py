@@ -2,14 +2,10 @@ from collections.abc import Generator
 from pathlib import Path
 
 from sqlalchemy import create_engine
-from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
+from sqlalchemy.orm import Session, sessionmaker
 
+from cuentas_claras.infraestructura.base import Base as Base
 from cuentas_claras.infraestructura.configuracion import BASE_DIR, settings
-
-
-class Base(DeclarativeBase):
-    pass
-
 
 if settings.DATABASE_URL:
     engine = create_engine(settings.DATABASE_URL, pool_pre_ping=True)
