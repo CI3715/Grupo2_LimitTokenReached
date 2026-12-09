@@ -1,9 +1,13 @@
 # ADR-015: Base de Datos del Servidor (SQLite)
 
 **Fecha:** 2026-11-10
-**Estado:** Aceptado  
+**Estado:** Supersedido por ADR-018  
 **Decisores:** Grupo 2, Secc. 1 – LimitTokenReached  
 **Etiquetas:** infraestructura, servidor, base-datos, SQLite, Entrega-5
+
+> La decisión de usar SQLite como base única del servidor fue reemplazada por
+> ADR-018: PostgreSQL para el servidor desplegado y SQLite solo para desarrollo
+> local. La SQLite del cliente continúa separada.
 
 ## Contexto
 La especificación técnica de la Entrega 5 establece explícitamente:

@@ -560,6 +560,7 @@ components:
           title: Moneda
         monto_parte:
           type: string
+          pattern: ^(?!^[-+.]*$)[+-]?0*\d*\.?\d{0,2}0*$
           title: Monto Parte
           description: Monto exacto de la parte
         incluye_redondeo:

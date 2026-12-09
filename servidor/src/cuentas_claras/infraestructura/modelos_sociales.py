@@ -92,11 +92,10 @@ class ParteGastoDB(Base):
     monto_centimos: Mapped[int] = mapped_column(Integer, nullable=False)
     recibio_residuo: Mapped[bool] = mapped_column(Boolean, nullable=False)
 
+
 class CursorCambiosDB(Base):
     __tablename__ = "cursores_cambios"
-    __table_args__ = (
-        UniqueConstraint("usuario_id", name="uq_cursor_cambios_usuario"),
-    )
+    __table_args__ = (UniqueConstraint("usuario_id", name="uq_cursor_cambios_usuario"),)
 
     usuario_id: Mapped[str] = mapped_column(
         String(36),

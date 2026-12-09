@@ -78,11 +78,16 @@ def test_repite_clave_con_mismos_datos_sin_crear_otro_gasto(
     with escenario.fabrica_db() as db:
         gastos = db.scalars(select(GastoDB).where(GastoDB.id == primera.json()["id"]))
         assert len(gastos.all()) == 1
-        assert len(db.scalars(
-            select(ParteGastoDB).where(
-                ParteGastoDB.gasto_id == primera.json()["id"]
+        assert (
+            len(
+                db.scalars(
+                    select(ParteGastoDB).where(
+                        ParteGastoDB.gasto_id == primera.json()["id"]
+                    )
+                ).all()
             )
-        ).all()) == 1
+            == 1
+        )
 
 
 def test_reutilizar_clave_con_datos_distintos_produce_conflicto(
