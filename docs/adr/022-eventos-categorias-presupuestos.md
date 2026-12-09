@@ -1,4 +1,4 @@
-# ADR-021: Modelado de categorías y presupuestos como eventos inmutables
+# ADR-022: Modelado de categorías y presupuestos como eventos inmutables
 
 **Fecha:** 2026-11-30
 **Estado:** Aceptado  
