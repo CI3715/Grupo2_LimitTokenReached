@@ -7,7 +7,7 @@ import { GroupsNavigationAside } from "@/components/social/GroupsNavigationAside
 import { GroupAccessMessageSection } from "@/components/social/GroupsAccessMessageSection";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AccountsSidebar } from "@/components/accounts/accounts-sidebar";
+import { DashboardShell } from "@/components/accounts/DashboardShell";
 import { usePersistirSesion } from "@/features/auth/usePersistirSesion";
 import { useAuthSession } from "@/features/auth/useAuthSession";
 import { useGroupSync } from "@/features/social/useGroupSync";
@@ -57,84 +57,80 @@ export function GroupsWorkspace() {
   const invitaciones = grupos.grupos.invitaciones;
 
   return (
-    <div className="accounts-page groups-page">
-      <div className="accounts-shell">
-        <AccountsSidebar
-          active="groups"
-          sesionActiva={Boolean(usuario)}
+    <DashboardShell
+      pageClassName="groups-page"
+      active="groups"
+      sesionActiva={Boolean(usuario)}
+    >
+      {!esAplicacionTauri ? (
+        <GroupAccessMessageSection />
+      ) : cargandoPerfil ? (
+        <p className="profile-loading" role="status">
+          Consultando tu sesión…
+        </p>
+      ) : !usuario ? (
+        <GroupLoginSection
+          cambiarPersistirSesion={cambiarPersistirSesion}
+          cargandoPreferencia={cargandoPreferencia}
+          errorPreferencia={errorPreferencia}
+          guardandoPreferencia={guardandoPreferencia}
+          mensajeLogin={mensajeLogin}
+          onSubmit={grupos.enviarLogin}
+          persistirSesion={persistirSesion}
         />
-        <main className="accounts-workspace">
-          {!esAplicacionTauri ? (
-            <GroupAccessMessageSection />
-          ) : cargandoPerfil ? (
-            <p className="profile-loading" role="status">
-              Consultando tu sesión…
+      ) : (
+        <>
+          <GroupAccountHeader
+            usuario={usuario}
+            cargarGrupos={grupos.cargarGrupos}
+            cargando={grupos.cargando}
+          />
+
+          {grupos.error && (
+            <p className="group-page-error" role="alert">
+              {grupos.error}
             </p>
-          ) : !usuario ? (
-            <GroupLoginSection
-              cambiarPersistirSesion={cambiarPersistirSesion}
-              cargandoPreferencia={cargandoPreferencia}
-              errorPreferencia={errorPreferencia}
-              guardandoPreferencia={guardandoPreferencia}
-              mensajeLogin={mensajeLogin}
-              onSubmit={grupos.enviarLogin}
-              persistirSesion={persistirSesion}
-            />
-          ) : (
-            <>
-              <GroupAccountHeader
-                usuario={usuario}
-                cargarGrupos={grupos.cargarGrupos}
-                cargando={grupos.cargando}
-              />
-
-              {grupos.error && (
-                <p className="group-page-error" role="alert">
-                  {grupos.error}
-                </p>
-              )}
-              {amistades.error && (
-                <GroupPageError
-                  mensaje={amistades.error}
-                  requiereSesionOnline={amistades.requiereSesionOnline}
-                  sesionActiva={Boolean(usuario)}
-                  cargando={amistades.cargando}
-                  onReautenticar={grupos.reautenticarOnline}
-                  onReintentar={amistades.recargar}
-                />
-              )}
-
-              <div className="groups-layout">
-                <GroupsNavigationAside
-                  guardando={grupos.guardando}
-                  invitaciones={invitaciones}
-                  gruposActivos={gruposActivos}
-                  grupoSeleccionado={grupoSeleccionado}
-                  onCrear={grupos.crear}
-                  onResponderInvitacion={grupos.responderInvitacion}
-                  onSeleccionarGrupo={cargarDetalle}
-                />
-                <GroupContentSection
-                  cargandoDetalle={grupos.cargandoDetalle}
-                  detalle={grupos.detalle}
-                  usuarioActual={usuario.nombre_usuario}
-                  amigos={amistades.amistades.amigos}
-                  pending={grupos.guardando}
-                  gastoFeedback={grupos.gastoFeedback}
-                  sync={sync}
-                  onPreview={grupos.previsualizar}
-                  onInvite={(nombreUsuario) =>
-                    grupos.invitar(grupos.grupoSeleccionado, nombreUsuario)
-                  }
-                  onRegisterExpense={(datos) =>
-                    grupos.registrarGasto(datos, sync)
-                  }
-                />
-              </div>
-            </>
           )}
-        </main>
-      </div>
-    </div>
+          {amistades.error && (
+            <GroupPageError
+              mensaje={amistades.error}
+              requiereSesionOnline={amistades.requiereSesionOnline}
+              sesionActiva={Boolean(usuario)}
+              cargando={amistades.cargando}
+              onReautenticar={grupos.reautenticarOnline}
+              onReintentar={amistades.recargar}
+            />
+          )}
+
+          <div className="groups-layout">
+            <GroupsNavigationAside
+              guardando={grupos.guardando}
+              invitaciones={invitaciones}
+              gruposActivos={gruposActivos}
+              grupoSeleccionado={grupoSeleccionado}
+              onCrear={grupos.crear}
+              onResponderInvitacion={grupos.responderInvitacion}
+              onSeleccionarGrupo={cargarDetalle}
+            />
+            <GroupContentSection
+              cargandoDetalle={grupos.cargandoDetalle}
+              detalle={grupos.detalle}
+              usuarioActual={usuario.nombre_usuario}
+              amigos={amistades.amistades.amigos}
+              pending={grupos.guardando}
+              gastoFeedback={grupos.gastoFeedback}
+              sync={sync}
+              onPreview={grupos.previsualizar}
+              onInvite={(nombreUsuario) =>
+                grupos.invitar(grupos.grupoSeleccionado, nombreUsuario)
+              }
+              onRegisterExpense={(datos) =>
+                grupos.registrarGasto(datos, sync)
+              }
+            />
+          </div>
+        </>
+      )}
+    </DashboardShell>
   );
 }

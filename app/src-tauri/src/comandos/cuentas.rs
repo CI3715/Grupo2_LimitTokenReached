@@ -1,6 +1,7 @@
 use aplicacion::puertos::{RepositorioCuentas, RepositorioMonedas};
 use contrato::crear_cuenta::CrearCuentaRequest;
 use contrato::cuenta::CuentaDTO;
+use contrato::cuenta::SaldoInicialCuentaDTO;
 use contrato::error_validacion::ErrorValidacionDTO;
 use tauri::State;
 
@@ -23,4 +24,17 @@ pub async fn listar_cuentas(
     repo: tauri::State<'_, Box<dyn aplicacion::puertos::RepositorioCuentas>>,
 ) -> Result<Vec<CuentaDTO>, String> {
     aplicacion::casos_uso::listar_cuentas::ejecutar(repo.inner().as_ref()).await
+}
+
+#[tauri::command]
+pub fn obtener_saldo_inicial_cuenta(
+    cuenta_id: String,
+    repo_cuentas: tauri::State<'_, Box<dyn aplicacion::puertos::RepositorioCuentas>>,
+    repo_eventos: tauri::State<'_, Box<dyn aplicacion::puertos::RepositorioEventos>>,
+) -> Result<SaldoInicialCuentaDTO, String> {
+    aplicacion::casos_uso::obtener_saldo_inicial_cuenta::ejecutar(
+        &cuenta_id,
+        repo_cuentas.inner().as_ref(),
+        repo_eventos.inner().as_ref(),
+    )
 }

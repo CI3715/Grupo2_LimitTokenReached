@@ -1,5 +1,6 @@
 use std::str::FromStr;
 
+use aplicacion::casos_uso::obtener_saldo_inicial_cuenta;
 use aplicacion::puertos::RepositorioEventos;
 use aplicacion::puertos::{RepositorioCategorias, RepositorioCuentas, RepositorioMovimientos};
 use chrono::NaiveDate;
@@ -98,6 +99,29 @@ fn el_ultimo_perfil_activo_se_conserva_para_el_modo_local() {
         perfiles_reabiertos.obtener_perfil_activo().unwrap(),
         Some(perfil_id)
     );
+}
+
+#[test]
+fn el_saldo_inicial_del_detalle_se_lee_del_evento_de_creacion_con_precision_exacta() {
+    let (uri, _conexion) = nueva_bd();
+    let perfiles = RepositorioPerfilesSqlite::new(abrir_compartida(&uri));
+    perfiles.activar_usuario("auth-cuenta-detalle").unwrap();
+
+    let cuentas = RepositorioCuentasSqlite::new(abrir_compartida(&uri));
+    let eventos = RepositorioEventosSqlite::new(abrir_compartida(&uri));
+    let cuenta = cuentas
+        .guardar_cuenta(&CrearCuentaRequest {
+            nombre: "Cuenta USDT".to_string(),
+            tipo: TipoCuentaDTO::Efectivo,
+            moneda_codigo: "USDT".to_string(),
+            saldo_inicial: "1234.567890".to_string(),
+        })
+        .unwrap();
+
+    let resultado = obtener_saldo_inicial_cuenta::ejecutar(&cuenta.id, &cuentas, &eventos).unwrap();
+
+    assert_eq!(resultado.cuenta_id, cuenta.id);
+    assert_eq!(resultado.saldo_inicial, "1234.567890");
 }
 
 #[test]

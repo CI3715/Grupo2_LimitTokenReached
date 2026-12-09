@@ -285,38 +285,7 @@ export function usePatrimonio() {
     return [...groups.entries()];
   }, [data]);
 
-  const missingRates = useMemo(() => {
-    if (!data) return [];
-
-    const missing = [...data.tasas_faltantes];
-    const knownPairs = new Set(
-      missing.map((rate) => `${rate.moneda_origen}:${rate.moneda_destino}`),
-    );
-
-    for (const [currency, accounts] of groupedAccounts) {
-      if (currency === data.moneda_base) continue;
-
-      const subtotal = accounts.reduce(
-        (total, account) => total.add(account.saldo),
-        new Decimal(0),
-      );
-      if (
-        subtotal.isZero() ||
-        rateFor(currency, data.moneda_base, data.tasas_usadas) ||
-        knownPairs.has(`${currency}:${data.moneda_base}`)
-      ) {
-        continue;
-      }
-
-      missing.push({
-        moneda_origen: currency,
-        moneda_destino: data.moneda_base,
-        fecha_limite: date,
-      });
-    }
-
-    return missing;
-  }, [data, date, groupedAccounts]);
+  const missingRates = data?.tasas_faltantes ?? [];
 
   const tables = useMemo<PatrimonioTableView[]>(() => {
     if (!data) return [];

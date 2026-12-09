@@ -171,6 +171,7 @@ pub fn run() {
             comandos::sync::estado_sincronizacion,
             comandos::cuentas::crear_cuenta,
             comandos::cuentas::listar_cuentas,
+            comandos::cuentas::obtener_saldo_inicial_cuenta,
             comandos::moneda::listar_monedas,
             comandos::moneda::crear_moneda,
             comandos::movimientos::registrar_movimiento,

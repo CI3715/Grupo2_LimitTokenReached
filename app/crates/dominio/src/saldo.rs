@@ -57,6 +57,25 @@ mod tests {
     }
 
     fn movimiento(id: u128, tipo: TipoMovimiento, monto: &str, categoria: &str) -> Movimiento {
+        movimiento_con_moneda(
+            id,
+            tipo,
+            monto,
+            categoria,
+            MonedaCuenta {
+                codigo: "USD".to_string(),
+                decimales: 2,
+            },
+        )
+    }
+
+    fn movimiento_con_moneda(
+        id: u128,
+        tipo: TipoMovimiento,
+        monto: &str,
+        categoria: &str,
+        moneda: MonedaCuenta,
+    ) -> Movimiento {
         let categorias = catalogo_de_fabrica();
         let categoria_id = categorias
             .iter()
@@ -64,10 +83,6 @@ mod tests {
             .unwrap()
             .id;
         let hoy = NaiveDate::from_ymd_opt(2026, 10, 20).unwrap();
-        let moneda = MonedaCuenta {
-            codigo: "USD".to_string(),
-            decimales: 2,
-        };
         registrar_movimiento(
             Uuid::from_u128(id),
             DatosMovimiento {
@@ -120,6 +135,70 @@ mod tests {
         assert_eq!(despues.total_gastos, d("500.00"));
         assert_eq!(despues.total_ajustes, d("450.00"));
         assert_eq!(despues.saldo_actual, d("1750.00"));
+    }
+
+    #[test]
+    fn composicion_con_movimiento_anulado_y_ajuste_en_moneda_de_ocho_decimales() {
+        let moneda = MonedaCuenta {
+            codigo: "BTC".to_string(),
+            decimales: 8,
+        };
+        let ingreso = movimiento_con_moneda(
+            1,
+            TipoMovimiento::Ingreso,
+            "20.00000002",
+            "Salario",
+            moneda.clone(),
+        );
+        let gasto = movimiento_con_moneda(
+            2,
+            TipoMovimiento::Gasto,
+            "10.00000003",
+            "Alimentación",
+            moneda,
+        );
+        let ajustes = [
+            corregir_movimiento(
+                Uuid::from_u128(3),
+                &ingreso,
+                &[],
+                d("0"),
+                &MonedaCuenta {
+                    codigo: "BTC".to_string(),
+                    decimales: 8,
+                },
+            )
+            .unwrap(),
+            corregir_movimiento(
+                Uuid::from_u128(4),
+                &gasto,
+                &[],
+                d("2.00000001"),
+                &MonedaCuenta {
+                    codigo: "BTC".to_string(),
+                    decimales: 8,
+                },
+            )
+            .unwrap(),
+        ];
+
+        let composicion = calcular_composicion(d("100.00000001"), &[ingreso, gasto], &ajustes);
+
+        assert_eq!(composicion.saldo_inicial, d("100.00000001"));
+        assert_eq!(composicion.total_ingresos, d("20.00000002"));
+        assert_eq!(composicion.total_gastos, d("10.00000003"));
+        assert_eq!(composicion.total_ajustes, d("-12.00000000"));
+        assert_eq!(composicion.saldo_actual, d("98.00000000"));
+        assert_eq!(
+            composicion.saldo_inicial + composicion.total_ingresos - composicion.total_gastos
+                + composicion.total_ajustes,
+            composicion.saldo_actual
+        );
+        assert_eq!(
+            composicion.saldo_actual - composicion.total_ingresos + composicion.total_gastos
+                - composicion.total_ajustes,
+            composicion.saldo_inicial
+        );
     }
 
     #[test]
