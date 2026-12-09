@@ -522,6 +522,27 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "Pendiente Entrega 9 §2.4: el motor elige por recencia sin contar coincidencias"]
+    fn en_coincidencias_exactas_elige_la_categoria_mas_usada() {
+        let catalogo = catalogo_fabrica();
+        let historial = [
+            movimiento(MERCADO, "Compra del día", "2026-11-01", 1),
+            movimiento(MERCADO, "Compra del día", "2026-11-02", 2),
+            movimiento(RESTAURANTES, "Compra del día", "2026-11-20", 3),
+        ];
+
+        let sugerencia = sugerir(&catalogo, &historial, "Compra del día");
+
+        assert_eq!(sugerencia.motivo, MOTIVO_COINCIDENCIA_EXACTA);
+        assert_eq!(
+            sugerencia.categoria_nombre.as_deref(),
+            Some("Alimentación › Mercado"),
+            "Mercado tiene dos coincidencias exactas y Restaurantes tiene una"
+        );
+        assert_eq!(sugerencia.categoria_id.as_deref(), Some(MERCADO));
+    }
+
+    #[test]
     fn en_empate_exacto_elige_el_mas_reciente() {
         let catalogo = catalogo_fabrica();
         let historial = vec![
