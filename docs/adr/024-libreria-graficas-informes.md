@@ -1,4 +1,4 @@
-# ADR-023: Librería local para gráficas de informes
+# ADR-024: Librería local para gráficas de informes
 
 **Fecha:** 2026-12-08  
 **Estado:** Aceptado  
