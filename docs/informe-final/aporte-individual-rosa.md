@@ -27,3 +27,5 @@ Las pruebas me enseñaron a considerar errores, invariantes y efectos secundario
 ## Qué haría diferente
 
 Establecería antes contratos versionados entre capas y una matriz de trazabilidad entre requisitos, funcionalidades y pruebas. Prepararía los escenarios de aceptación durante cada entrega y registraría por separado las pruebas automatizadas, las validaciones manuales y las demostraciones en instalaciones reales. Procuraría hacer integraciones pequeñas y frecuentes, con responsabilidades acordadas, para reducir conflictos y facilitar la revisión.
+
+[Ver evidencias individuales de Rosa](../../evidencias/Rosa.md).
