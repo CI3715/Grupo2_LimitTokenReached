@@ -1,0 +1,5 @@
+VERSION=1.0
+FECHA_EXPORTACION=2026-12-09T01:44:00Z
+TOTAL_EVENTOS=2
+CuentaCreada|f40f08ff-a264-48f0-b481-3db9a694518f|2026-12-08T21:40:00Z|dispositivo-prueba-1|{"id":"7cb8c5fc-b8a8-4184-9164-910e611fb2bd","nombre":"CUENTA DE PRUEBA - RESPALDO","tipo":"Efectivo","moneda_codigo":"USD","saldo_inicial":"100.00","creada_en":"2026-12-08"}
+MovimientoRegistrado|ed4e9791-cdd1-4231-8ebd-bbe146f8c336|2026-12-08T21:41:00Z|dispositivo-prueba-1|{"id":"d63cb25e-272a-468e-81a6-42b98785e97d","cuenta_id":"7cb8c5fc-b8a8-4184-9164-910e611fb2bd","tipo":"Gasto","monto":"1.00","fecha":"2026-12-08","categoria_id":"00000000-0000-0000-0000-000000000001","nota":"Movimiento sintetico para probar la importacion."}

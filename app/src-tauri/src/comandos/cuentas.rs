@@ -1,4 +1,4 @@
-use aplicacion::puertos::{RepositorioCuentas, RepositorioMonedas};
+use aplicacion::puertos::{RepositorioCuentas, RepositorioMonedas, RepositorioMovimientos};
 use contrato::crear_cuenta::CrearCuentaRequest;
 use contrato::cuenta::CuentaDTO;
 use contrato::cuenta::SaldoInicialCuentaDTO;
@@ -31,10 +31,12 @@ pub fn obtener_saldo_inicial_cuenta(
     cuenta_id: String,
     repo_cuentas: tauri::State<'_, Box<dyn aplicacion::puertos::RepositorioCuentas>>,
     repo_eventos: tauri::State<'_, Box<dyn aplicacion::puertos::RepositorioEventos>>,
+    repo_movimientos: tauri::State<'_, Box<dyn RepositorioMovimientos>>,
 ) -> Result<SaldoInicialCuentaDTO, String> {
     aplicacion::casos_uso::obtener_saldo_inicial_cuenta::ejecutar(
         &cuenta_id,
         repo_cuentas.inner().as_ref(),
         repo_eventos.inner().as_ref(),
+        repo_movimientos.inner().as_ref(),
     )
 }

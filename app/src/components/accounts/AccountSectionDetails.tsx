@@ -5,14 +5,15 @@ import initial from "decimal.js";
 import type {Currency} from "../../types/accounts";
 
 interface AccountSectionDetailsProps {
-    initial: initial;
+    initial: initial | null;
+    openingBalanceError: string | null;
     income: initial;
     expenses: initial;
     adjustments: initial;
     currency?: Currency;
 }
 
-function AccountSectionDetails({ initial, income, expenses, adjustments, currency }: AccountSectionDetailsProps){
+function AccountSectionDetails({ initial, openingBalanceError, income, expenses, adjustments, currency }: AccountSectionDetailsProps){
     return (
 
           <section className="balance-composition" aria-labelledby="composition-title">
@@ -23,7 +24,14 @@ function AccountSectionDetails({ initial, income, expenses, adjustments, currenc
               </div>
             </div>
             <div className="composition-grid">
-              <ListItems texto="Saldo inicial" initial={initial} currency={currency} />
+              {initial === null ? (
+                <div role="alert">
+                  <strong>Saldo inicial no disponible</strong>
+                  <p>{openingBalanceError}</p>
+                </div>
+              ) : (
+                <ListItems texto="Saldo inicial" initial={initial} currency={currency} />
+              )}
               <ListItems texto="Ingresos" initial={income} currency={currency} />
               <ListItems texto="Gastos" initial={expenses.neg()} currency={currency} />
               <ListItems texto = "Ajustes" initial={adjustments} currency={currency} />
