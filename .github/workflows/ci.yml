@@ -108,7 +108,7 @@ jobs:
       # Selección explícita: conexion_servidor necesita FastAPI y queda fuera.
       # SQLite en memoria prueba adaptadores, no sustituye el fake exigido en E4.
       - name: Run local SQLite regression tests
-        run: cargo test -p infraestructura --test repositorio_movimientos_sqlite --test repositorio_categorias_sqlite --test repositorio_monedas_sqlite
+        run: cargo test -p infraestructura --test repositorio_movimientos_sqlite --test repositorio_categorias_sqlite --test repositorio_monedas_sqlite --test repositorio_presupuestos_sqlite
       - name: Run authentication HTTP adapter tests
         run: cargo test -p infraestructura --test autenticacion_http
 
