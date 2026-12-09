@@ -25,3 +25,7 @@ Se usará **Chart.js** con **react-chartjs-2**. Ambas dependencias se empaquetan
 - Chart.js cubre barras y líneas con una sola dependencia de visualización.
 - La UI debe registrar solo los controladores y componentes utilizados y mantener los cálculos monetarios en Rust.
 - La tabla HTML complementaria aporta consulta exacta y accesibilidad, sin depender de la interacción del canvas.
+
+## Actualización de implementación — 2026-12-09
+
+`app/src/components/informes/ReportCharts.tsx` importa Chart.js y react-chartjs-2; sus versiones se encuentran en `app/pnpm-lock.yaml`. El `app/package-lock.json` consultado no las resuelve, mientras Tauri usa pnpm y CI ejecuta `npm install`. Las tablas, la operación offline, 360 px y los instaladores requieren validación en los flujos e instalaciones correspondientes; esta decisión no demuestra esos resultados.

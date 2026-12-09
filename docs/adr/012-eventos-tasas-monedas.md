@@ -1,7 +1,7 @@
 # ADR-012: Eventos locales de tasas y monedas
 
 **Fecha:** 2026-10-27  
-**Estado:** Propuesto; implementación y revisión del equipo pendientes  
+**Estado:** Propuesto; hay implementación parcial o relacionada, sin evidencia aquí de aprobación formal del equipo
 **Alcance:** Entrega 4, secciones 2.1, 2.2 y 2.4; RF-CAM-01/02/03/06
 
 ## Contexto
@@ -30,8 +30,12 @@ Se conserva un historial auditable y las tasas erróneas pueden dejar de aplicar
 
 ## Verificación pendiente
 
-- [x] Dominio rechaza cada entrada inválida sin agregar eventos.
-- [x] Cada operación genera el evento correspondiente y sobrevive al reinicio.
-- [x] Eliminar una tasa conserva el evento original y todos los movimientos.
-- [x] Cambiar base conserva saldos y movimientos; crear moneda permite usarla en una cuenta.
-- [x] Red deshabilitada y servidor apagado: operaciones y reinicio conservan 
+- [ ] Dominio rechaza cada entrada inválida sin agregar eventos.
+- [ ] Cada operación genera el evento correspondiente y sobrevive al reinicio.
+- [ ] Eliminar una tasa conserva el evento original y todos los movimientos.
+- [ ] Cambiar base conserva saldos y movimientos; crear moneda permite usarla en una cuenta.
+- [ ] Registrar ejecución en una instalación con red deshabilitada y servidor apagado, incluido el reinicio y la conservación de datos.
+
+## Actualización de implementación — 2026-12-09
+
+Los eventos y proyecciones de monedas y tasas aparecen en `app/crates/infraestructura/src/repositorio_eventos_sqlite.rs`; existen pruebas en `app/crates/aplicacion/tests/registrar_tasa_test.rs` y `app/crates/infraestructura/tests/repositorio_monedas_sqlite.rs`. Esto demuestra implementación y casos de prueba, no aprobación formal ni la ejecución de todos los pasos anteriores.

@@ -37,9 +37,13 @@ El estado actual (la "proyección") se calculará leyendo y aplicando estos even
 - Requiere manejar conflictos de sincronización (ej. dos hermanas con el mismo nombre creadas offline), lo cual se resuelve conservando ambas y señalándolo en la UI.
 
 ## Verificación (QA / CI)
-- [x] El archivo `docs/formato-exportacion.md` incluye los 7 nuevos eventos de la Entrega 9.
+- [x] El archivo `docs/formato-exportacion.md` describe eventos de categorías y presupuestos; la lista debe contrastarse con la implementación vigente.
 - [ ] Prueba de sincronización: crear una categoría en el dispositivo A y verificar que aparece en el dispositivo B tras la sincronización.
 - [ ] Prueba de exportación: el archivo `.txt` exportado contiene los eventos `CategoriaCreada` y `PresupuestoDefinido`.
+
+## Actualización de implementación — 2026-12-09
+
+`docs/formato-exportacion.md` documenta los eventos realmente admitidos; no se confirma aquí la cifra histórica de siete. `tests/sincronizacion_presupuestos_e9.rs` incluye `eventos_de_categorias_se_exportan_con_los_campos_reales` y pruebas de convergencia de presupuestos y categorías hermanas con un cifrador de prueba. Es cobertura automatizada de repositorios y fusión, no una demostración visual en dos instalaciones.
 
 ## Referencias
 - Especificación Técnica Entrega 9: Sección 2.1 (Cambios sobre una categoría).

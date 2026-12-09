@@ -21,7 +21,7 @@ Saldo = Saldo Inicial + Σ(Ingresos) − Σ(Gastos) ± Σ(Ajustes)
 
 - Se utilizará la crate `rust_decimal` (ADR-006) para **todas** las operaciones de suma y resta, garantizando precisión exacta.
 - Los DTOs (`CuentaDTO`, `MovimientoDTO`, `RegistrarMovimientoRequest`, `CorregirMovimientoRequest`) transportan los montos como `String` (INV-03), y el dominio los convierte a `Decimal` antes de cualquier cálculo.
-- Por motivos de rendimiento en la UI, se permite mantener un campo `saldo_actual` precalculado en la entidad `Cuenta`, pero este campo **debe ser recalcado y validado** contra la suma de los movimientos cada vez que se registra o corrige un evento. Cualquier discrepancia se trata como un defecto de severidad máxima (RF-LIB-09).
+- Por motivos de rendimiento en la UI, se permite mantener un campo `saldo_actual` precalculado en la entidad `Cuenta`, y el requisito exige que coincida con la suma de movimientos. La frecuencia de verificación es una cuestión de implementación y debe comprobarse por separado. Cualquier discrepancia se trata como un defecto de severidad máxima (RF-LIB-09).
 - Los ajustes (correcciones) se proyectan como eventos independientes que referencian al movimiento original, garantizando que el cálculo final coincida con el ejemplo de la sección 2.2.
 
 ## Alternativas consideradas
@@ -36,11 +36,11 @@ Saldo = Saldo Inicial + Σ(Ingresos) − Σ(Gastos) ± Σ(Ajustes)
 ## Consecuencias
 
 ### Positivas
-- **Precisión matemática garantizada:** imposibilidad de errores de redondeo binario (INV-03).
-- **Cumplimiento estricto de INV-05 y RF-LIB-09:** el saldo siempre coincide con la suma de eventos.
-- **El ejemplo de la sección 2.2 se reproduce tal cual:** saldo final de 1.750,00 USD tras la corrección.
+- **Precisión decimal:** evita errores de representación binaria en importes representables (INV-03).
+- **Objetivo INV-05 y RF-LIB-09:** el saldo debe coincidir con la suma de movimientos y ajustes.
+- **Ejemplo de la sección 2.2:** se debe comprobar el saldo final de 1.750,00 USD tras la corrección.
 - **Coherencia con ADR-006:** se reutiliza la crate `rust_decimal` ya adoptada en la Entrega 2.
-- **Detección temprana de defectos:** si el saldo precalculado difiere de la suma, el sistema lo marca como defecto crítico.
+- **Detección de discrepancias:** la operación de verificación de integridad puede comparar saldos proyectados y calculados.
 
 ### Negativas / Restricciones
 - El cálculo requiere iterar sobre los movimientos de la cuenta (mitigación: para el alcance de la Entrega 3, la suma en memoria con `rust_decimal` es suficiente).
@@ -48,11 +48,15 @@ Saldo = Saldo Inicial + Σ(Ingresos) − Σ(Gastos) ± Σ(Ajustes)
 - Requiere pruebas exhaustivas que reproduzcan el ejemplo de la sección 2.2.
 
 ## Verificación (QA / CI)
-- [x] Las pruebas automatizadas validan INV-05: el saldo calculado coincide con `inicial + ingresos − gastos ± ajustes`.
-- [x] Las pruebas automatizadas validan INV-03: ningún cálculo usa `f32` o `f64`.
-- [x] El ejemplo de la sección 2.2 (saldo final 1.750,00 USD) se reproduce exitosamente en las pruebas unitarias.
-- [x] Las pruebas detectan discrepancias entre el saldo precalculado y la suma de eventos (RF-LIB-09).
-- [x] El README explica cómo ejecutar estas pruebas con el repositorio en memoria.
+- [ ] Las pruebas automatizadas validan INV-05: el saldo calculado coincide con `inicial + ingresos − gastos ± ajustes`.
+- [ ] Las pruebas automatizadas validan INV-03: ningún cálculo usa `f32` o `f64`.
+- [ ] El ejemplo de la sección 2.2 (saldo final 1.750,00 USD) se reproduce exitosamente en las pruebas unitarias.
+- [ ] Las pruebas detectan discrepancias entre el saldo precalculado y la suma de eventos (RF-LIB-09).
+- [ ] El README explica cómo ejecutar estas pruebas con el repositorio en memoria.
+
+## Actualización de implementación — 2026-12-09
+
+El código mantiene proyecciones y `RepositorioEventosSqlite::verificar_integridad` permite detectar discrepancias. La existencia de esa operación no demuestra una comparación completa en cada escritura. La suma decimal evita el error binario para importes representables, sujeta a los límites de precisión de `Decimal`; los resultados exactos deben respaldarse con ejecuciones concretas.
 
 ## Referencias
 - Especificación Técnica Entrega 3: Secciones 2.1 (Reglas de validación), 2.2 (Corregir un Movimiento) y 2.3 (Saldo y Detalle de la Cuenta).

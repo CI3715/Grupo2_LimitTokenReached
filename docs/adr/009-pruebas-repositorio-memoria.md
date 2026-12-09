@@ -30,11 +30,15 @@ Este repositorio en memoria implementará el **mismo trait (puerto)** definido e
 - Requiere mantener dos implementaciones del repositorio (Real y Fake).
 
 ## Verificación (QA / CI)
-- [x] El crate `infraestructura` contiene un `RepositorioMemoria` que implementa el puerto real sin duplicar traits.
+- [ ] Completar `RepositorioMemoria`: implementa la interfaz, pero la fusión aún no está implementada.
 - [ ] Las pruebas de dominio (INV-01, INV-03, etc.) se ejecutan exclusivamente contra el fake (pendiente de migración completa de los casos de uso; actualmente la mayoría de pruebas usan SQLite real).
 - [x] El README del proyecto explica cómo ejecutar estas pruebas.
 
-**Alcance actual:** el fake de memoria existe y es funcional, pero la mayoría de los casos de uso se prueban contra SQLite real en `infraestructura/tests/`. Solo 4 casos de uso (`patrimonio`, `crear_moneda`, `eliminar_moneda`, `registrar_tasa`) tienen pruebas con fakes en `aplicacion/tests/`. Esta limitación está documentada.
+**Alcance actual:** `infraestructura/src/repositorio_memoria.rs` declara `RepositorioMemoria`, pero es un stub sin estado y `fusionar_lote_transaccional` contiene `todo!()`. No constituye todavía el fake funcional descrito en la decisión. Existen fakes específicos en pruebas de aplicación y pruebas de SQLite real en infraestructura; completar el repositorio general y su contrato sigue pendiente.
+
+## Actualización de implementación — 2026-12-09
+
+El adaptador `transporte_memoria::AdaptadorMemoria` es distinto del stub `RepositorioMemoria`: el primero participa en `tests/contrato_transporte.rs`. No se infiere que el repositorio de eventos tenga cobertura equivalente.
 
 ## Referencias
 - Especificación Técnica: Criterios de Aceptación (Pruebas automatizadas).

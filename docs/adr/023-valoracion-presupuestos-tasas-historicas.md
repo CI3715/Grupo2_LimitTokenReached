@@ -30,16 +30,20 @@ Si no existe una tasa con fecha igual o anterior al gasto, el sistema **no calcu
 ### Positivas
 - **Precisión histórica:** el avance de un mes cerrado no cambia si el usuario registra una tasa nueva meses después.
 - **Transparencia (INV-02):** el usuario sabe exactamente por qué no puede ver un porcentaje (falta una tasa) y qué tasa debe registrar.
-- **Aritmética exacta (INV-03):** las comparaciones con el umbral y el límite se hacen con decimales exactos (i64), redondeando solo para mostrar.
+- **Aritmética para importes:** los límites e importes usan escala entera y operaciones decimales; el porcentaje de presentación se convierte a `f64`. La política y el momento de redondeo deben revisarse en cada conversión.
 
 ### Negativas / Restricciones
 - Obliga al usuario a mantener su catálogo de tasas actualizado históricamente para tener un avance preciso.
-- Aumenta la complejidad de la consulta SQL para el avance, que ahora debe hacer un `JOIN` con la tabla de tasas filtrando por fecha.
+- Aumenta la complejidad de la consulta SQL para el avance, que debe seleccionar una tasa aplicable por fecha mediante los repositorios y casos de uso.
 
 ## Verificación (QA / CI)
 - [ ] Prueba unitaria: registrar un gasto en USD el 10/11 con tasa del 01/11. Registrar tasa nueva el 20/11. Verificar que el avance no cambia.
 - [ ] Prueba unitaria: registrar gasto en USD sin tasa previa. Verificar que el reporte devuelve `tasa_faltante` y no calcula porcentaje.
 - [ ] Prueba de cruce de umbral exacto con decimales (ej. 80.00000000%).
+
+## Actualización de implementación — 2026-12-09
+
+`app/crates/aplicacion/src/casos_uso/presupuestos.rs` valora gastos y usa `decimal_a_escalado` con `round_dp(0)`; la salida `porcentaje_gastado` se convierte a `f64`. `tests/flujo_presupuestos_e9.rs` cubre tasa histórica y `repositorio_presupuestos_sqlite.rs` cubre persistencia. No se afirma que todo redondeo ocurra exclusivamente al mostrar ni que todas las pruebas pendientes se hayan ejecutado.
 
 ## Referencias
 - Especificación Técnica Entrega 9: Sección 2.2 (Avance del mes).

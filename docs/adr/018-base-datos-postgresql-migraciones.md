@@ -7,9 +7,7 @@
 
 ## Contexto
 
-El servidor admite `DATABASE_URL` y el alojamiento desplegado usa una base
-externa. El esquema se crea actualmente al arrancar con `create_all`, lo que no
-versiona cambios ni permite aplicar alteraciones incrementales. La aplicación
+Al formular esta decisión se identificó la necesidad de una base externa configurable mediante `DATABASE_URL` y de migraciones versionadas para sustituir la creación inicial mediante `create_all`. La aplicación
 de escritorio tiene su propia SQLite para el libro personal y no debe depender
 de la base del servidor.
 
@@ -30,8 +28,12 @@ cambio de estructura posterior requiere su propia revisión revisada y probada.
 
 ## Consecuencias
 
-- Los despliegues externos prueban el mismo motor que usan en producción.
+- El uso de PostgreSQL en CI permite probar las migraciones con el motor elegido como referencia; no acredita un despliegue de producción.
 - Los equipos pueden continuar desarrollando localmente sin instalar
   PostgreSQL.
 - Las migraciones requieren revisión y validación de compatibilidad antes del
   despliegue; no se ejecutan pruebas destructivas contra bases desplegadas.
+
+## Actualización de implementación — 2026-12-09
+
+La ADR [015](015-base-de-datos-servidor.md) queda sustituida en la elección del motor de referencia. El arranque actual llama a `aplicar_migraciones` desde `servidor/src/cuentas_claras/app/main.py`; la configuración de Alembic está en `servidor/alembic.ini` y CI ejecuta `upgrade head` contra PostgreSQL 17. No se ha verificado aquí el proveedor ni el estado del servidor desplegado.

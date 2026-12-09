@@ -1,0 +1,39 @@
+# 5. Desafíos del proyecto y cómo los abordamos
+
+El desarrollo incremental de Cuentas Claras nos exigió integrar una interfaz multiplataforma, un libro financiero local y funciones compartidas. Los desafíos siguientes muestran decisiones y resultados respaldados por el historial y las pruebas del proyecto.
+
+## Integración de la aplicación y coordinación de cambios
+
+En las primeras entregas debimos combinar la interfaz Next.js con Tauri. La integración de ramas modificaba archivos compartidos de arranque, estilos y dependencias, por lo que era necesario conservar tanto la interfaz como la estructura nativa. El [merge 714f6ea](https://github.com/CI3715/Grupo2_LimitTokenReached/commit/714f6ea) registra una resolución de conflictos que mantuvo ambas tecnologías. La [ADR-002](../adr/002-organizacion-repositorio.md) documenta la organización en un monorepositorio.
+
+Un desafío similar apareció en sincronización grupal. El [PR #111](https://github.com/CI3715/Grupo2_LimitTokenReached/pull/111) integró controles de interfaz, pero después se revirtió en el [PR #112](https://github.com/CI3715/Grupo2_LimitTokenReached/pull/112). Más tarde, el [PR #113](https://github.com/CI3715/Grupo2_LimitTokenReached/pull/113) incorporó correcciones en la sincronización y sus pruebas, a la vez que retiró componentes anteriores. El historial permite identificar la secuencia, aunque no documenta por sí solo todas las razones de coordinación. Estos casos muestran la importancia de la gestión de configuración y de revisar el estado final de una integración.
+
+## Precisión monetaria y tasas históricas
+
+Las cuentas pueden usar monedas diferentes y los gastos compartidos deben distribuirse sin perder céntimos. Sumar monedas sin una tasa explícita o utilizar representaciones binarias aproximadas puede producir resultados incorrectos. Elegimos aritmética decimal en el núcleo y representaciones adecuadas en las fronteras. Para la división, el cliente dispone de un crate Rust y el servidor mantiene una implementación Python, con una regla determinista para distribuir residuos. Las [ADR-006](../adr/006-rust-decimal-dinero.md) y [ADR-017](../adr/017-logica-division-gastos.md) recogen la motivación y las alternativas.
+
+Las tasas añadieron una dimensión temporal: un gasto debe valorarse con una tasa aplicable a su fecha y, si falta, no debe mostrarse un porcentaje consolidado incorrecto. Las pruebas de patrimonio incluyen selección de tasa, inversa y suma previa al redondeo. El 9 de diciembre ejecutamos nueve casos de consultar_patrimonio_test con resultado exitoso. La [ADR-013](../adr/013-patrimonio-multimoneda.md) mantiene pendiente documentar un acuerdo explícito sobre empates de redondeo. La solución aplica invariantes y separación de responsabilidades: el núcleo calcula y la interfaz presenta. Las pruebas reducen el riesgo, pero no demuestran todas las entradas posibles.
+
+## Contratos, autenticación y datos compartidos
+
+El cliente y el servidor intercambian información entre Python, Rust y TypeScript. El problema era mantener compatibles entradas, respuestas y errores sin acoplar las pantallas a la persistencia. Definimos contratos y pruebas de serialización y frontera. Los [PR #69](https://github.com/CI3715/Grupo2_LimitTokenReached/pull/69) y [#74](https://github.com/CI3715/Grupo2_LimitTokenReached/pull/74) incorporaron validaciones de autenticación y pruebas de sesión y endpoints.
+
+El acceso a amistades y grupos también requería comprobar identidad y permisos sin enviar el libro personal al servidor social. Las pruebas incluyen tokens inválidos o vencidos y acceso de usuarios ajenos. El servidor conserva contraseñas mediante hash y el cliente administra el token. En Android permanece registrada la deuda de sustituir el archivo privado del token por almacenamiento respaldado por el keystore. La [ADR-016](../adr/016-separacion-local-compartido.md) describe la separación entre contextos. Los DTO, puertos y pruebas de frontera aplican encapsulamiento y reducen el acoplamiento; los servicios aislados no sustituyen una captura de tráfico completa.
+
+## Sincronización, respaldo y convergencia
+
+La conectividad intermitente introduce reintentos y órdenes de llegada diferentes. Si una operación se aplica dos veces, un gasto puede duplicarse; si una importación reemplaza el libro, puede perder eventos recientes. Para gastos grupales implementamos cursores, identificación de eventos y claves de idempotencia. Para el libro personal implementamos exportación cifrada y fusión mediante transportes de carpeta y Git. La [ADR-021](../adr/021-sincronizacion-idempotente-y-cursor.md) describe el flujo grupal y la [ADR-019](../adr/019-cifrado-respaldo.md) documenta el cifrado.
+
+Las [pruebas de fusión](../../app/crates/infraestructura/tests/fusion_eventos.rs) contemplan importación repetida, rechazo de un identificador con contenido diferente y conservación de eventos locales frente a un respaldo antiguo. Para dos dispositivos, la fixture y las pruebas definen convergencia a 44 eventos y saldo de 166,67 USD. La [matriz de respaldo](../qa-sincronizacion-respaldo.md) registra una validación manual reportada como exitosa; también indica que la fixture debe contrastarse con la especificación completa y que el registro no detalla capturas de todos los pasos. El caso aplica idempotencia, transacciones y pruebas de integración. La evidencia automatizada no equivale a una demostración completa en instalaciones independientes ni a una auditoría de tráfico.
+
+## Categorías, presupuestos y trabajo offline
+
+Las categorías jerárquicas y los presupuestos debían incorporarse al libro sin perder historial. Dos dispositivos podían crear categorías hermanas con el mismo nombre, pero la restricción de unicidad inicial impedía conservar ambas. El [cambio bb40bf0](https://github.com/CI3715/Grupo2_LimitTokenReached/commit/bb40bf0) ajustó el comportamiento. Las [pruebas E9](../../app/crates/infraestructura/tests/sincronizacion_presupuestos_e9.rs) contemplan ambas categorías, presupuestos concurrentes y conflictos de identificador.
+
+La [ADR-022](../adr/022-eventos-categorias-presupuestos.md) vincula esos cambios con eventos del libro. Las pruebas de flujo usan SQLite para relacionar gastos, tasas históricas y categorías archivadas. El [registro QA](../../qa/entrega9/README.md) recoge uso sin Wi-Fi y protección de una categoría con historial; no detalla una captura de tráfico ni una comprobación visual entre dos instalaciones aisladas.
+
+## Validación y evolución de la documentación
+
+La integración continua ejecuta análisis y suites seleccionadas. Sin embargo, los archivos de bloqueo JavaScript examinados difieren: Tauri utiliza pnpm y el CI instala mediante npm. El Cargo.lock observado en el entorno de revisión no estaba versionado. Estas diferencias dificultan reproducir exactamente una resolución de dependencias y deben abordarse en la gestión de configuración.
+
+Las decisiones también evolucionaron. La [ADR-015](../adr/015-base-de-datos-servidor.md), sobre SQLite en el servidor, fue sustituida por la [ADR-018](../adr/018-base-datos-postgresql-migraciones.md), que establece PostgreSQL como referencia de despliegue y conserva SQLite para desarrollo. Durante el cierre abordamos el mantenimiento de las 22 ADR: contrastamos sus decisiones y referencias con el código, las pruebas y el historial, corregimos descripciones y enlaces desactualizados y conservamos la distinción entre propuestas, implementaciones y resultados acreditados. La actualización quedó registrada en el [commit 78607d6](https://github.com/CI3715/Grupo2_LimitTokenReached/commit/78607d6). Esta revisión fortalece la gestión de configuración al versionar la evolución de las decisiones y facilita la trazabilidad entre requisitos, implementación y evidencia; las verificaciones técnicas aún pendientes permanecen identificadas.
