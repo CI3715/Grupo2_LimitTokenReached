@@ -36,20 +36,24 @@ El stack debe satisfacer tres restricciones no negociables:
 ## Consecuencias
 
 ### Positivas
-- Instalador reducido y bajo consumo en comparación con Electron.
+- Se busca reducir el tamaño del instalador y el consumo frente a Electron; no se aporta una medición comparativa.
 - Un solo código de UI para escritorio y Android.
 - Contrato de API autogenerado y verificable desde el primer día.
 
 ### Negativas / Restricciones
-- **Cliente (UI):** Next.js queda limitado estrictamente a `output: 'export'`. **Prohibido** usar Server Components, Server Actions y API Routes. El estado debe ser local o, como máximo, un contexto por pantalla.
+- **Cliente (UI):** Next.js queda limitado estrictamente a `output: 'export'`. La exportación estática no admite Server Actions ni rutas de API dependientes del servidor. Los Server Components compatibles con exportación estática no están prohibidos por esta configuración. El estado debe ser local o, como máximo, un contexto por pantalla.
 - **Cliente (Núcleo):** Se debe usar `rusqlite` (síncrono) para almacenamiento local y `rust_decimal` para cálculos monetarios (prohibida la coma flotante binaria).
 - **Servidor:** El tipado gradual de Python se compensa con `mypy --strict` obligatorio y `import-linter` para validar la hexagonalidad.
 - **Contrato:** El `openapi.yaml` generado por FastAPI es la **fuente de verdad** para las pruebas de contrato.
 
 ### Verificación (QA / CI)
-- [x] La CI debe fallar si se detecta un componente prohibido de Next.js o violación de la regla de dependencia (`eslint-plugin-boundaries` / `import-linter`).
-- [x] La CI debe fallar si `mypy --strict` reporta errores.
-- [x] Las pruebas de contrato se ejecutan automáticamente contra el `openapi.yaml` versionado.
+- [ ] La CI debe fallar si se detecta un componente prohibido de Next.js o violación de la regla de dependencia (`eslint-plugin-boundaries` / `import-linter`).
+- [ ] La CI debe fallar si `mypy --strict` reporta errores.
+- [ ] Las pruebas de contrato se ejecutan automáticamente contra el `openapi.yaml` versionado.
+
+## Actualización de implementación — 2026-12-09
+
+El workspace actual añade el crate `division`. `app/package.json`, `app/next.config.ts` y `servidor/pyproject.toml` describen el stack. El CI ejecuta ESLint, mypy e import-linter, pero no consta una ejecución de pruebas contra `servidor/openapi.yaml`; la presencia de la especificación no demuestra esa validación. Las casillas anteriores expresan objetivos de verificación pendientes de evidencia específica, no una revocación de la decisión aceptada.
 
 ## Referencias
 - [Guía Técnica del Proyecto Cuentas Claras v1.0](./)

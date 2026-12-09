@@ -45,12 +45,16 @@ Se utilizará una estructura de **monorepo** en un único repositorio público, 
 ### Negativas / Restricciones
 - El historial de Git mezclará cambios de frontend y backend.
   - **Mitigación:** usar convenciones estrictas de nombres de ramas (`feature/...`, `fix/...`) y, si hace falta, prefijos por área (`app/...`, `servidor/...`).
-- La CI debe configurarse para ejecutar solo lo que cambió (path filters), evitando correr todo el pipeline en cada push.
+- La ejecución selectiva mediante filtros por ruta se planteó originalmente. El workflow actual ejecuta los jobs declarados en los eventos configurados, sin filtros de rutas.
 
 ### Verificación
-- [x] La CI usa filtros por ruta para no ejecutar pruebas innecesarias.
-- [x] El `openapi.yaml` vive en una sola ubicación y ambos lados lo referencian desde ahí.
-- [x] El repositorio tiene un único `LICENSE` en la raíz.
+- [ ] La CI usa filtros por ruta para no ejecutar pruebas innecesarias.
+- [ ] El `openapi.yaml` vive en una sola ubicación y ambos lados lo referencian desde ahí.
+- [ ] El repositorio tiene un único `LICENSE` en la raíz.
+
+## Actualización de implementación — 2026-12-09
+
+Además existen `qa/`, `app/crates/division` y `docs/informe-final/`. El contrato versionado está en `servidor/openapi.yaml`; no se ha corroborado que ambos clientes lo consuman directamente para pruebas. `LICENSE` existe en la raíz. Evidencia: `.github/workflows/ci.yml` y árbol del repositorio.
 
 ## Referencias
 - [ADRs – Michael Nygard](https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions)

@@ -26,7 +26,7 @@ Se utilizará la crate **`rust_decimal`** para todos los cálculos y representac
 ## Consecuencias
 
 ### Positivas
-- **Precisión absoluta:** garantiza que `10.50 USD` sea exactamente eso, sin errores de redondeo.
+- **Representación decimal:** permite representar `10.50 USD` sin error binario, dentro de los límites de precisión del tipo.
 - **Validación estricta:** permite rechazar fácilmente entradas como `10.555` para USD (que solo permite 2 decimales).
 - **Seguridad en la frontera:** al usar `String` en los DTOs, Next.js recibe el valor exacto para formatearlo con `Intl.NumberFormat`.
 
@@ -39,6 +39,10 @@ Se utilizará la crate **`rust_decimal`** para todos los cálculos y representac
 - [x] Las pruebas unitarias validan que `10.555` es rechazado para USD.
 - [x] Los DTOs (`CuentaDTO`, `CrearCuentaRequest`) definen el campo `saldo` como `String`.
 - [x] El CI de Rust compila sin errores de tipos en el dominio.
+
+## Actualización de implementación — 2026-12-09
+
+Los tipos monetarios se expresan con `rust_decimal` y varias fronteras transportan montos como texto. Una representación decimal tiene precisión finita: no garantiza exactitud infinita en divisiones periódicas. `app/crates/aplicacion/src/casos_uso/presupuestos.rs` convierte el porcentaje de presentación a `f64`; esa conversión no debe confundirse con representar importes monetarios en coma flotante. Las casillas describen pruebas o verificaciones existentes, no una ejecución nueva en esta revisión.
 
 ## Referencias
 - Especificación Técnica Entrega 2: Sección 2.1 (Reglas de validación).

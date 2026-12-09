@@ -15,7 +15,7 @@ Se adoptará la **Arquitectura Hexagonal (Puertos y Adaptadores)**. El código s
 
 | Capa               | Responsabilidad                                                  | Depende de            |
 | ------------------ | ---------------------------------------------------------------- | --------------------- |
-| **Dominio**        | Reglas de negocio e invariantes.                                 | Nada (capa más interna) |
+| **Dominio**        | Reglas de negocio e invariantes.                                 | Bibliotecas de tipos puros, sin infraestructura |
 | **Aplicación**     | Casos de uso y definición de **Puertos** (interfaces).           | Dominio               |
 | **Infraestructura**| Implementaciones reales de los puertos (BD, red, reloj).         | Aplicación + Dominio  |
 | **App / Adaptadores** | Puntos de entrada (Rutas FastAPI, Comandos Tauri).            | Aplicación            |
@@ -41,7 +41,7 @@ Se adoptará la **Arquitectura Hexagonal (Puertos y Adaptadores)**. El código s
 
 ### Fitness Functions
 Para el cumplimiento de esta regla, se implementarán pruebas automáticas que **bloquearán la integración (CI)** si el dominio o la aplicación importan infraestructura:
-- **Rust:** el gestor de paquetes `Cargo` impide físicamente que `dominio` o `aplicacion` dependan de `infraestructura` o `rusqlite`.
+- **Rust:** los manifiestos actuales de `dominio` y `aplicacion` no declaran `infraestructura` ni `rusqlite`; Cargo por sí solo no impide que una modificación futura agregue esas dependencias.
 - **Python:** `import-linter` con contratos de capas (nota: actualmente en revisión para cubrir el módulo social).
 
 ### Pruebas de Contrato
@@ -52,12 +52,16 @@ Cada puerto tendrá **al menos dos implementaciones**:
 Ambas pasarán el **mismo conjunto de pruebas de contrato**, garantizando que el comportamiento observable sea idéntico. *(Nota: actualmente implementado al 100% solo para el puerto de transporte; queda como deuda técnica extenderlo al resto).*
 
 ### Verificación
-- [x] CI falla si el dominio importa infraestructura (garantizado por Cargo en Rust).
-- [ ] CI falla si la aplicación importa infraestructura directamente (garantizado en Rust, en revisión para Python).
+- [ ] Incorporar una comprobación de arquitectura que impida introducir una dependencia futura del núcleo hacia infraestructura en los manifiestos Rust.
+- [ ] Verificar explícitamente en CI la ausencia de dependencias Rust de aplicación hacia infraestructura. Python dispone de contratos de capas con import-linter.
 - [ ] Cada puerto tiene al menos una implementación real y una fake (implementado solo para el puerto de transporte; pendiente de extender al resto).
 - [ ] Las pruebas de contrato de cada puerto se ejecutan contra ambas implementaciones (implementado solo para el puerto de transporte).
 
 **Alcance actual:** las pruebas de contrato y los fakes están implementados completamente solo para el puerto de transporte (`TransporteSincronizacion`). Los demás puertos usan adaptadores reales sin pruebas de contrato explícitas. Esta limitación está documentada y se reconoce como deuda técnica.
+
+## Actualización de implementación — 2026-12-09
+
+Los manifiestos actuales muestran que `aplicacion` también depende de `contrato` y `division`; `infraestructura` depende de las capas internas y los comandos Tauri componen adaptadores. `servidor/pyproject.toml` declara contratos de capas y una prohibición específica para la ruta de gastos, ejecutados por el workflow CI. `app/crates/infraestructura/tests/contrato_transporte.rs` comparte pruebas entre memoria, carpeta y Git; esto no demuestra equivalencia de todos los puertos.
 
 ## Referencias
 - [Alistair Cockburn – Hexagonal Architecture](https://alistair.cockburn.us/hexagonal-architecture/)

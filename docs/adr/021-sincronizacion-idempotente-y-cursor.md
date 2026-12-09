@@ -31,15 +31,15 @@ Se implementa un mecanismo de sincronización bidireccional basado en dos pilare
 
 | Alternativa | Motivo de descarte |
 |-------------|-------------------|
-| Sincronización completa (descargar todo el historial) | Ineficiente y no escala. El enfoque por cursor es O(1) en memoria y solo transfiere lo nuevo. |
+| Sincronización completa (descargar todo el historial) | Ineficiente y no escala. El enfoque por cursor permite solicitar cambios posteriores al cursor, por lotes; no se ha medido aquí una complejidad O(1) para el proceso completo. |
 | El servidor empuja eventos (WebSockets/Push) | Requiere conexión constante, viola RNF-17 (la app debe funcionar offline y sincronizar al volver). |
 | El cliente genera los IDs de los eventos | El servidor es la fuente de la verdad; debe generar el ID y el orden (cursor) para garantizar consistencia entre todos los miembros del grupo. |
 
 ## Consecuencias
 
 ### Positivas
-- **Cero duplicados (INV-13, INV-15):** Garantizado tanto por el cursor en la bajada como por la `Idempotency-Key` en la subida.
-- **Soporte Offline robusto (RNF-17):** La cola local con claves de idempotencia permite registrar gastos sin red y enviarlos después sin riesgo de duplicar.
+- **Protección frente a duplicados (INV-13, INV-15):** el cursor y la identificación de eventos se complementan con la `Idempotency-Key` de subida.
+- **Soporte Offline robusto (RNF-17):** La cola local con claves de idempotencia permite registrar gastos sin red y reintentarlos con una clave de idempotencia.
 - **Eficiencia de red:** Solo se transfieren lotes de 100 eventos nuevos, ideal para redes móviles inestables.
 - **Privacidad (INV-16):** El servidor solo sabe qué gastos de grupo se registraron, nunca en qué cuenta personal se aplicaron ni cuál es el saldo del usuario.
 
@@ -53,6 +53,10 @@ Se implementa un mecanismo de sincronización bidireccional basado en dos pilare
 - [ ] Pruebas de la cola offline con reintentos y rechazos.
 - [ ] Pruebas de idempotencia en servidor (verificar respuestas 200 vs 409).
 - [ ] Validación del flujo completo (The Sync Flow) verificando que ningún request envíe datos personales (cuentas, saldos, tasas).
+
+## Actualización de implementación — 2026-12-09
+
+`servidor/src/cuentas_claras/app/rutas/social.py` limita la respuesta a 100 eventos y `app/crates/aplicacion/src/casos_uso/sincronizar_cambios.rs` prepara el lote; `RepositorioSincronizacionSqlite::aplicar_lote_transaccional` guarda efectos y cursor. Las pruebas de `servidor/tests/entrega7/` y de infraestructura cubren escenarios de sincronización e idempotencia. El TTL indicado es una posible mitigación, no una política implementada verificada. El alcance del flujo completo y la captura de red requieren evidencia de ejecución.
 
 ## Referencias
 - Especificación Técnica Entrega 7: Secciones 2.1, 2.2, 2.3, 2.4, 2.5 y 2.7.

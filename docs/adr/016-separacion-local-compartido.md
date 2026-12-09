@@ -49,7 +49,7 @@ La aplicación cliente (Tauri + Next.js) se comunica con el servidor mediante HT
 ## Consecuencias
 
 ### Positivas
-- **Privacidad garantizada (INV-16):** los datos financieros personales nunca salen del dispositivo.
+- **Privacidad prevista (INV-16):** los datos personales no se envían al servidor social; el usuario puede exportar o sincronizar un respaldo cifrado hacia un destino elegido.
 - **Funcionamiento offline:** todo lo personal sigue funcionando sin conexión ni servidor (RNF-01, RNF-17).
 - **Coordinación multi-usuario:** las funciones sociales requieren servidor, pero solo esos datos viajan por la red.
 - **Arquitectura clara:** cada tipo de dato tiene un lugar definido, evitando ambigüedades en el desarrollo.
@@ -61,10 +61,14 @@ La aplicación cliente (Tauri + Next.js) se comunica con el servidor mediante HT
 - Las funciones sociales requieren sesión y conexión; sin ellas, solo funciona lo personal.
 
 ## Verificación (QA / CI)
-- [x] Ninguna petición HTTP al servidor contiene datos del libro personal (cuentas, movimientos, saldos, tasas).
-- [x] Las pruebas automatizadas verifican que las funciones personales funcionan con la red desactivada y el servidor apagado.
+- [ ] Auditar el tráfico completo del proceso para respaldar que ninguna petición incluya datos del libro personal.
+- [ ] Registrar una prueba completa de la aplicación con red desactivada y servidor apagado; existen pruebas locales y una validación manual parcial.
 - [x] Las pruebas automatizadas verifican que las funciones sociales requieren sesión y conexión.
 - [x] El README explica claramente qué datos son locales y cuáles son compartidos.
+
+## Actualización de implementación — 2026-12-09
+
+Las rutas y modelos del servidor permiten inspeccionar la separación, y `qa/entrega9/README.md` registra una prueba parcial sin Wi-Fi. `app/scripts/privacidad-e9.test.mjs` observa servicios frontend con IPC simulado; no captura la totalidad de procesos ni demuestra ausencia universal de peticiones.
 
 ## Referencias
 - Especificación Técnica Entrega 6: Sección 1 (Objetivo General) y Sección 2.4 (Almacenamiento Local).

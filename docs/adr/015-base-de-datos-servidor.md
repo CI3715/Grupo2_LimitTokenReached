@@ -72,11 +72,15 @@ CREATE INDEX idx_usuarios_email ON usuarios(email);
 - **No es ideal para SaaS masivo:** Si el proyecto escalara a miles de usuarios reales, se debería migrar a PostgreSQL. Sin embargo, para la entrega académica, SQLite es la elección más pragmática y eficiente.
 
 ## Verificación (QA / CI)
-- [x] El servidor se conecta correctamente a la base de datos SQLite usando `DATABASE_URL`.
-- [x] Las pruebas automatizadas verifican que `username` y `email` son únicos (el servidor responde 409 en duplicados).
-- [x] Las pruebas automatizadas verifican que el hash de la contraseña no es recuperable.
-- [x] El README explica cómo configurar `DATABASE_URL` y `JWT_SECRET`.
-- [x] El archivo de base de datos `.db` y el archivo `.env` están en `.gitignore` y nunca se suben al repositorio.
+- [ ] El servidor se conecta correctamente a la base de datos SQLite usando `DATABASE_URL`.
+- [ ] Las pruebas automatizadas verifican que `username` y `email` son únicos (el servidor responde 409 en duplicados).
+- [ ] Las pruebas automatizadas verifican que el hash de la contraseña no es recuperable.
+- [ ] El README explica cómo configurar `DATABASE_URL` y `JWT_SECRET`.
+- [ ] El archivo de base de datos `.db` y el archivo `.env` están en `.gitignore` y nunca se suben al repositorio.
+
+## Actualización de implementación — 2026-12-09
+
+Esta decisión histórica fue sustituida por [ADR-018](018-base-datos-postgresql-migraciones.md): PostgreSQL es la referencia de despliegue y SQLite sigue como opción de desarrollo del servidor. `servidor/src/cuentas_claras/infraestructura/base_datos.py` selecciona `DATABASE_URL` o SQLite. Las casillas históricas no acreditan por sí solas una ejecución en el entorno actual.
 
 ## Referencias
 - Especificación Técnica Entrega 5: Sección 2.5 (Persistencia y Seguridad en el Servidor).

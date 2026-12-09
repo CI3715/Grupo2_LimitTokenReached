@@ -46,8 +46,12 @@ Se utilizará la licencia **Apache License 2.0** para todas las piezas del siste
 ### Verificación
 - [x] Existe un archivo `LICENSE` en la raíz del monorepo.
 - [x] La CI incluye una verificación de compatibilidad de licencias de dependencias (por ejemplo, con `license-checker`, `pip-licenses` o similar).
-- [x] El archivo `NOTICE` (si existe) propaga las atribuciones requeridas por dependencias Apache-2.0 que incluyan su propio `NOTICE`.
-- [x] No se incluyen dependencias con licencias incompatibles (GPL-2.0, AGPL si el proyecto no es AGPL).
+- [ ] Verificar las atribuciones y generar los avisos de terceros requeridos para el Release.
+- [ ] Verificar las licencias de todas las dependencias distribuidas, incluidas las del cliente.
+
+## Actualización de implementación — 2026-12-09
+
+El repositorio contiene `LICENSE`. `.github/workflows/ci.yml` ejecuta `pip-licenses` para dependencias Python; esa comprobación no certifica las licencias de todas las dependencias JavaScript y Rust ni la publicación de `THIRD-PARTY-NOTICES`.
 
 ## Referencias
 - [Apache License 2.0 – Texto oficial](https://www.apache.org/licenses/LICENSE-2.0)

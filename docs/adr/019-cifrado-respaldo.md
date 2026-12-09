@@ -2,7 +2,7 @@
 
 **Fecha:** 2026-11-26
 
-**Estado:** Implementado en backend e integrado con la interfaz; validado de extremo a extremo
+**Estado:** Implementado e integrado con la interfaz; validación manual reportada, alcance de extremo a extremo por documentar
 
 **Decisores:** Grupo 2, Secc. 1 – LimitTokenReached
 
@@ -12,7 +12,7 @@
 
 El libro personal necesita poder exportarse y transferirse sin exponer sus eventos, cuentas o saldos. La frase de paso no es una clave aleatoria; se deriva una clave con una función costosa y se utiliza cifrado autenticado para detectar modificaciones. El formato del libro antes del cifrado se describe en [formato-exportacion.md](../formato-exportacion.md).
 
-La sincronización del libro entre dispositivos es distinta de la sincronización de gastos grupales con el servidor descrita en [ADR-018](018-sincronizacion-idempotente-y-cursor.md). Este ADR documenta el cifrado implementado en `app/crates/infraestructura/src/criptografia_respaldo.rs`. La interfaz y los transportes de carpeta y Git están conectados; la validación manual fue reportada como exitosa.
+La sincronización del libro entre dispositivos es distinta de la sincronización de gastos grupales con el servidor descrita en [ADR-021](021-sincronizacion-idempotente-y-cursor.md). Este ADR documenta el cifrado implementado en `app/crates/infraestructura/src/criptografia_respaldo.rs`. La interfaz y los transportes de carpeta y Git están conectados; la validación manual fue reportada como exitosa.
 
 ## Decisión e implementación
 
@@ -51,9 +51,13 @@ La cabecera autenticada comprende desde `CUENTASCLARAS-BACKUP\n` hasta `NONCE=..
 ## Consecuencias y pendientes
 
 - La pérdida de la frase impide recuperar el contenido cifrado. El cifrado no oculta la existencia ni el tamaño aproximado del archivo.
-- Existen comandos Tauri para exportar, importar y sincronizar mediante carpeta. También existen transporte Git y pantalla de respaldo: la URL o ruta del destino se guarda en localStorage y las credenciales Git se resuelven mediante el helper de Git. La frase de sincronización permanece en la página y no se guarda en el keyring; el keyring existente corresponde a la sesión.
+- Existen comandos Tauri y opciones de interfaz para exportar, importar y sincronizar mediante carpeta o Git: la URL o ruta del destino se guarda en localStorage y las credenciales Git se resuelven mediante el helper de Git. La frase de sincronización permanece en la página y no se guarda en el keyring; el keyring existente corresponde a la sesión.
 - Las pruebas automatizadas cubren, entre otros casos, ida y vuelta, frase incorrecta, alteración, versión no soportada y ausencia de cambios en la base. La matriz recoge la validación manual reportada como exitosa.
 - La política de límites de tamaño de archivo y la medición del coste de Argon2 en dispositivos soportados quedan pendientes de evaluación.
+
+## Actualización de implementación — 2026-12-09
+
+La matriz `docs/qa-sincronizacion-respaldo.md` registra una validación manual reportada; la evidencia disponible no detalla capturas ni resultados de cada paso en instalaciones independientes. `app/crates/infraestructura/tests/cifrado_respaldo.rs` y `app/src-tauri/src/comandos/respaldo/pruebas.rs` contienen pruebas de cifrado y flujos de carpeta/Git. Su existencia no acredita toda la validación visual ni de red de extremo a extremo.
 
 ## Referencias
 

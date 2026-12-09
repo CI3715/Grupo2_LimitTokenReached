@@ -12,7 +12,7 @@ La especificación técnica de la Entrega 3 establece explícitamente:
 Además, la sección 2.4 exige:
 > *"La tabla de eventos solo admite inserciones: el código no ejecuta UPDATE ni DELETE sobre ella (INV-04). Cada evento tiene un identificador único; aplicar dos veces el mismo evento deja el mismo estado (INV-13)."*
 
-Esto busca garantizar que el historial contable sea 100% auditable, a prueba de manipulaciones y con trazabilidad completa de correcciones.
+Esto busca preservar la trazabilidad de las correcciones en el historial contable; no se afirma que el archivo sea invulnerable a manipulación externa.
 
 ## Decisión
 Se extiende el patrón de Event Sourcing (definido en ADR-005) para incluir tres nuevos tipos de eventos inmutables en la tabla de eventos de SQLite embebido:
@@ -37,8 +37,8 @@ Cada evento tendrá un identificador único (UUID). El DTO `MovimientoDTO` inclu
 ## Consecuencias
 
 ### Positivas
-- **Historial 100% auditable:** cada corrección queda registrada como un nuevo evento con referencia al original.
-- **Idempotencia garantizada (INV-13):** aplicar dos veces el mismo evento produce el mismo estado final.
+- **Historial trazable:** cada corrección queda registrada como un nuevo evento con referencia al original.
+- **Idempotencia prevista (INV-13):** aplicar dos veces el mismo evento produce el mismo estado final.
 - **Trazabilidad completa:** el campo `movimiento_original_id` permite reconstruir la cadena de correcciones.
 - **Cumplimiento estricto de la rúbrica:** la sección 2.2 (ejemplo de la Billetera dólares) se reproduce matemáticamente.
 - **Coherencia con ADR-005:** se reutiliza el patrón ya adoptado para `CuentaCreada`.
@@ -49,11 +49,15 @@ Cada evento tendrá un identificador único (UUID). El DTO `MovimientoDTO` inclu
 - La UI debe manejar la visualización de movimientos corregidos y sus ajustes.
 
 ## Verificación (QA / CI)
-- [x] No existe código en el crate `infraestructura` que ejecute `UPDATE` o `DELETE` sobre la tabla de eventos.
-- [x] Las pruebas automatizadas validan INV-04: un intento de "editar" un movimiento genera un nuevo evento `MovimientoCorregido`.
-- [x] Las pruebas automatizadas validan INV-13: aplicar dos veces el mismo evento deja el estado inalterado.
-- [x] El ejemplo de la sección 2.2 (saldo final 1.750,00 USD) se reproduce en las pruebas unitarias.
-- [x] El README explica cómo ejecutar estas pruebas con el repositorio en memoria.
+- [ ] Mantener la revisión de escrituras de producción; `bd.rs` incluye sentencias `UPDATE` y `DELETE` deliberadas en una prueba para comprobar que los triggers las rechazan.
+- [ ] Las pruebas automatizadas validan INV-04: un intento de "editar" un movimiento genera un nuevo evento `MovimientoCorregido`.
+- [ ] Las pruebas automatizadas validan INV-13: aplicar dos veces el mismo evento deja el estado inalterado.
+- [ ] El ejemplo de la sección 2.2 (saldo final 1.750,00 USD) se reproduce en las pruebas unitarias.
+- [ ] El README explica cómo ejecutar estas pruebas con el repositorio en memoria.
+
+## Actualización de implementación — 2026-12-09
+
+`app/crates/infraestructura/migrations/001_events.sql` crea triggers que rechazan actualización y borrado de `eventos`; `bd.rs::los_eventos_son_inmutables` los ejercita. `tests/fusion_eventos.rs` contiene casos de duplicados y conflictos. La existencia de pruebas no acredita una ejecución específica ni asegura que el almacenamiento sea a prueba de manipulaciones externas.
 
 ## Referencias
 - Especificación Técnica Entrega 3: Secciones 2.2 (Corregir un Movimiento) y 2.4 (Almacenamiento Local).
