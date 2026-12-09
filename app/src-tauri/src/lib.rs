@@ -16,6 +16,24 @@ use infraestructura::{
 };
 use tauri::Manager;
 
+#[tauri::command]
+fn finalizar_inicio(app: tauri::AppHandle) -> Result<(), String> {
+    let ventana_principal = app
+        .get_webview_window("main")
+        .ok_or_else(|| "No se encontró la ventana principal.".to_string())?;
+    ventana_principal
+        .show()
+        .map_err(|error| error.to_string())?;
+
+    if let Some(pantalla_carga) = app.get_webview_window("splashscreen") {
+        if let Err(error) = pantalla_carga.close() {
+            log::warn!("No se pudo cerrar la pantalla de carga: {error}");
+        }
+    }
+
+    Ok(())
+}
+
 fn preparar_sesion_al_inicio(
     repo_perfiles: &RepositorioPerfilesSqlite,
     borrar_token: impl FnOnce() -> Result<(), String>,
@@ -135,6 +153,7 @@ pub fn run() {
         .plugin(tauri_plugin_log::Builder::new().build())
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
+            finalizar_inicio,
             comandos::ping::ping_servidor,
             comandos::autenticacion::registrar_usuario,
             comandos::autenticacion::iniciar_sesion,
