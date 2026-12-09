@@ -222,6 +222,40 @@ fn exportar_plano_e_importar_en_otro_libro_restaura_el_evento() {
 }
 
 #[test]
+fn el_respaldo_sintetico_de_prueba_se_importa_en_un_libro_vacio() {
+    let dir = DirTemporal::nueva();
+    let destino = repositorio_vacio(&dir.ruta("destino.db"));
+    let serializador = SerializadorLibroPlano::new();
+    let cifrador = CifradorRespaldoAesGcm::new();
+    let reloj = RelojFijo;
+    let almacen = AlmacenArchivosFs::new();
+    let ruta_respaldo = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .join("respaldo-prueba.ccbak")
+        .to_string_lossy()
+        .into_owned();
+
+    let importado = importar_libro_impl(
+        ImportarLibroRequest {
+            ruta_archivo: ruta_respaldo,
+            frase_de_paso: String::new(),
+        },
+        &destino,
+        &serializador,
+        &cifrador,
+        &reloj,
+        &almacen,
+    )
+    .unwrap();
+
+    assert_eq!(importado.reporte.eventos_nuevos, 2);
+    assert_eq!(importado.reporte.eventos_ya_existentes, 0);
+    assert!(importado.reporte.eventos_rechazados.is_empty());
+    assert_eq!(destino.listar_eventos_ordenados().unwrap().len(), 2);
+}
+
+#[test]
 fn exportar_cifrado_rechaza_frase_incorrecta_y_no_toca_el_libro() {
     let dir = DirTemporal::nueva();
     let origen = repositorio_con_un_evento(&dir.ruta("origen.db"));

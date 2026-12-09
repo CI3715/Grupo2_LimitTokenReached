@@ -10,7 +10,8 @@ import { ReporteAvance } from "@/types/budgets";
 
 interface AccountDetailProps {
   account: Account;
-  initialBalance: string;
+  initialBalance: string | null;
+  openingBalanceError: string | null;
   currency: Currency;
   movements: MovimientoDTO[];
   movementsError: string | null;

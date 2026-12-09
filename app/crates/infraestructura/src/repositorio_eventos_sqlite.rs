@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Mutex;
 
 use aplicacion::puertos::{ReporteIntegridad, RepositorioEventos};
@@ -23,6 +23,10 @@ fn decimal_str_a_escalado(texto: &str) -> Result<i64, String> {
         .trunc()
         .to_i64()
         .ok_or_else(|| "Monto fuera de rango i64".to_string())
+}
+
+fn decimal_escalado_a_str(valor: i64) -> String {
+    Decimal::new(valor, 8).normalize().to_string()
 }
 
 /// Normaliza recursivamente un `serde_json::Value` ordenando las claves de todos los objetos
@@ -61,6 +65,284 @@ impl RepositorioEventosSqlite {
         Self {
             conexion: Mutex::new(conexion),
         }
+    }
+
+    fn insertar_evento_heredado_en_tx(
+        tx: &Transaction<'_>,
+        id: &str,
+        tipo: &str,
+        registrado_en: &str,
+        datos: &Value,
+        perfil_id: &str,
+    ) -> Result<(), String> {
+        let datos = serde_json::to_string(datos)
+            .map_err(|error| format!("No se pudo serializar el evento heredado {tipo}: {error}"))?;
+        tx.execute(
+            "INSERT INTO eventos (id, tipo, registrado_en, dispositivo, datos)
+             VALUES (?1, ?2, ?3, 'migracion-legado', ?4)",
+            params![id, tipo, registrado_en, datos],
+        )
+        .map_err(|error| format!("No se pudo registrar el evento heredado {tipo} {id}: {error}"))?;
+        tx.execute(
+            "INSERT INTO evento_perfil (evento_id, perfil_id) VALUES (?1, ?2)",
+            params![id, perfil_id],
+        )
+        .map_err(|error| format!("No se pudo asociar el evento heredado {tipo} {id}: {error}"))?;
+        Ok(())
+    }
+
+    fn materializar_eventos_de_proyecciones_heredadas_en_tx(
+        tx: &Transaction<'_>,
+    ) -> Result<(), String> {
+        let eventos = Self::leer_eventos_ordenados_tx(tx)?;
+        let mut cuentas_con_evento = HashSet::new();
+        let mut cuentas_archivadas = HashSet::new();
+        let mut movimientos_con_evento = HashSet::new();
+        let mut ajustes_con_evento = HashSet::new();
+
+        for evento in eventos {
+            let datos: Value = serde_json::from_str(&evento.datos_canonicos)
+                .map_err(|error| format!("Evento {} corrupto: {error}", evento.id))?;
+            match evento.tipo.as_str() {
+                "CuentaCreada" => {
+                    cuentas_con_evento
+                        .insert(datos["id"].as_str().unwrap_or(&evento.id).to_string());
+                }
+                "CuentaArchivada" => {
+                    if let Some(id) = datos["id"].as_str() {
+                        cuentas_archivadas.insert(id.to_string());
+                    }
+                }
+                "MovimientoRegistrado" => {
+                    if let Some(id) = datos["id"].as_str() {
+                        movimientos_con_evento.insert(id.to_string());
+                    }
+                }
+                "MovimientoCorregido" => {
+                    if let Some(id) = datos["id"].as_str() {
+                        ajustes_con_evento.insert(id.to_string());
+                    }
+                }
+                _ => {}
+            }
+        }
+
+        let cuentas = {
+            let mut sentencia = tx
+                .prepare(
+                    "SELECT c.id, c.nombre, c.tipo, c.moneda_codigo, c.saldo, c.creada_en,
+                            c.activa, COALESCE(cp.perfil_id, ?1)
+                     FROM cuenta c
+                     LEFT JOIN cuenta_propietario cp ON cp.cuenta_id = c.id",
+                )
+                .map_err(|error| error.to_string())?;
+            let filas = sentencia
+                .query_map([crate::bd::PERFIL_LEGADO_ID], |fila| {
+                    Ok((
+                        fila.get::<_, String>(0)?,
+                        fila.get::<_, String>(1)?,
+                        fila.get::<_, String>(2)?,
+                        fila.get::<_, String>(3)?,
+                        fila.get::<_, i64>(4)?,
+                        fila.get::<_, String>(5)?,
+                        fila.get::<_, i64>(6)?,
+                        fila.get::<_, String>(7)?,
+                    ))
+                })
+                .map_err(|error| error.to_string())?;
+            filas
+                .collect::<Result<Vec<_>, _>>()
+                .map_err(|error| error.to_string())?
+        };
+        let movimientos = {
+            let mut sentencia = tx
+                .prepare(
+                    "SELECT id, cuenta_id, tipo, monto, fecha, categoria_id, nota
+                     FROM movimiento",
+                )
+                .map_err(|error| error.to_string())?;
+            let filas = sentencia
+                .query_map([], |fila| {
+                    Ok((
+                        fila.get::<_, String>(0)?,
+                        fila.get::<_, String>(1)?,
+                        fila.get::<_, String>(2)?,
+                        fila.get::<_, i64>(3)?,
+                        fila.get::<_, String>(4)?,
+                        fila.get::<_, String>(5)?,
+                        fila.get::<_, Option<String>>(6)?,
+                    ))
+                })
+                .map_err(|error| error.to_string())?;
+            filas
+                .collect::<Result<Vec<_>, _>>()
+                .map_err(|error| error.to_string())?
+        };
+        let ajustes = {
+            let mut sentencia = tx
+                .prepare(
+                    "SELECT id, movimiento_original_id, cuenta_id, tipo_original,
+                            variacion_monto, fecha
+                     FROM ajuste",
+                )
+                .map_err(|error| error.to_string())?;
+            let filas = sentencia
+                .query_map([], |fila| {
+                    Ok((
+                        fila.get::<_, String>(0)?,
+                        fila.get::<_, String>(1)?,
+                        fila.get::<_, String>(2)?,
+                        fila.get::<_, String>(3)?,
+                        fila.get::<_, i64>(4)?,
+                        fila.get::<_, Option<String>>(5)?,
+                    ))
+                })
+                .map_err(|error| error.to_string())?;
+            filas
+                .collect::<Result<Vec<_>, _>>()
+                .map_err(|error| error.to_string())?
+        };
+
+        let mut actividad_por_cuenta = HashMap::<String, i64>::new();
+        let mut fecha_por_movimiento = HashMap::new();
+        for (id, cuenta_id, tipo, monto, fecha, _, _) in &movimientos {
+            let efecto = match tipo.as_str() {
+                "Ingreso" => *monto,
+                "Gasto" => monto.checked_neg().ok_or_else(|| {
+                    format!("El movimiento heredado {id} excede la precisión admitida.")
+                })?,
+                _ => {
+                    return Err(format!(
+                        "El movimiento heredado {id} tiene un tipo no soportado: {tipo}."
+                    ));
+                }
+            };
+            let actividad = actividad_por_cuenta.entry(cuenta_id.clone()).or_default();
+            *actividad = actividad.checked_add(efecto).ok_or_else(|| {
+                format!("La actividad heredada de la cuenta {cuenta_id} excede la precisión.")
+            })?;
+            fecha_por_movimiento.insert(id.clone(), fecha.clone());
+        }
+        for (id, _, cuenta_id, tipo_original, variacion, _) in &ajustes {
+            let efecto = match tipo_original.as_str() {
+                "Ingreso" => *variacion,
+                "Gasto" => variacion.checked_neg().ok_or_else(|| {
+                    format!("El ajuste heredado {id} excede la precisión admitida.")
+                })?,
+                _ => {
+                    return Err(format!(
+                        "El ajuste heredado {id} tiene un tipo no soportado: {tipo_original}."
+                    ));
+                }
+            };
+            let actividad = actividad_por_cuenta.entry(cuenta_id.clone()).or_default();
+            *actividad = actividad.checked_add(efecto).ok_or_else(|| {
+                format!("La actividad heredada de la cuenta {cuenta_id} excede la precisión.")
+            })?;
+        }
+        let perfil_por_cuenta: HashMap<String, String> = cuentas
+            .iter()
+            .map(|cuenta| (cuenta.0.clone(), cuenta.7.clone()))
+            .collect();
+
+        for (id, nombre, tipo, moneda, saldo, creada_en, activa, perfil_id) in &cuentas {
+            if !cuentas_con_evento.contains(id) {
+                let actividad = actividad_por_cuenta.get(id).copied().unwrap_or_default();
+                let saldo_inicial = saldo.checked_sub(actividad).ok_or_else(|| {
+                    format!("No se pudo reconstruir el saldo inicial de la cuenta heredada {id}.")
+                })?;
+                let evento_id = format!("legacy-backfill:CuentaCreada:{id}");
+                Self::insertar_evento_heredado_en_tx(
+                    tx,
+                    &evento_id,
+                    "CuentaCreada",
+                    "0001-01-01T00:00:00Z",
+                    &serde_json::json!({
+                        "id": id,
+                        "nombre": nombre,
+                        "tipo": tipo,
+                        "moneda_codigo": moneda,
+                        "saldo_inicial": decimal_escalado_a_str(saldo_inicial),
+                        "creada_en": creada_en,
+                    }),
+                    perfil_id,
+                )?;
+            }
+            if *activa == 0 && !cuentas_archivadas.contains(id) {
+                let evento_id = format!("legacy-backfill:CuentaArchivada:{id}");
+                Self::insertar_evento_heredado_en_tx(
+                    tx,
+                    &evento_id,
+                    "CuentaArchivada",
+                    "0001-01-01T00:00:01Z",
+                    &serde_json::json!({"id": id}),
+                    perfil_id,
+                )?;
+            }
+        }
+
+        for (id, cuenta_id, tipo, monto, fecha, categoria_id, nota) in &movimientos {
+            if movimientos_con_evento.contains(id) {
+                continue;
+            }
+            let perfil_id = perfil_por_cuenta
+                .get(cuenta_id)
+                .map(String::as_str)
+                .unwrap_or(crate::bd::PERFIL_LEGADO_ID);
+            let evento_id = format!("legacy-backfill:MovimientoRegistrado:{id}");
+            Self::insertar_evento_heredado_en_tx(
+                tx,
+                &evento_id,
+                "MovimientoRegistrado",
+                fecha,
+                &serde_json::json!({
+                    "id": id,
+                    "cuenta_id": cuenta_id,
+                    "tipo": tipo,
+                    "monto": decimal_escalado_a_str(*monto),
+                    "fecha": fecha,
+                    "categoria_id": categoria_id,
+                    "nota": nota,
+                }),
+                perfil_id,
+            )?;
+        }
+
+        for (id, movimiento_original_id, cuenta_id, tipo_original, variacion, fecha) in &ajustes {
+            if ajustes_con_evento.contains(id) {
+                continue;
+            }
+            let perfil_id = perfil_por_cuenta
+                .get(cuenta_id)
+                .map(String::as_str)
+                .unwrap_or(crate::bd::PERFIL_LEGADO_ID);
+            let fecha_evento = fecha
+                .as_deref()
+                .or_else(|| {
+                    fecha_por_movimiento
+                        .get(movimiento_original_id)
+                        .map(String::as_str)
+                })
+                .unwrap_or("0001-01-01T00:00:02Z");
+            let evento_id = format!("legacy-backfill:MovimientoCorregido:{id}");
+            Self::insertar_evento_heredado_en_tx(
+                tx,
+                &evento_id,
+                "MovimientoCorregido",
+                fecha_evento,
+                &serde_json::json!({
+                    "id": id,
+                    "movimiento_original_id": movimiento_original_id,
+                    "cuenta_id": cuenta_id,
+                    "tipo_original": tipo_original,
+                    "variacion_monto": decimal_escalado_a_str(*variacion),
+                    "fecha": fecha,
+                }),
+                perfil_id,
+            )?;
+        }
+
+        Ok(())
     }
 
     fn leer_eventos_ordenados_tx(conn: &Connection) -> Result<Vec<EventoLibro>, String> {
@@ -143,6 +425,7 @@ impl RepositorioEventosSqlite {
     /// Reconstruye las tablas de proyección recorriendo todos los eventos
     /// en orden determinista `(registrado_en, dispositivo, id)` dentro de la transacción.
     pub(crate) fn reconstruir_en_tx(tx: &Transaction<'_>) -> Result<(), String> {
+        Self::materializar_eventos_de_proyecciones_heredadas_en_tx(tx)?;
         let eventos = Self::leer_eventos_ordenados_tx(tx)?;
 
         // `cuenta_por_grupo` es configuración del usuario y referencia `cuenta`.

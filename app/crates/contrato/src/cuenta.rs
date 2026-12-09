@@ -13,7 +13,8 @@ pub struct CuentaDTO {
     pub activa: bool,
 }
 
-/// Saldo de apertura autorizado por el evento inmutable CuentaCreada.
+/// Saldo de apertura, leído de CuentaCreada o reconstruido desde la proyección
+/// persistida para cuentas heredadas que todavía no tienen ese evento.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct SaldoInicialCuentaDTO {
     pub cuenta_id: String,

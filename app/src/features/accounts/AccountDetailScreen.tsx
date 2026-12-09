@@ -26,9 +26,10 @@ function AccountDetailContent() {
     ownerKey: string;
     amount: string;
   } | null>(null);
-  const [openingBalanceError, setOpeningBalanceError] = useState<string | null>(
-    null,
-  );
+  const [openingBalanceError, setOpeningBalanceError] = useState<{
+    ownerKey: string;
+    message: string;
+  } | null>(null);
   const openingBalanceOwnerKey =
     perfilLocalId && accountId ? `${perfilLocalId}:${accountId}` : null;
   const { movements, error: movementsError, refresh: refreshMovements } =
@@ -52,11 +53,23 @@ function AccountDetailContent() {
             ownerKey: openingBalanceOwnerKey,
             amount: result.saldo_inicial,
           });
+          setOpeningBalanceError(null);
         }
       })
       .catch((error: unknown) => {
         console.error("No se pudo cargar el saldo inicial de la cuenta.", error);
-        if (active) setOpeningBalanceError(openingBalanceOwnerKey);
+        const message =
+          typeof error === "string"
+            ? error
+            : error instanceof Error
+              ? error.message
+              : "Comprueba el saldo actual y el historial de movimientos de la cuenta.";
+        if (active) {
+          setOpeningBalanceError({
+            ownerKey: openingBalanceOwnerKey,
+            message,
+          });
+        }
       });
 
     return () => {
@@ -65,16 +78,17 @@ function AccountDetailContent() {
   }, [accountId, openingBalanceOwnerKey]);
 
   const account = accounts.find((item) => item.id === accountId);
-  if (openingBalanceError === openingBalanceOwnerKey && openingBalanceOwnerKey) {
-    return (
-      <main className="account-detail-loading">
-        No se pudo cargar el saldo inicial de la cuenta.
-      </main>
-    );
-  }
+  const currentOpeningBalance =
+    openingBalance?.ownerKey === openingBalanceOwnerKey
+      ? openingBalance.amount
+      : null;
+  const currentOpeningBalanceError =
+    openingBalanceError?.ownerKey === openingBalanceOwnerKey
+      ? openingBalanceError.message
+      : null;
   if (
     !openingBalanceOwnerKey ||
-    openingBalance?.ownerKey !== openingBalanceOwnerKey
+    (currentOpeningBalance === null && currentOpeningBalanceError === null)
   ) {
     return <main className="account-detail-loading">Cargando cuenta...</main>;
   }
@@ -93,7 +107,11 @@ function AccountDetailContent() {
     <AccountDetail
       key={account.id}
       account={account}
-      initialBalance={openingBalance.amount}
+      initialBalance={currentOpeningBalance}
+      openingBalanceError={
+        currentOpeningBalanceError ??
+        "Comprueba el saldo actual y el historial de movimientos de la cuenta."
+      }
       currency={currency}
       movements={movements}
       movementsError={movementsError}
