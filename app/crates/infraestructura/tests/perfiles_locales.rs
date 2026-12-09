@@ -7,6 +7,7 @@ use chrono::NaiveDate;
 use contrato::{crear_cuenta::CrearCuentaRequest, cuenta::TipoCuentaDTO};
 use dominio::{
     categoria::{Categoria, TipoCategoria},
+    libro::EventoLibro,
     movimiento::{Movimiento, TipoMovimiento},
 };
 use infraestructura::{
@@ -109,6 +110,7 @@ fn el_saldo_inicial_del_detalle_se_lee_del_evento_de_creacion_con_precision_exac
 
     let cuentas = RepositorioCuentasSqlite::new(abrir_compartida(&uri));
     let eventos = RepositorioEventosSqlite::new(abrir_compartida(&uri));
+    let movimientos = RepositorioMovimientosSqlite::new(abrir_compartida(&uri));
     let cuenta = cuentas
         .guardar_cuenta(&CrearCuentaRequest {
             nombre: "Cuenta USDT".to_string(),
@@ -118,10 +120,215 @@ fn el_saldo_inicial_del_detalle_se_lee_del_evento_de_creacion_con_precision_exac
         })
         .unwrap();
 
-    let resultado = obtener_saldo_inicial_cuenta::ejecutar(&cuenta.id, &cuentas, &eventos).unwrap();
+    let resultado =
+        obtener_saldo_inicial_cuenta::ejecutar(&cuenta.id, &cuentas, &eventos, &movimientos)
+            .unwrap();
 
     assert_eq!(resultado.cuenta_id, cuenta.id);
     assert_eq!(resultado.saldo_inicial, "1234.567890");
+}
+
+#[test]
+fn el_saldo_inicial_legado_se_reconstruye_desde_la_proyeccion_y_el_historial() {
+    let (uri, conexion) = nueva_bd();
+    let perfiles = RepositorioPerfilesSqlite::new(abrir_compartida(&uri));
+    let perfil_id = perfiles.activar_usuario("auth-cuenta-legada").unwrap();
+    let cuenta_id = Uuid::new_v4().to_string();
+    insertar_cuenta(&conexion, &cuenta_id, &perfil_id);
+
+    let ids = [
+        Uuid::new_v4().to_string(),
+        Uuid::new_v4().to_string(),
+        Uuid::new_v4().to_string(),
+    ];
+    let ajustes = [
+        Uuid::new_v4().to_string(),
+        Uuid::new_v4().to_string(),
+        Uuid::new_v4().to_string(),
+    ];
+    conexion
+        .execute(
+            "UPDATE cuenta SET saldo = 11800000003 WHERE id = ?1",
+            [&cuenta_id],
+        )
+        .unwrap();
+    conexion
+        .execute(
+            "INSERT INTO movimiento (id, cuenta_id, tipo, monto, fecha, categoria_id)
+             VALUES
+                (?1, ?4, 'Ingreso', 2000000002, '2026-12-01', '00000000-0000-0000-0000-000000000008'),
+                (?2, ?4, 'Gasto', 1000000003, '2026-12-01', '00000000-0000-0000-0000-000000000001'),
+                (?3, ?4, 'Gasto', 300000004, '2026-12-01', '00000000-0000-0000-0000-000000000001')",
+            params![ids[0], ids[1], ids[2], cuenta_id],
+        )
+        .unwrap();
+    conexion
+        .execute(
+            "INSERT INTO ajuste
+                (id, movimiento_original_id, cuenta_id, tipo_original, variacion_monto, fecha, orden)
+             VALUES
+                (?1, ?4, ?7, 'Ingreso', -200000000, '2026-12-01', 1),
+                (?2, ?5, ?7, 'Gasto', -1000000003, '2026-12-01', 1),
+                (?3, ?6, ?7, 'Gasto', -300000004, '2026-12-01', 1)",
+            params![ajustes[0], ajustes[1], ajustes[2], ids[0], ids[1], ids[2], cuenta_id],
+        )
+        .unwrap();
+    activar(&conexion, &perfil_id);
+
+    let cuentas = RepositorioCuentasSqlite::new(abrir_compartida(&uri));
+    let eventos = RepositorioEventosSqlite::new(abrir_compartida(&uri));
+    let movimientos = RepositorioMovimientosSqlite::new(abrir_compartida(&uri));
+    assert!(eventos.listar_eventos_ordenados().unwrap().is_empty());
+
+    let resultado =
+        obtener_saldo_inicial_cuenta::ejecutar(&cuenta_id, &cuentas, &eventos, &movimientos)
+            .unwrap();
+
+    assert_eq!(resultado.cuenta_id, cuenta_id);
+    assert_eq!(resultado.saldo_inicial, "100.00000001");
+}
+
+#[test]
+fn fusionar_respaldo_materializa_eventos_faltantes_de_proyecciones_heredadas() {
+    let (uri, conexion) = nueva_bd();
+    let cuenta_id = Uuid::new_v4().to_string();
+    let movimiento_con_evento = Uuid::new_v4().to_string();
+    let movimiento_sin_evento = Uuid::new_v4().to_string();
+
+    conexion
+        .execute(
+            "INSERT INTO cuenta
+             (id, nombre, tipo, moneda_codigo, saldo, creada_en, activa)
+             VALUES (?1, 'Cuenta heredada', 'Efectivo', 'VES', 8200000000, '2026-11-01', 1)",
+            [&cuenta_id],
+        )
+        .unwrap();
+    conexion
+        .execute(
+            "INSERT INTO cuenta_propietario (cuenta_id, perfil_id)
+             VALUES (?1, 'perfil-legado')",
+            [&cuenta_id],
+        )
+        .unwrap();
+    conexion
+        .execute(
+            "INSERT INTO movimiento
+             (id, cuenta_id, tipo, monto, fecha, categoria_id)
+             VALUES
+                (?1, ?3, 'Gasto', 1000000000, '2026-11-02', '00000000-0000-0000-0000-000000000001'),
+                (?2, ?3, 'Gasto', 1000000000, '2026-11-03', '00000000-0000-0000-0000-000000000001')",
+            params![movimiento_con_evento, movimiento_sin_evento, cuenta_id],
+        )
+        .unwrap();
+    let ajuste_sin_evento = Uuid::new_v4().to_string();
+    conexion
+        .execute(
+            "INSERT INTO ajuste
+             (id, movimiento_original_id, cuenta_id, tipo_original, variacion_monto, fecha, orden)
+             VALUES (?1, ?2, ?3, 'Gasto', -200000000, '2026-11-04', 1)",
+            params![ajuste_sin_evento, movimiento_con_evento, cuenta_id],
+        )
+        .unwrap();
+    bd::insertar_evento_con_id(
+        &conexion,
+        "evento-movimiento-heredado",
+        "MovimientoRegistrado",
+        "2026-11-02T10:00:00Z",
+        "dispositivo-heredado",
+        &serde_json::json!({
+            "id": movimiento_con_evento,
+            "cuenta_id": cuenta_id,
+            "tipo": "Gasto",
+            "monto": "10",
+            "fecha": "2026-11-02",
+            "categoria_id": "00000000-0000-0000-0000-000000000001",
+            "nota": null,
+        }),
+    )
+    .unwrap();
+
+    let cuenta_importada_id = Uuid::new_v4().to_string();
+    let evento_importado = EventoLibro {
+        id: "evento-cuenta-importada".to_string(),
+        tipo: "CuentaCreada".to_string(),
+        registrado_en: "2026-12-01T10:00:00Z".to_string(),
+        dispositivo: "dispositivo-respaldo".to_string(),
+        datos_canonicos: serde_json::json!({
+            "id": cuenta_importada_id,
+            "nombre": "Cuenta importada",
+            "tipo": "Efectivo",
+            "moneda_codigo": "VES",
+            "saldo_inicial": "25.00",
+            "creada_en": "2026-12-01",
+        })
+        .to_string(),
+    };
+    let eventos = RepositorioEventosSqlite::new(abrir_compartida(&uri));
+
+    let resumen = eventos
+        .fusionar_lote_transaccional(&[evento_importado])
+        .unwrap();
+
+    assert_eq!(resumen.insertados, 1);
+    assert!(resumen.rechazados.is_empty());
+    let cuenta: i64 = abrir_compartida(&uri)
+        .query_row(
+            "SELECT saldo FROM cuenta WHERE id = ?1",
+            [&cuenta_id],
+            |fila| fila.get(0),
+        )
+        .unwrap();
+    assert_eq!(cuenta, 8200000000);
+    let cantidad_movimientos: i64 = abrir_compartida(&uri)
+        .query_row(
+            "SELECT COUNT(*) FROM movimiento WHERE cuenta_id = ?1",
+            [&cuenta_id],
+            |fila| fila.get(0),
+        )
+        .unwrap();
+    assert_eq!(cantidad_movimientos, 2);
+    let cantidad_ajustes: i64 = abrir_compartida(&uri)
+        .query_row(
+            "SELECT COUNT(*) FROM ajuste WHERE id = ?1",
+            [&ajuste_sin_evento],
+            |fila| fila.get(0),
+        )
+        .unwrap();
+    assert_eq!(cantidad_ajustes, 1);
+
+    let eventos_reconstruidos = eventos.listar_eventos_ordenados().unwrap();
+    assert!(eventos_reconstruidos.iter().any(|evento| {
+        evento.tipo == "CuentaCreada"
+            && serde_json::from_str::<serde_json::Value>(&evento.datos_canonicos).unwrap()["id"]
+                .as_str()
+                == Some(&cuenta_id)
+    }));
+    assert!(eventos_reconstruidos.iter().any(|evento| {
+        evento.tipo == "MovimientoRegistrado"
+            && serde_json::from_str::<serde_json::Value>(&evento.datos_canonicos).unwrap()["id"]
+                .as_str()
+                == Some(&movimiento_sin_evento)
+    }));
+    assert!(eventos_reconstruidos.iter().any(|evento| {
+        evento.tipo == "MovimientoCorregido"
+            && serde_json::from_str::<serde_json::Value>(&evento.datos_canonicos).unwrap()["id"]
+                .as_str()
+                == Some(&ajuste_sin_evento)
+    }));
+
+    eventos.reconstruir_proyecciones_desde_eventos().unwrap();
+    assert_eq!(
+        eventos.listar_eventos_ordenados().unwrap().len(),
+        eventos_reconstruidos.len()
+    );
+    let saldo_reconstruido: i64 = abrir_compartida(&uri)
+        .query_row(
+            "SELECT saldo FROM cuenta WHERE id = ?1",
+            [&cuenta_id],
+            |fila| fila.get(0),
+        )
+        .unwrap();
+    assert_eq!(saldo_reconstruido, 8200000000);
 }
 
 #[test]

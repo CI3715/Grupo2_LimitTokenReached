@@ -17,6 +17,7 @@ import {movementEffect} from "@/types/movements";
 export function AccountDetail({
   account,
   initialBalance,
+  openingBalanceError,
   currency,
   movements,
   movementsError,
@@ -52,7 +53,8 @@ export function AccountDetail({
     .filter((movement) => movement.es_correccion)
     .reduce((total, movement) => total.plus(movementEffect(movement)), minorUnits("0"));
 
-  const initial = minorUnits(initialBalance);
+  const initial =
+    initialBalance === null ? null : minorUnits(initialBalance);
   const correctionByOriginal = new Map<string, MovimientoDTO[]>();
   
   for (const movement of movements) {
@@ -108,6 +110,7 @@ export function AccountDetail({
 
       <AccountSectionDetails
         initial={initial}
+        openingBalanceError={openingBalanceError}
         income={income}
         expenses={expenses}
         adjustments={adjustments}
