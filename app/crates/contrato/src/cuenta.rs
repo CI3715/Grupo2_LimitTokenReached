@@ -13,6 +13,13 @@ pub struct CuentaDTO {
     pub activa: bool,
 }
 
+/// Saldo de apertura autorizado por el evento inmutable CuentaCreada.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct SaldoInicialCuentaDTO {
+    pub cuenta_id: String,
+    pub saldo_inicial: String,
+}
+
 /// Tipos de cuenta permitidos
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]

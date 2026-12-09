@@ -8,7 +8,7 @@ import AccountMovementsBody from "./AccountMovementsBody";
 import { useState } from "react";
 import { minorUnits } from "@/types/account-money";
 import type { MovimientoDTO } from "@/types/movements";
-import { AccountsSidebar } from "@/components/accounts/accounts-sidebar";
+import { DashboardShell } from "@/components/accounts/DashboardShell";
 import AccountHeader from "./AccountHeader";
 import {movementEffect} from "@/types/movements";
 
@@ -16,6 +16,7 @@ import {movementEffect} from "@/types/movements";
 
 export function AccountDetail({
   account,
+  initialBalance,
   currency,
   movements,
   movementsError,
@@ -39,8 +40,6 @@ export function AccountDetail({
 // Estas constantes se usan dentro de AccountDetail, porfa no tocar :) 
 {
   const [correctionMovement, setCorrectionMovement] = useState<MovimientoDTO | null>(null);
-  const currentBalance = minorUnits(account.saldo);
-
   const income = movements
     .filter((movement) => movement.tipo === "Ingreso" && !movement.es_correccion)
     .reduce((total, movement) => total.plus(minorUnits(movement.monto)), minorUnits("0"));
@@ -53,7 +52,7 @@ export function AccountDetail({
     .filter((movement) => movement.es_correccion)
     .reduce((total, movement) => total.plus(movementEffect(movement)), minorUnits("0"));
 
-  const initial = currentBalance.minus(income).plus(expenses).minus(adjustments);
+  const initial = minorUnits(initialBalance);
   const correctionByOriginal = new Map<string, MovimientoDTO[]>();
   
   for (const movement of movements) {
@@ -64,67 +63,64 @@ export function AccountDetail({
   }
 
   return (
-    <div className="accounts-page">
-      <div className="accounts-shell">
-        <AccountsSidebar
-          sesionActiva={sesionActiva}
-          modoLocal={modoLocal}
+    <DashboardShell
+      active="accounts"
+      sesionActiva={sesionActiva}
+      modoLocal={modoLocal}
+      workspaceClassName="account-detail-workspace"
+    >
+      <AccountHeader
+        account={account}
+        onOpenMovementForm={onOpenMovementForm}
+      />
+
+      {formOpen && currency && (
+        <AccountFormOpen
+          account={account}
+          currency={currency}
+          categories={categories}
+          categoriesLoading={categoriesLoading}
+          categoriesError={categoriesError}
+          onRetryCategories={onRetryCategories}
+          onCreateCategory={onCreateCategory}
+          onRegister={onRegister}
+          onSuggestCategory={onSuggestCategory}
+          onCheckBudget={onCheckBudget}
+          onBudgetCrossed={onBudgetCrossed}
+          onCloseMovementForm={onCloseMovementForm}
+          onMovementRegistered={onMovementRegistered}
         />
-        <main className="accounts-workspace account-detail-workspace">
-          <AccountHeader 
-            account={account}
-            onOpenMovementForm={onOpenMovementForm}
-          />
+      )}
+      {correctionMovement && currency && (
+        <AccountCorrectionForm
+          movement={correctionMovement}
+          currency={currency}
+          onCorrect={onCorrect}
+          onMovementRegistered={onMovementRegistered}
+          onClose={() => setCorrectionMovement(null)}
+        />
+      )}
 
-          {formOpen && currency && (
-            <AccountFormOpen
-              account={account}
-              currency={currency}
-              categories={categories}
-              categoriesLoading={categoriesLoading}
-              categoriesError={categoriesError}
-              onRetryCategories={onRetryCategories}
-              onCreateCategory={onCreateCategory}
-              onRegister={onRegister}
-              onSuggestCategory={onSuggestCategory}
-              onCheckBudget={onCheckBudget}
-              onBudgetCrossed={onBudgetCrossed}
-              onCloseMovementForm={onCloseMovementForm}
-              onMovementRegistered={onMovementRegistered}
-            />
-          )}
-          {correctionMovement && currency && (
-            <AccountCorrectionForm
-              movement={correctionMovement}
-              currency={currency}
-              onCorrect={onCorrect}
-              onMovementRegistered={onMovementRegistered}
-              onClose={() => setCorrectionMovement(null)}
-            />
-          )}
+      <AccountBallance
+        account={account}
+        currency={currency}
+      />
 
-          <AccountBallance
-            account={account}
-            currency={currency}
-          />
+      <AccountSectionDetails
+        initial={initial}
+        income={income}
+        expenses={expenses}
+        adjustments={adjustments}
+        currency={currency}
+      />
 
-          <AccountSectionDetails
-            initial={initial}
-            income={income}
-            expenses={expenses}
-            adjustments={adjustments}
-            currency={currency}
-          />
+      <AccountMovementsBody
+        movements={movements}
+        currency={currency}
+        movementsError={movementsError}
+        onCorrectMovement={setCorrectionMovement}
 
-          <AccountMovementsBody
-            movements={movements}
-            currency={currency}
-            movementsError={movementsError}
-            onCorrectMovement={setCorrectionMovement}
-
-          />
-        </main>
-      </div>
-    </div>
+      />
+    </DashboardShell>
   );
 }

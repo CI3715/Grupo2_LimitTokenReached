@@ -10,6 +10,23 @@ const eslintConfig = defineConfig([
   ...nextTs,
 
   {
+    files: ["src/app/**/page.tsx"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["@/services", "@/services/**", "**/services", "**/services/**"],
+              message: "Pages must delegate service access to a feature.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+
+  {
     files: ["src/**/*.{ts,tsx}"],
     plugins: { boundaries },
     settings: {
