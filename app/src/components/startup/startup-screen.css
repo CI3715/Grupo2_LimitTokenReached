@@ -1,0 +1,68 @@
+.startup-screen {
+  position: fixed;
+  z-index: 10000;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  background: #f3f8f7;
+  color: #174b4a;
+  text-align: center;
+}
+
+.startup-screen__logo {
+  width: 144px;
+  height: 144px;
+  object-fit: contain;
+}
+
+.startup-screen__title {
+  margin: 0;
+  font-size: clamp(24px, 5vw, 30px);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+}
+
+.startup-screen__message {
+  margin: 0 0 8px;
+  color: #54706e;
+  font-size: 14px;
+}
+
+.startup-screen__progress {
+  width: min(220px, 70vw);
+  height: 5px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #d7e7e4;
+}
+
+.startup-screen__progress-bar {
+  display: block;
+  width: 42%;
+  height: 100%;
+  border-radius: inherit;
+  background: #238b88;
+  animation: startup-progress 1.35s ease-in-out infinite;
+}
+
+@keyframes startup-progress {
+  from {
+    transform: translateX(-110%);
+  }
+
+  to {
+    transform: translateX(250%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .startup-screen__progress-bar {
+    width: 100%;
+    animation: none;
+    opacity: 0.65;
+  }
+}

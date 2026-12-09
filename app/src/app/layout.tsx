@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { AuthSessionProvider } from "@/features/auth/useAuthSession";
+import { StartupScreen } from "@/components/startup/StartupScreen";
 import Script from "next/script";
 import { ThemeProvider, themeBootstrapScript } from "@/components/theme/theme-provider";
 
@@ -55,7 +56,10 @@ export default function RootLayout({ children }: RootLayoutProps) {
           dangerouslySetInnerHTML={{ __html: themeBootstrapScript }}
         />
         <ThemeProvider>
-          <AuthSessionProvider>{children}</AuthSessionProvider>
+          <AuthSessionProvider>
+            {children}
+            <StartupScreen />
+          </AuthSessionProvider>
         </ThemeProvider>
       </body>
     </html>
