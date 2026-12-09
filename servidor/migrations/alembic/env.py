@@ -6,11 +6,13 @@ from alembic import context
 from sqlalchemy import engine_from_config, pool
 
 from cuentas_claras.infraestructura.base import Base
+from cuentas_claras.infraestructura.url_base_datos import normalizar_url_base_datos
 
 config = context.config
 database_url = os.environ.get("DATABASE_URL")
 if database_url:
-    config.set_main_option("sqlalchemy.url", database_url.replace("%", "%%"))
+    url = normalizar_url_base_datos(database_url).replace("%", "%%")
+    config.set_main_option("sqlalchemy.url", url)
 elif config.get_main_option("sqlalchemy.url") == "sqlite://":
     ruta_db = Path(os.environ.get("DATABASE_PATH", "servidor/data/usuarios_auth.db"))
     if not ruta_db.is_absolute():
