@@ -1,0 +1,326 @@
+name: Release - Cuentas Claras
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    name: Build Windows MSI
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      SERVER_HOST_IP: ${{ vars.SERVER_HOST_IP }}
+    defaults:
+      run:
+        working-directory: ./app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Validate release tag and production server
+        shell: pwsh
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          if ($env:RELEASE_TAG -notmatch '^v\d+\.\d+\.\d+$') {
+            throw "Release tag must use the vMAJOR.MINOR.PATCH format."
+          }
+          node -e "const u = new URL(process.env.SERVER_HOST_IP); if (u.protocol !== 'https:' || !u.hostname) process.exit(1)"
+          if ($LASTEXITCODE -ne 0) {
+            throw "Set the SERVER_HOST_IP Actions variable to the production HTTPS URL."
+          }
+          $version = $env:RELEASE_TAG.Substring(1)
+          $configPath = Join-Path $env:RUNNER_TEMP "tauri-release-version.json"
+          "{`"version`":`"$version`"}" | Set-Content -Path $configPath -Encoding utf8NoBOM
+          "APP_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "TAURI_VERSION_CONFIG=$configPath" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build MSI
+        run: pnpm run tauri build --bundles msi --ci --config "$env:TAURI_VERSION_CONFIG"
+
+      - name: Stage MSI
+        shell: pwsh
+        run: |
+          $packages = @(Get-ChildItem "target/release/bundle/msi" -Filter *.msi -File)
+          if ($packages.Count -ne 1) {
+            throw "Expected one MSI, found $($packages.Count)."
+          }
+          $destination = Join-Path $env:RUNNER_TEMP "release-assets"
+          New-Item -ItemType Directory -Force -Path $destination | Out-Null
+          Copy-Item $packages[0].FullName (Join-Path $destination "CuentasClaras-$env:APP_VERSION-windows.msi")
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-msi
+          path: ${{ runner.temp }}/release-assets/*.msi
+          if-no-files-found: error
+
+  build-linux:
+    name: Build Linux DEB
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      SERVER_HOST_IP: ${{ vars.SERVER_HOST_IP }}
+    defaults:
+      run:
+        working-directory: ./app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Install Tauri Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential \
+            curl \
+            file \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            libssl-dev \
+            libxdo-dev \
+            libwebkit2gtk-4.1-dev \
+            patchelf \
+            wget
+
+      - name: Validate release tag and production server
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
+            echo "::error::Release tag must use the vMAJOR.MINOR.PATCH format."
+            exit 1
+          }
+          node -e 'const u = new URL(process.env.SERVER_HOST_IP); if (u.protocol !== "https:" || !u.hostname) process.exit(1)' || {
+            echo "::error::Set the SERVER_HOST_IP Actions variable to the production HTTPS URL."
+            exit 1
+          }
+          version="${RELEASE_TAG#v}"
+          config_path="$RUNNER_TEMP/tauri-release-version.json"
+          printf '{"version":"%s"}\n' "$version" > "$config_path"
+          echo "APP_VERSION=$version" >> "$GITHUB_ENV"
+          echo "TAURI_VERSION_CONFIG=$config_path" >> "$GITHUB_ENV"
+
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build DEB
+        run: pnpm run tauri build --bundles deb --ci --config "$TAURI_VERSION_CONFIG"
+
+      - name: Stage DEB
+        run: |
+          mapfile -t packages < <(find target/release/bundle/deb -maxdepth 1 -type f -name '*.deb' -print)
+          if [[ "${#packages[@]}" -ne 1 ]]; then
+            echo "::error::Expected one DEB, found ${#packages[@]}."
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/release-assets"
+          cp "${packages[0]}" "$RUNNER_TEMP/release-assets/CuentasClaras-${APP_VERSION}-linux.deb"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-deb
+          path: ${{ runner.temp }}/release-assets/*.deb
+          if-no-files-found: error
+
+  build-android:
+    name: Build signed Android APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      SERVER_HOST_IP: ${{ vars.SERVER_HOST_IP }}
+    defaults:
+      run:
+        working-directory: ./app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v3
+        with:
+          accept-android-sdk-licenses: true
+
+      - name: Install Android SDK packages
+        run: |
+          sdkmanager --install \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0" \
+            "ndk;27.0.12077973"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/27.0.12077973" >> "$GITHUB_ENV"
+
+      - name: Validate release tag and production server
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
+            echo "::error::Release tag must use the vMAJOR.MINOR.PATCH format."
+            exit 1
+          }
+          node -e 'const u = new URL(process.env.SERVER_HOST_IP); if (u.protocol !== "https:" || !u.hostname) process.exit(1)' || {
+            echo "::error::Set the SERVER_HOST_IP Actions variable to the production HTTPS URL."
+            exit 1
+          }
+          version="${RELEASE_TAG#v}"
+          config_path="$RUNNER_TEMP/tauri-release-version.json"
+          printf '{"version":"%s"}\n' "$version" > "$config_path"
+          echo "APP_VERSION=$version" >> "$GITHUB_ENV"
+          echo "TAURI_VERSION_CONFIG=$config_path" >> "$GITHUB_ENV"
+
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Initialize Android project
+        run: pnpm run tauri android init --ci --skip-targets-install --config "$TAURI_VERSION_CONFIG"
+
+      - name: Configure Android signing
+        env:
+          ANDROID_KEY_BASE64: ${{ secrets.ANDROID_KEY_BASE64 }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [[ -z "$ANDROID_KEY_BASE64" ]]; then
+            echo "::error::Configure the ANDROID_KEY_BASE64 repository secret."
+            exit 1
+          fi
+          if [[ -z "$ANDROID_KEY_ALIAS" ]]; then
+            echo "::error::Configure the ANDROID_KEY_ALIAS repository secret."
+            exit 1
+          fi
+          if [[ -z "$ANDROID_KEY_PASSWORD" ]]; then
+            echo "::error::Configure the ANDROID_KEY_PASSWORD repository secret."
+            exit 1
+          fi
+          key_path="$RUNNER_TEMP/android-release-key.jks"
+          printf '%s' "$ANDROID_KEY_BASE64" | base64 --decode > "$key_path"
+          test -s "$key_path" || {
+            echo "::error::ANDROID_KEY_BASE64 did not decode to a keystore."
+            exit 1
+          }
+          printf 'password=%s\nkeyAlias=%s\nstoreFile=%s\n' \
+            "$ANDROID_KEY_PASSWORD" \
+            "$ANDROID_KEY_ALIAS" \
+            "$key_path" \
+            > src-tauri/gen/android/keystore.properties
+          cat >> src-tauri/gen/android/app/build.gradle.kts <<'GRADLE'
+
+          android {
+              signingConfigs {
+                  create("release") {
+                      val keystorePropertiesFile = rootProject.file("keystore.properties")
+                      val keystoreProperties = java.util.Properties()
+                      keystoreProperties.load(java.io.FileInputStream(keystorePropertiesFile))
+                      keyAlias = keystoreProperties["keyAlias"] as String
+                      keyPassword = keystoreProperties["password"] as String
+                      storeFile = file(keystoreProperties["storeFile"] as String)
+                      storePassword = keystoreProperties["password"] as String
+                  }
+              }
+              buildTypes {
+                  getByName("release") {
+                      signingConfig = signingConfigs.getByName("release")
+                  }
+              }
+          }
+          GRADLE
+
+      - name: Build APK
+        run: pnpm run tauri android build --apk --target aarch64 --ci --config "$TAURI_VERSION_CONFIG"
+
+      - name: Verify and stage signed APK
+        run: |
+          mapfile -t packages < <(find src-tauri/gen/android/app/build/outputs/apk -type f -name '*.apk' -print)
+          if [[ "${#packages[@]}" -ne 1 ]]; then
+            echo "::error::Expected one APK, found ${#packages[@]}."
+            exit 1
+          fi
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "${packages[0]}"
+          mkdir -p "$RUNNER_TEMP/release-assets"
+          cp "${packages[0]}" "$RUNNER_TEMP/release-assets/CuentasClaras-${APP_VERSION}-android.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: ${{ runner.temp }}/release-assets/*.apk
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub Release
+    needs: [build-windows, build-linux, build-android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Prepare release assets
+        run: |
+          test -f LICENSE || {
+            echo "::error::The repository LICENSE file is required for the release."
+            exit 1
+          }
+          test -f THIRD-PARTY-NOTICES || {
+            echo "::error::Add THIRD-PARTY-NOTICES before publishing, as required by Entrega 10."
+            exit 1
+          }
+          test "$(find release-assets -maxdepth 1 -name '*.msi' | wc -l)" -eq 1
+          test "$(find release-assets -maxdepth 1 -name '*.deb' | wc -l)" -eq 1
+          test "$(find release-assets -maxdepth 1 -name '*.apk' | wc -l)" -eq 1
+          cp LICENSE THIRD-PARTY-NOTICES release-assets/
+          cd release-assets
+          sha256sum ./*.msi ./*.deb ./*.apk > SHA256SUMS
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: Cuentas Claras ${{ github.ref_name }}
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: release-assets/*

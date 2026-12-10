@@ -190,6 +190,7 @@ export function usePatrimonio() {
 
     if (!chartFrom || !chartTo || chartFrom > chartTo) {
       setChartError("Indica un rango de fechas válido para el informe.");
+      setChartReportProfileId(perfilLocalId);
       setChartLoading(false);
       return;
     }
@@ -208,6 +209,7 @@ export function usePatrimonio() {
       if (currentRequest !== chartRequestId.current) return;
       console.error("No se pudo consultar la evolución del patrimonio.", loadError);
       setChartError("No se pudo consultar el informe de patrimonio. Intenta nuevamente.");
+      setChartReportProfileId(perfilLocalId);
     } finally {
       if (currentRequest === chartRequestId.current) setChartLoading(false);
     }
