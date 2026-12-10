@@ -376,6 +376,7 @@ impl RepositorioMovimientos for RepositorioMovimientosSqlite {
             "cuenta_id": ajuste.cuenta_id.to_string(),
             "tipo_original": tipo_a_texto(ajuste.tipo_original),
             "variacion_monto": ajuste.variacion_monto.to_string(),
+            "fecha": fecha_ajuste,
         });
 
         crate::bd::insertar_evento(

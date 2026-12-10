@@ -251,6 +251,21 @@ fn guardar_ajuste_actualiza_el_saldo_y_persiste_la_correccion() {
 
     assert_eq!(ajustes.len(), 1);
     assert_eq!(ajustes[0], ajuste);
+
+    let conexion = repo.conexion.lock().unwrap();
+    let (fecha_ajuste, datos_evento): (String, String) = conexion
+        .query_row(
+            "SELECT ajuste.fecha, eventos.datos
+             FROM ajuste
+             JOIN eventos ON eventos.tipo = 'MovimientoCorregido'
+             WHERE ajuste.id = ?1",
+            [ajuste_id.to_string()],
+            |fila| Ok((fila.get(0)?, fila.get(1)?)),
+        )
+        .expect("No se pudo consultar la fecha del ajuste y su evento");
+    let datos_evento: serde_json::Value =
+        serde_json::from_str(&datos_evento).expect("El evento debe contener JSON válido");
+    assert_eq!(datos_evento["fecha"], fecha_ajuste);
 }
 
 #[test]

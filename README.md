@@ -183,6 +183,42 @@ build`). Esta URL es pública; no configures `DATABASE_URL` ni `JWT_SECRET` en
 la app. La configuración de Docker y Render, que utiliza la base PostgreSQL
 existente en Supabase, está en `servidor/README.md`.
 
+## Generar instaladores con GitHub Actions
+
+El workflow `.github/workflows/release.yml` se ejecuta al publicar una etiqueta
+con formato `vMAJOR.MINOR.PATCH`, por ejemplo `v1.0.0`. Compila Windows (`.msi`),
+Linux (`.deb`) y Android (`.apk`) desde esa misma etiqueta y crea un GitHub
+Release con los instaladores y `SHA256SUMS`.
+
+Antes de crear la etiqueta, configura en **Settings → Secrets and variables →
+Actions**:
+
+- Variable `SERVER_HOST_IP`: URL HTTPS pública del servidor, por ejemplo
+  `https://cuentas-claras.onrender.com`.
+- Secret `ANDROID_KEY_BASE64`: contenido Base64 del keystore `.jks`.
+- Secret `ANDROID_KEY_ALIAS`: alias usado al crear el keystore.
+- Secret `ANDROID_KEY_PASSWORD`: contraseña del keystore y de la clave.
+
+Para obtener el Base64 en Linux, ejecuta `base64 -w 0 ruta/al/keystore.jks`;
+en PowerShell, usa
+`[Convert]::ToBase64String([IO.File]::ReadAllBytes("ruta\keystore.jks"))`.
+Guarda el resultado directamente como secreto y no lo agregues al repositorio.
+El archivo `THIRD-PARTY-NOTICES` de la raíz contiene el inventario y los avisos
+de las dependencias empaquetadas; debe actualizarse cuando cambien los lockfiles.
+El workflow detendrá la publicación si falta el archivo.
+
+Después de guardar y subir los cambios:
+
+```bash
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+El identificador de la app ahora es `ve.edu.cuentasclaras.app`. La primera
+instalación con este identificador utiliza una carpeta de datos nueva; los datos
+de la instalación de desarrollo anterior (`com.tauri.dev`) se conservan en su
+ubicación anterior, pero no se migran automáticamente.
+
 ## Verificaciones
 
 Desde `app/`:
