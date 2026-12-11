@@ -16,8 +16,6 @@ La auditoría del historial de Git del repositorio hasta la revisión `a844a29` 
 
 > **Nota sobre atribución:** Un commit de merge en GitHub integra cambios de una rama completa y puede contener aportes de otros integrantes; en este documento se distinguen los commits de autoría individual de los merges de integración y los Pull Requests asociados.
 
-> **Nota sobre atribución:** Un commit de merge en GitHub integra cambios de una rama completa y puede contener aportes de otros integrantes; en este documento se distinguen los commits de autoría individual de los merges de integración y los Pull Requests asociados.
-
 ---
 
 ## Entrega 1 — Inicialización del workspace Rust, entorno Tauri 2 y conexión (`/ping`)
