@@ -32,6 +32,7 @@
 }
 .currency-catalog-table-wrap {
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .currency-catalog-table {
@@ -63,6 +64,11 @@
   .currency-create-panel,
   .currency-catalog {
     padding: 18px;
+  }
+
+  .currency-catalog-table-wrap {
+    scrollbar-width: thin;
+    box-shadow: inset -14px 0 12px -12px rgb(34 65 58 / 24%);
   }
 }
 

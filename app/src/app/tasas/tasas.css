@@ -86,6 +86,11 @@
   font-size: 12px;
 }
 
+.tasas-pair .patrimonio-table-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
 .tasas-table th,
 .tasas-table td {
   padding: 14px 20px;
@@ -235,5 +240,16 @@
     }
   .tasas-pair > header {
       padding: 18px;
+      flex-wrap: wrap;
+    }
+  .tasas-history {
+      max-height: none;
+      overflow: visible;
+      padding-right: 0;
+      scrollbar-gutter: auto;
+    }
+  .tasas-pair .patrimonio-table-wrap {
+      scrollbar-width: thin;
+      box-shadow: inset -14px 0 12px -12px rgb(34 65 58 / 24%);
     }
 }

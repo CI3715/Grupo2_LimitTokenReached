@@ -66,6 +66,7 @@
 .report-chart-table-wrap {
   width: 100%;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .report-chart-table {
@@ -151,5 +152,10 @@
 
   .report-chart-plot {
     height: 15rem;
+  }
+
+  .report-chart-table-wrap {
+    scrollbar-width: thin;
+    box-shadow: inset -14px 0 12px -12px rgb(34 65 58 / 24%);
   }
 }
