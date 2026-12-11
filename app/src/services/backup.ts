@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
+  BackupDestinationConfig,
   BackupSyncDestination,
   DeviceSyncResponse,
   ExportBackupResponse,
@@ -31,17 +32,18 @@ export function syncSharedFolder(
   });
 }
 
-export function syncGitRepository(
-  configuracion: Extract<BackupSyncDestination, { tipo: "git" }>,
-  frase_de_paso: string,
-) {
+export function syncGitRepository(frase_de_paso: string) {
   return invoke<DeviceSyncResponse>("sincronizar_git_libro", {
-    configuracion: {
-      ...configuracion,
-      credenciales: null,
-    },
     fraseDePaso: frase_de_paso,
   });
+}
+
+export function loadBackupDestination() {
+  return invoke<BackupSyncDestination | null>("obtener_destino_respaldo");
+}
+
+export function saveBackupDestination(datos: BackupDestinationConfig) {
+  return invoke<BackupSyncDestination>("guardar_destino_respaldo", { datos });
 }
 
 export function syncBackupDestination(
@@ -49,6 +51,6 @@ export function syncBackupDestination(
   frase_de_paso: string,
 ) {
   return destino.tipo === "git"
-    ? syncGitRepository(destino, frase_de_paso)
+    ? syncGitRepository(frase_de_paso)
     : syncSharedFolder(destino.ruta_o_url, frase_de_paso);
 }
