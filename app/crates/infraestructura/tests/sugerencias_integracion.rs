@@ -174,7 +174,7 @@ fn la_consulta_completa_cumple_el_limite_con_50_000_movimientos() {
     .unwrap();
     let duracion = inicio.elapsed();
 
-    assert_eq!(sugerencia.categoria_id.as_deref(), Some(SALUD));
+    assert_eq!(sugerencia.categoria_id.as_deref(), Some(ALIMENTACION));
     assert_eq!(
         sugerencia.motivo,
         aplicacion::motor_sugerencias::MOTIVO_PALABRA_EN_COMUN
