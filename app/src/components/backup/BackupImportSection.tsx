@@ -67,7 +67,7 @@ export function BackupImportSection({
           <FormField<ImportBackupFormValues>
             name="ruta_archivo"
             label="Archivo de respaldo"
-            help="Selecciona un archivo .ccbak o escribe su ruta completa."
+            help="Selecciona un archivo .ccbak. En Android, usa Examinar para otorgar acceso al archivo."
             className="backup-import-path"
           >
             {(props) => (
