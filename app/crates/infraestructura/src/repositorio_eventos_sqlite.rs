@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Mutex;
 
 use aplicacion::puertos::{ReporteIntegridad, RepositorioEventos};
-use chrono::NaiveDate;
+use chrono::{DateTime, NaiveDate};
 use dominio::libro::{EventoLibro, EventoRechazado, ResumenFusion, evaluar_fusion_lote};
 use rusqlite::{Connection, OptionalExtension, Transaction, params};
 use rust_decimal::Decimal;
@@ -27,6 +27,16 @@ fn decimal_str_a_escalado(texto: &str) -> Result<i64, String> {
 
 fn decimal_escalado_a_str(valor: i64) -> String {
     Decimal::new(valor, 8).normalize().to_string()
+}
+
+fn normalizar_fecha_evento(fecha: &str, evento_id: &str) -> Result<String, String> {
+    if let Ok(fecha) = NaiveDate::parse_from_str(fecha, "%Y-%m-%d") {
+        return Ok(fecha.to_string());
+    }
+
+    DateTime::parse_from_rfc3339(fecha)
+        .map(|fecha| fecha.date_naive().to_string())
+        .map_err(|error| format!("Evento {evento_id} tiene una fecha inválida ({fecha}): {error}"))
 }
 
 /// Normaliza recursivamente un `serde_json::Value` ordenando las claves de todos los objetos
@@ -905,7 +915,10 @@ impl RepositorioEventosSqlite {
                         .as_str()
                         .ok_or_else(|| format!("MovimientoRegistrado {} sin monto", ev.id))?;
                     let monto_escalado = decimal_str_a_escalado(monto_str)?;
-                    let fecha = datos["fecha"].as_str().unwrap_or(&ev.registrado_en);
+                    let fecha = normalizar_fecha_evento(
+                        datos["fecha"].as_str().unwrap_or(&ev.registrado_en),
+                        &ev.id,
+                    )?;
                     let categoria_id = datos["categoria_id"]
                         .as_str()
                         .unwrap_or("00000000-0000-0000-0000-000000000001");
@@ -1017,7 +1030,10 @@ impl RepositorioEventosSqlite {
                     |fila| fila.get::<_, i64>(0),
                 )
                 .unwrap_or(1);
-            let fecha = datos["fecha"].as_str().unwrap_or(&ev.registrado_en);
+            let fecha = normalizar_fecha_evento(
+                datos["fecha"].as_str().unwrap_or(&ev.registrado_en),
+                &ev.id,
+            )?;
 
             tx.execute(
                 "INSERT INTO ajuste
@@ -1392,6 +1408,73 @@ mod pruebas {
             .unwrap();
         assert_eq!(valor, "887.96");
         assert_eq!(eliminada, 1);
+    }
+
+    #[test]
+    fn reconstruye_fecha_de_ajuste_legacy_desde_timestamp_rfc3339() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        migrar(&mut conn).unwrap();
+
+        crate::bd::insertar_evento_con_id(
+            &conn,
+            "ev-cuenta-fecha",
+            "CuentaCreada",
+            "2026-10-22T00:00:00Z",
+            "dispositivo",
+            &json!({
+                "id": "cuenta-fecha",
+                "nombre": "Cuenta de prueba",
+                "tipo": "Efectivo",
+                "moneda_codigo": "USD",
+                "saldo_inicial": "100.00",
+            }),
+        )
+        .unwrap();
+        crate::bd::insertar_evento_con_id(
+            &conn,
+            "ev-movimiento-fecha",
+            "MovimientoRegistrado",
+            "2026-10-22T01:00:00Z",
+            "dispositivo",
+            &json!({
+                "id": "movimiento-fecha",
+                "cuenta_id": "cuenta-fecha",
+                "tipo": "Ingreso",
+                "monto": "50.00",
+                "fecha": "2026-10-22",
+            }),
+        )
+        .unwrap();
+        crate::bd::insertar_evento_con_id(
+            &conn,
+            "ev-ajuste-fecha",
+            "MovimientoCorregido",
+            "2026-10-23T03:56:43.044241352+00:00",
+            "dispositivo",
+            &json!({
+                "id": "ajuste-fecha",
+                "movimiento_original_id": "movimiento-fecha",
+                "cuenta_id": "cuenta-fecha",
+                "tipo_original": "Ingreso",
+                "variacion_monto": "-20.00",
+            }),
+        )
+        .unwrap();
+
+        let repositorio = RepositorioEventosSqlite::new(conn);
+        repositorio
+            .reconstruir_proyecciones_desde_eventos()
+            .unwrap();
+
+        let conexion = repositorio.conexion.lock().unwrap();
+        let fecha: String = conexion
+            .query_row(
+                "SELECT fecha FROM ajuste WHERE id = 'ajuste-fecha'",
+                [],
+                |fila| fila.get(0),
+            )
+            .unwrap();
+        assert_eq!(fecha, "2026-10-23");
     }
 
     #[test]
