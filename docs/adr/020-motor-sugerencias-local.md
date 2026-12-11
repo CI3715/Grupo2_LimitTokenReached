@@ -27,7 +27,7 @@ Se implementa un **motor de sugerencias determinista que se ejecuta íntegrament
 
 **Características del motor:**
 - Es una librería pura dentro del crate `dominio` o `aplicacion`, sin dependencias de red.
-- Los empates se resuelven a favor de la categoría usada más recientemente.
+- Gana la categoría con más incidencias en el historial; los empates se resuelven a favor de la categoría usada más recientemente.
 - Nunca sugiere categorías archivadas.
 
 ## Alternativas consideradas
