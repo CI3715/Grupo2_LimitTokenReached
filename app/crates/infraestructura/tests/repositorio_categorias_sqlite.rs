@@ -513,6 +513,11 @@ fn reconstruye_eventos_de_ciclo_de_vida_de_categoria() {
     categorias.guardar_categoria(&hija_eliminada).unwrap();
     categorias
         .eliminar_categoria(&EliminarCategoriaRequest {
+            categoria_id: hija_eliminada.id.to_string(),
+        })
+        .unwrap();
+    categorias
+        .eliminar_categoria(&EliminarCategoriaRequest {
             categoria_id: eliminada.id.to_string(),
         })
         .unwrap();
