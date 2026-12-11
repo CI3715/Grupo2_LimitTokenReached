@@ -27,6 +27,7 @@ export function BackupWorkspace({ model }: { model: BackupWorkspaceModel }) {
         savedDestination={model.savedDestination}
         lastSyncLabel={model.lastSyncLabel}
         choosePath={model.choosePath}
+        selectSshKey={model.selectSshKey}
         onSync={model.sincronizar}
         onSyncNow={model.sincronizarAhora}
       />
