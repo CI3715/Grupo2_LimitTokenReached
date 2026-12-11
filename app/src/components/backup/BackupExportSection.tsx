@@ -81,7 +81,7 @@ export function BackupExportSection({
           <FormField<ExportBackupFormValues>
             name="ruta_destino"
             label="Ruta de destino"
-            help="Escribe una carpeta para guardar respaldo.ccbak, o indica directamente la ruta de un archivo .ccbak."
+            help="En escritorio puedes escribir la ruta o elegir una carpeta. En Android, toca Examinar para elegir dónde guardar el archivo."
             className="backup-export-path"
           >
             {(props) => (
@@ -192,7 +192,9 @@ export function BackupExportSection({
           {backup.exportResult && (
             <p className="backup-success" role="status">
               Copia creada con {backup.exportResult.cantidad_eventos} eventos
-              en {backup.exportResult.ruta_archivo}.
+              {backup.exportResult.ruta_archivo.startsWith("content://")
+                ? " en el destino seleccionado."
+                : ` en ${backup.exportResult.ruta_archivo}.`}
             </p>
           )}
           <Button
