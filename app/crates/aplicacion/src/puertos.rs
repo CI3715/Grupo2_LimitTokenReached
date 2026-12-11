@@ -48,6 +48,10 @@ pub struct LoteSincronizacionPlan {
 
 pub trait Reloj: Send + Sync {
     fn ahora(&self) -> DateTime<Utc>;
+
+    fn fecha_local(&self) -> NaiveDate {
+        self.ahora().date_naive()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

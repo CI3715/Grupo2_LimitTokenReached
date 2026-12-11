@@ -1,5 +1,5 @@
 use aplicacion::puertos::Reloj; // Importa el Trait definido en aplicacion
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, Local, NaiveDate, Utc};
 // Módulo para el repositorio en memoria (Pruebas QA)
 pub mod repositorio_memoria;
 //
@@ -8,6 +8,7 @@ pub mod almacen_archivos_fs;
 pub mod autenticacion_http;
 pub mod bd;
 pub mod criptografia_respaldo;
+mod fechas;
 pub mod repositorio_categorias_sqlite;
 pub mod repositorio_cola_gastos_sqlite;
 pub mod repositorio_cuentas_sqlite;
@@ -59,5 +60,9 @@ pub struct RelojSistema;
 impl Reloj for RelojSistema {
     fn ahora(&self) -> DateTime<Utc> {
         Utc::now()
+    }
+
+    fn fecha_local(&self) -> NaiveDate {
+        Local::now().date_naive()
     }
 }
