@@ -3,7 +3,6 @@
 import { useMemo, useState } from "react";
 import {
   buildCategoryTree,
-  findCategoryIdsWithChildren,
   findDuplicateCategoryIds,
 } from "@/features/categories/categoryTreeModel";
 import type { CategoriaDTO } from "@/types/movements";
@@ -14,12 +13,14 @@ export interface CategoryTreeOptions {
   onRename: (category: CategoriaDTO, newName: string) => Promise<boolean>;
   onArchive: (category: CategoriaDTO) => Promise<void>;
   onUnarchive: (category: CategoriaDTO) => Promise<void>;
+  onCheckUsage: (category: CategoriaDTO) => Promise<boolean | null>;
   onDelete: (category: CategoriaDTO) => Promise<void>;
 }
 
 interface PendingCategoryAction {
   category: CategoriaDTO;
   action: "archive" | "delete";
+  isUsed: boolean;
 }
 
 export function useCategoryTree({
@@ -28,6 +29,7 @@ export function useCategoryTree({
   onRename,
   onArchive,
   onUnarchive,
+  onCheckUsage,
   onDelete,
 }: CategoryTreeOptions) {
   const [showArchived, setShowArchived] = useState(false);
@@ -44,11 +46,6 @@ export function useCategoryTree({
     () => findDuplicateCategoryIds(categories),
     [categories],
   );
-  const categoryIdsWithChildren = useMemo(
-    () => findCategoryIdsWithChildren(categories),
-    [categories],
-  );
-
   function startRename(category: CategoriaDTO) {
     if (busy) return;
     setEditingId(category.id);
@@ -70,12 +67,18 @@ export function useCategoryTree({
 
   function requestArchive(category: CategoriaDTO) {
     if (busy) return;
-    setPendingAction({ category, action: "archive" });
+    setPendingAction({ category, action: "archive", isUsed: false });
   }
 
-  function requestDelete(category: CategoriaDTO) {
-    if (busy || categoryIdsWithChildren.has(category.id)) return;
-    setPendingAction({ category, action: "delete" });
+  async function requestDelete(category: CategoriaDTO) {
+    if (busy) return;
+    const isUsed = await onCheckUsage(category);
+    if (isUsed === null) return;
+    setPendingAction({
+      category,
+      action: isUsed ? "archive" : "delete",
+      isUsed,
+    });
   }
 
   async function confirmPendingAction() {
@@ -97,7 +100,6 @@ export function useCategoryTree({
     setShowArchived,
     visibleRoots,
     duplicateIds,
-    categoryIdsWithChildren,
     editingId,
     editingName,
     setEditingName,

@@ -497,6 +497,17 @@ impl RepositorioCategorias for RepositorioCategoriasSqlite {
         Ok(categoria)
     }
 
+    fn categoria_tiene_uso(
+        &self,
+        request: &contrato::categoria::EliminarCategoriaRequest,
+    ) -> Result<bool, String> {
+        let conexion = self.conexion.lock().map_err(|e| e.to_string())?;
+        let perfil_id = bd::exigir_perfil_activo(&conexion)?;
+        Self::obtener_dto(&conexion, &perfil_id, &request.categoria_id)?;
+        Self::exigir_categoria_propietaria(&conexion, &perfil_id, &request.categoria_id)?;
+        Self::tiene_uso_categoria(&conexion, &request.categoria_id)
+    }
+
     fn eliminar_categoria(
         &self,
         request: &contrato::categoria::EliminarCategoriaRequest,
@@ -509,29 +520,9 @@ impl RepositorioCategorias for RepositorioCategoriasSqlite {
         Self::obtener_dto(&transaccion, &perfil_id, &request.categoria_id)?;
         Self::exigir_categoria_propietaria(&transaccion, &perfil_id, &request.categoria_id)?;
 
-        let tiene_historial: bool = transaccion
-            .query_row(
-                "WITH RECURSIVE arbol(id) AS (
-                    SELECT ?1
-                    UNION ALL
-                    SELECT hija.id FROM categoria hija
-                    JOIN arbol padre ON hija.padre_id = padre.id
-                 )
-                 SELECT EXISTS (
-                    SELECT 1 FROM movimiento m JOIN arbol a ON a.id = m.categoria_id
-                 ) OR EXISTS (
-                    SELECT 1 FROM presupuesto_evento p JOIN arbol a ON a.id = p.categoria_id
-                 ) OR EXISTS (
-                    SELECT 1 FROM eventos e JOIN arbol a
-                    ON json_extract(e.datos, '$.categoria_id') = a.id
-                 )",
-                [&request.categoria_id],
-                |fila| fila.get(0),
-            )
-            .map_err(|e| format!("No se pudo validar el historial de la categoría: {e}"))?;
-        if tiene_historial {
+        if Self::tiene_uso_categoria(&transaccion, &request.categoria_id)? {
             return Err(
-                "No se puede eliminar porque la categoría o alguna subcategoría tiene historial. Se sugiere archivarla."
+                "No se puede eliminar porque es una categoría padre o fue utilizada en al menos un evento. Se puede archivar."
                     .to_string(),
             );
         }
@@ -582,6 +573,32 @@ impl RepositorioCategorias for RepositorioCategoriasSqlite {
 }
 
 impl RepositorioCategoriasSqlite {
+    fn tiene_uso_categoria(conexion: &Connection, id: &str) -> Result<bool, String> {
+        conexion
+            .query_row(
+                "WITH RECURSIVE arbol(id) AS (
+                    SELECT ?1
+                    UNION ALL
+                    SELECT hija.id FROM categoria hija
+                    JOIN arbol padre ON hija.padre_id = padre.id
+                 )
+                 SELECT EXISTS (
+                    SELECT 1 FROM categoria hija
+                    JOIN arbol padre ON hija.padre_id = padre.id
+                 ) OR EXISTS (
+                    SELECT 1 FROM movimiento m JOIN arbol a ON a.id = m.categoria_id
+                 ) OR EXISTS (
+                    SELECT 1 FROM presupuesto_evento p JOIN arbol a ON a.id = p.categoria_id
+                 ) OR EXISTS (
+                    SELECT 1 FROM eventos e JOIN arbol a
+                    ON json_extract(e.datos, '$.categoria_id') = a.id
+                 )",
+                [id],
+                |fila| fila.get(0),
+            )
+            .map_err(|e| format!("No se pudo validar el uso de la categoría: {e}"))
+    }
+
     fn exigir_categoria_propietaria(
         conexion: &Connection,
         perfil_id: &str,

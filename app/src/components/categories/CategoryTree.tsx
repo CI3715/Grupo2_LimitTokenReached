@@ -12,10 +12,13 @@ interface CategoryTreeProps {
   showArchived: boolean;
   visibleRoots: CategoryTreeNode[];
   duplicateIds: ReadonlySet<string>;
-  categoryIdsWithChildren: ReadonlySet<string>;
   editingId: string | null;
   editingName: string;
-  pendingAction: { category: CategoriaDTO; action: "archive" | "delete" } | null;
+  pendingAction: {
+    category: CategoriaDTO;
+    action: "archive" | "delete";
+    isUsed: boolean;
+  } | null;
   onShowArchivedChange: (showArchived: boolean) => void;
   onChangeName: (name: string) => void;
   onStartRename: (category: CategoriaDTO) => void;
@@ -33,7 +36,6 @@ export function CategoryTree({
   showArchived,
   visibleRoots,
   duplicateIds,
-  categoryIdsWithChildren,
   editingId,
   editingName,
   pendingAction,
@@ -55,8 +57,8 @@ export function CategoryTree({
           <div>
             <h2 id="category-list-title">Categorías existentes</h2>
             <p>
-              Archivar conserva la información histórica; eliminar requiere que
-              no haya historial asociado.
+              Archivar conserva la información histórica; eliminar solo está
+              disponible para categorías sin uso ni subcategorías.
             </p>
           </div>
           <label className="show-archived-toggle">
@@ -77,7 +79,6 @@ export function CategoryTree({
             editingId={editingId}
             editingName={editingName}
             duplicateIds={duplicateIds}
-            categoryIdsWithChildren={categoryIdsWithChildren}
             onChangeName={onChangeName}
             onStartRename={onStartRename}
             onCancelRename={onCancelRename}
@@ -97,6 +98,7 @@ export function CategoryTree({
         <CategoryActionDialog
           category={pendingAction.category}
           action={pendingAction.action}
+          isUsed={pendingAction.isUsed}
           busy={busy}
           onCancel={onCancelPendingAction}
           onConfirm={onConfirmPendingAction}

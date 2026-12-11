@@ -223,6 +223,10 @@ pub trait RepositorioCategorias: Send + Sync {
         &self,
         request: &contrato::categoria::DesarchivarCategoriaRequest,
     ) -> Result<contrato::categoria::CategoriaDTO, String>;
+    fn categoria_tiene_uso(
+        &self,
+        request: &contrato::categoria::EliminarCategoriaRequest,
+    ) -> Result<bool, String>;
     fn eliminar_categoria(
         &self,
         request: &contrato::categoria::EliminarCategoriaRequest,

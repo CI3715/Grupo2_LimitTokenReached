@@ -513,6 +513,11 @@ fn reconstruye_eventos_de_ciclo_de_vida_de_categoria() {
     categorias.guardar_categoria(&hija_eliminada).unwrap();
     categorias
         .eliminar_categoria(&EliminarCategoriaRequest {
+            categoria_id: hija_eliminada.id.to_string(),
+        })
+        .unwrap();
+    categorias
+        .eliminar_categoria(&EliminarCategoriaRequest {
             categoria_id: eliminada.id.to_string(),
         })
         .unwrap();
@@ -561,7 +566,7 @@ fn reconstruye_eventos_de_ciclo_de_vida_de_categoria() {
 }
 
 #[test]
-fn eliminar_bloquea_historial_en_subcategorias_y_elimina_arbol_sin_historial() {
+fn eliminar_bloquea_categorias_usadas_y_permite_categorias_sin_uso() {
     let repositorio = crear_repositorio();
     let padre = Categoria {
         id: Uuid::from_u128(5300),
@@ -597,7 +602,7 @@ fn eliminar_bloquea_historial_en_subcategorias_y_elimina_arbol_sin_historial() {
             categoria_id: padre.id.to_string(),
         })
         .unwrap_err();
-    assert!(error.contains("tiene historial"));
+    assert!(error.contains("fue utilizada"));
     assert_eq!(repositorio.listar_dtos().unwrap().len(), 13);
 
     let sin_historial = Categoria {
@@ -616,11 +621,16 @@ fn eliminar_bloquea_historial_en_subcategorias_y_elimina_arbol_sin_historial() {
     };
     repositorio.guardar_categoria(&sin_historial).unwrap();
     repositorio.guardar_categoria(&hija_sin_historial).unwrap();
-    repositorio
+    let request = EliminarCategoriaRequest {
+        categoria_id: sin_historial.id.to_string(),
+    };
+    assert!(repositorio.categoria_tiene_uso(&request).unwrap());
+    let error = repositorio
         .eliminar_categoria(&EliminarCategoriaRequest {
             categoria_id: sin_historial.id.to_string(),
         })
-        .unwrap();
+        .unwrap_err();
+    assert!(error.contains("categoría padre"));
 
     let conexion = repositorio.conexion.lock().unwrap();
     let cantidad: i64 = conexion
@@ -641,6 +651,21 @@ fn eliminar_bloquea_historial_en_subcategorias_y_elimina_arbol_sin_historial() {
             |fila| fila.get(0),
         )
         .unwrap();
-    assert_eq!(cantidad, 0);
-    assert_eq!(eventos_eliminacion, 1);
+    assert_eq!(cantidad, 2);
+    assert_eq!(eventos_eliminacion, 0);
+    drop(conexion);
+
+    let sin_uso = Categoria {
+        id: Uuid::from_u128(5304),
+        nombre: "Temporal".to_string(),
+        tipo: TipoCategoria::Gasto,
+        padre_id: None,
+        archivada: false,
+    };
+    repositorio.guardar_categoria(&sin_uso).unwrap();
+    let request = EliminarCategoriaRequest {
+        categoria_id: sin_uso.id.to_string(),
+    };
+    assert!(!repositorio.categoria_tiene_uso(&request).unwrap());
+    repositorio.eliminar_categoria(&request).unwrap();
 }

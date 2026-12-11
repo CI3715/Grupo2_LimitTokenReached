@@ -5,12 +5,14 @@ import { useEffect, useRef} from "react";
 export function CategoryActionDialog({
   category,
   action,
+  isUsed,
   busy,
   onCancel,
   onConfirm,
 }: CategoryActionDialogProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const isArchive = action === "archive";
+  const isUsageWarning = isArchive && isUsed;
 
   useEffect(() => {
     const node = dialog.current;
@@ -50,12 +52,18 @@ export function CategoryActionDialog({
       }}
     >
       <h2 id="category-action-title">
-        {isArchive ? "Archivar categoría" : "Eliminar categoría"}
+        {isUsageWarning
+          ? "Categoría utilizada"
+          : isArchive
+            ? "Archivar categoría"
+            : "Eliminar categoría"}
       </h2>
       <p id="category-action-description">
-        {isArchive
+        {isUsageWarning
+          ? `No se puede eliminar «${category.nombre}» porque es una categoría padre o fue utilizada en al menos un evento. Puedes archivarla para conservar su historial. ¿Deseas archivarla?`
+          : isArchive
           ? `¿Archivar «${category.nombre}»? Dejará de estar disponible para nuevos movimientos, pero conservará su historial.`
-          : `¿Eliminar físicamente «${category.nombre}»? Solo se permite si no tiene movimientos ni historial asociado.`}
+          : `¿Estás seguro de que deseas eliminar «${category.nombre}»?`}
       </p>
       <CategoriesFooter
         busy={busy}
