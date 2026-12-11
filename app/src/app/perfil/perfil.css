@@ -51,6 +51,13 @@
 .notification-action {
   width: 40px;
   padding: 8px;
+  transition:
+    background-color 180ms ease,
+    color 180ms ease,
+    transform 180ms cubic-bezier(0.2, 0.75, 0.25, 1);
+}
+.notification-action:active {
+  transform: scale(0.96);
 }
 .notification-action .notification-badge {
   position: absolute;
@@ -90,7 +97,7 @@
   top: calc(100% + 8px);
   right: 0;
   z-index: 30;
-  width: 260px;
+  width: min(260px, calc(100vw - 24px));
   padding: 16px;
   border: 1px solid #dce7e1;
   border-radius: 12px;
@@ -98,6 +105,7 @@
   color: #61736b;
   font-size: 13px;
   box-shadow: 0 12px 30px rgba(34, 65, 58, 0.16);
+  animation: profile-fade-up 180ms ease-out both;
 }
 .notification-list {
   display: grid;
@@ -134,9 +142,14 @@
   border: 1px solid #dce7e1;
   border-radius: 12px;
   background: #fff;
+  transition:
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    transform 180ms cubic-bezier(0.2, 0.75, 0.25, 1);
 }
 .friend-search-result {
-  width: 250px;
+  width: min(250px, 100%);
+  animation: profile-fade-up 180ms ease-out both;
 }
 .friend-search-result div,
 .friend-card div {
@@ -147,6 +160,11 @@
 .friend-card span {
   color: #71847a;
   font-size: 13px;
+}
+.friend-search-result > div,
+.friend-card > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .friends-list {
   display: grid;
@@ -179,25 +197,71 @@
 .profile-retry {
   margin-top: 16px;
 }
+@keyframes profile-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@media (hover: hover) {
+  .friend-card:hover {
+    border-color: #b7cec3;
+    box-shadow: 0 8px 20px rgb(34 65 58 / 9%);
+    transform: translateY(-2px);
+  }
+  .notification-action:hover {
+    transform: translateY(-1px);
+  }
+}
 @media (max-width: 700px) {
   .accounts-header > .account-primary {
     margin-left: 52px;
   }
-  .profile-floating-actions,
-  .friend-search-area {
-    align-items: stretch;
-  }
   .profile-floating-actions {
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 40px;
+    align-items: start;
+    gap: 8px;
   }
   .friend-search-area {
     flex-direction: column;
-  }
-  .friend-search-result {
+    grid-column: 1;
     min-width: 0;
   }
+  .friend-search-bar {
+    width: 100%;
+    min-width: 0;
+  }
+  .friend-search-bar input {
+    min-width: 0;
+    max-width: none;
+  }
+  .friend-search-bar .account-primary {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+  .friend-search-result {
+    width: 100%;
+    max-width: 250px;
+  }
   .notifications-wrapper {
-    align-self: flex-end;
+    position: relative;
+    top: auto;
+    right: auto;
+    grid-column: 2;
+    justify-self: end;
+    align-self: start;
+  }
+  .friends-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .friend-card {
+    min-width: 0;
+    flex-wrap: wrap;
   }
 }
 
