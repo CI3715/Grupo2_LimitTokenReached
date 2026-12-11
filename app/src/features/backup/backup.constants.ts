@@ -4,8 +4,14 @@ export const BACKUP_MESSAGES = {
   destinationReadLog: "No se pudo leer el destino de sincronización guardado.",
   destinationSaveError: "No se pudo guardar el destino en este dispositivo.",
   destinationSaveLog: "No se pudo guardar el destino de sincronización.",
+  destinationPickerError: "No se pudo abrir el selector de destino.",
+  destinationPickerLog: "No se pudo abrir el selector del destino de respaldo.",
+  androidExportLocationRequired:
+    "En Android, toca Examinar para elegir dónde guardar el archivo.",
+  androidImportFileRequired:
+    "En Android, toca Examinar para seleccionar el archivo y autorizar su lectura.",
   filePickerUnavailable:
-    "El selector de archivos con ruta completa solo está disponible en la aplicación de escritorio. También puedes escribir la ruta manualmente.",
+    "El selector de archivos solo está disponible en la aplicación instalada. En escritorio también puedes escribir la ruta manualmente.",
   filePickerError: "No se pudo abrir el selector de archivos.",
   filePickerLog: "No se pudo abrir el selector de archivos de respaldo.",
   sshKeyPickerError: "No se pudo abrir el selector de llaves SSH.",

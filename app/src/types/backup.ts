@@ -87,7 +87,7 @@ export type BackupWorkspaceModel = {
     file: File | undefined,
     setValue: (path: string) => void,
   ) => void;
-  selectExportDirectory: () => Promise<string | null>;
+  selectExportDestination: () => Promise<string | null>;
   selectImportFile: () => Promise<string | null>;
   selectSshKey: () => Promise<string | null>;
   exportar: (values: ExportBackupFormValues) => Promise<boolean>;

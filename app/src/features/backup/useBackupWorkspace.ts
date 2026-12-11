@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
-import { open } from "@tauri-apps/plugin-dialog";
+import { open, save } from "@tauri-apps/plugin-dialog";
 import { useBackup } from "@/features/backup/useBackup";
 import { BACKUP_MESSAGES } from "@/features/backup/backup.constants";
 import {
@@ -21,11 +21,21 @@ import type {
 
 function exportDestinationPath(destination: string) {
   const path = destination.trim();
-  if (/\.ccbak$/i.test(path)) return path;
+  if (!path || /^content:\/\//i.test(path) || /\.ccbak$/i.test(path)) {
+    return path;
+  }
 
   const directory = path.replace(/[\\/]+$/, "");
   const separator = path.includes("\\") ? "\\" : "/";
   return `${directory}${separator}respaldo.ccbak`;
+}
+
+function isAndroidTauri() {
+  return (
+    isTauri() &&
+    typeof navigator !== "undefined" &&
+    /Android/i.test(navigator.userAgent)
+  );
 }
 
 function filePath(file: File | undefined) {
@@ -122,7 +132,7 @@ export function useBackupWorkspace(
     }
   }, []);
 
-  const selectExportDirectory = useCallback(async () => {
+  const selectExportDestination = useCallback(async () => {
     setExportPickerNotice("");
     if (!isTauri()) {
       setExportPickerNotice(BACKUP_MESSAGES.folderPickerUnavailable);
@@ -130,14 +140,31 @@ export function useBackupWorkspace(
     }
 
     try {
+      if (isAndroidTauri()) {
+        const selected = await save({
+          defaultPath: "respaldo.ccbak",
+          filters: [
+            {
+              name: "Copia de seguridad",
+              extensions: ["ccbak"],
+            },
+          ],
+        });
+        return typeof selected === "string" ? selected : null;
+      }
+
       const selected = await open({
         multiple: false,
         directory: true,
       });
       return typeof selected === "string" ? selected : null;
     } catch (error: unknown) {
-      console.error(BACKUP_MESSAGES.folderPickerLog, error);
-      setExportPickerNotice(BACKUP_MESSAGES.folderPickerError);
+      console.error(BACKUP_MESSAGES.destinationPickerLog, error);
+      setExportPickerNotice(
+        isAndroidTauri()
+          ? BACKUP_MESSAGES.destinationPickerError
+          : BACKUP_MESSAGES.folderPickerError,
+      );
       return null;
     }
   }, []);
@@ -164,17 +191,34 @@ export function useBackupWorkspace(
   }, []);
 
   const exportar = useCallback(
-    (values: ExportBackupFormValues) =>
-      exportBackupAction({
-        ruta_destino: exportDestinationPath(values.ruta_destino),
+    async (values: ExportBackupFormValues) => {
+      const rutaDestino = exportDestinationPath(values.ruta_destino);
+      if (isAndroidTauri() && !/^content:\/\//i.test(rutaDestino)) {
+        setExportPickerNotice(BACKUP_MESSAGES.androidExportLocationRequired);
+        return false;
+      }
+      setExportPickerNotice("");
+      return exportBackupAction({
+        ruta_destino: rutaDestino,
         cifrar: values.cifrar,
         frase_de_paso: values.cifrar ? values.frase_de_paso : null,
-      }),
+      });
+    },
     [exportBackupAction],
   );
 
   const importar = useCallback(
-    (values: ImportBackupFormValues) => importBackupAction(values),
+    (values: ImportBackupFormValues) => {
+      if (
+        isAndroidTauri() &&
+        !/^content:\/\//i.test(values.ruta_archivo.trim())
+      ) {
+        setPickerNotice(BACKUP_MESSAGES.androidImportFileRequired);
+        return Promise.resolve(false);
+      }
+      setPickerNotice("");
+      return importBackupAction(values);
+    },
     [importBackupAction],
   );
 
@@ -235,7 +279,7 @@ export function useBackupWorkspace(
       ? formattedDate(syncResult.fecha_ultima_sync)
       : "sin registros en esta sesión",
     choosePath,
-    selectExportDirectory,
+    selectExportDestination,
     selectImportFile,
     selectSshKey,
     exportar,
