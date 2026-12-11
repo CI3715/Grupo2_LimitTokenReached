@@ -68,13 +68,3 @@ export function findDuplicateCategoryIds(
 
   return duplicates;
 }
-
-export function findCategoryIdsWithChildren(
-  categories: CategoriaDTO[],
-): ReadonlySet<string> {
-  return new Set(
-    categories.flatMap((category) =>
-      category.padre_id ? [category.padre_id] : [],
-    ),
-  );
-}

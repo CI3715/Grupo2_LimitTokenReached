@@ -15,7 +15,6 @@ interface CategoryTreeItemProps {
   editingId: string | null;
   editingName: string;
   duplicateIds: ReadonlySet<string>;
-  categoryIdsWithChildren: ReadonlySet<string>;
   onChangeName: (name: string) => void;
   onStartRename: (category: CategoriaDTO) => void;
   onCancelRename: () => void;
@@ -32,7 +31,6 @@ export function CategoryTreeItem({
   editingId,
   editingName,
   duplicateIds,
-  categoryIdsWithChildren,
   onChangeName,
   onStartRename,
   onCancelRename,
@@ -43,7 +41,6 @@ export function CategoryTreeItem({
 }: CategoryTreeItemProps) {
   const { category, children } = node;
   const isEditing = editingId === category.id;
-  const hasChildren = categoryIdsWithChildren.has(category.id);
 
   return (
     <article
@@ -137,13 +134,8 @@ export function CategoryTreeItem({
             <Button
               type="button"
               className="account-secondary category-delete"
-              disabled={busy || hasChildren}
+              disabled={busy}
               onClick={() => onDelete(category)}
-              title={
-                hasChildren
-                  ? "Elimina primero sus subcategorías."
-                  : "Eliminar físicamente"
-              }
             >
               Eliminar
             </Button>
@@ -161,7 +153,6 @@ export function CategoryTreeItem({
               editingId={editingId}
               editingName={editingName}
               duplicateIds={duplicateIds}
-              categoryIdsWithChildren={categoryIdsWithChildren}
               onChangeName={onChangeName}
               onStartRename={onStartRename}
               onCancelRename={onCancelRename}

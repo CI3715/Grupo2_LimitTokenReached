@@ -16,6 +16,7 @@ export default function CategoriesScreen() {
     onRename: management.rename,
     onArchive: management.archive,
     onUnarchive: management.unarchive,
+    onCheckUsage: management.checkUsage,
     onDelete: management.remove,
   });
 
@@ -82,7 +83,6 @@ export default function CategoriesScreen() {
             busy={management.busy}
             showArchived={tree.showArchived}
             duplicateIds={tree.duplicateIds}
-            categoryIdsWithChildren={tree.categoryIdsWithChildren}
             editingId={tree.editingId}
             editingName={tree.editingName}
             pendingAction={tree.pendingAction}

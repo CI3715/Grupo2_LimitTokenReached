@@ -25,6 +25,12 @@ export function unarchiveCategory(
   return invoke<CategoriaDTO>("desarchivar_categoria", { datos: request });
 }
 
+export function categoryHasUsage(
+  request: EliminarCategoriaRequest,
+): Promise<boolean> {
+  return invoke<boolean>("categoria_tiene_uso", { datos: request });
+}
+
 export function deleteCategory(
   request: EliminarCategoriaRequest,
 ): Promise<void> {
