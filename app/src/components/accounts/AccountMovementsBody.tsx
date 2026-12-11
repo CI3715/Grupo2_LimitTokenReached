@@ -13,18 +13,21 @@ interface AccountMovementsBodyProps {
 
 function AccountMovementsBody({movements, currency, movementsError, onCorrectMovement}: AccountMovementsBodyProps) {
 
-    //constantes usadas por el componente 
     const correctionByOriginal = new Map<string, MovimientoDTO[]>();
-
-
-    //estados usados por el componente
+    for (const movement of movements) {
+      if (!movement.es_correccion || !movement.movimiento_original_id) continue;
+      const corrections = correctionByOriginal.get(movement.movimiento_original_id) ?? [];
+      corrections.push(movement);
+      correctionByOriginal.set(movement.movimiento_original_id, corrections);
+    }
+    const movementCount = movements.filter((movement) => !movement.es_correccion).length;
 
     return (
         <section className="movements-list" aria-labelledby="movements-title">
                 <div className="section-heading">
                   <div>
                     <h2 id="movements-title">Movimientos</h2>
-                    <p>{movements.length} {movements.length === 1 ? "movimiento" : "movimientos"}</p>
+                    <p>{movementCount} {movementCount === 1 ? "movimiento" : "movimientos"}</p>
                   </div>
                 </div>
                 {movementsError && <p className="account-error" role="alert">{movementsError}</p>}

@@ -55,14 +55,6 @@ export function AccountDetail({
 
   const initial =
     initialBalance === null ? null : minorUnits(initialBalance);
-  const correctionByOriginal = new Map<string, MovimientoDTO[]>();
-  
-  for (const movement of movements) {
-    if (!movement.es_correccion || !movement.movimiento_original_id) continue;
-    const corrections = correctionByOriginal.get(movement.movimiento_original_id) ?? [];
-    corrections.push(movement);
-    correctionByOriginal.set(movement.movimiento_original_id, corrections);
-  }
 
   return (
     <DashboardShell
