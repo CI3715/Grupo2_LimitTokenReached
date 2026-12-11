@@ -40,7 +40,9 @@ pub use repositorio_eventos_sqlite::RepositorioEventosSqlite;
 pub use repositorio_monedas_sqlite::RepositorioMonedasSqlite;
 pub use repositorio_movimientos_sqlite::RepositorioMovimientosSqlite;
 pub use repositorio_patrimonio_sqlite::RepositorioPatrimonioSqlite;
-pub use repositorio_perfiles_sqlite::RepositorioPerfilesSqlite;
+pub use repositorio_perfiles_sqlite::{
+    DestinoRespaldoGuardado, RepositorioPerfilesSqlite,
+};
 pub use repositorio_preferencias_sqlite::RepositorioPreferenciasSqlite;
 pub use repositorio_presupuestos_sqlite::RepositorioPresupuestosSqlite;
 pub use repositorio_sincronizacion_sqlite::RepositorioSincronizacionSqlite;

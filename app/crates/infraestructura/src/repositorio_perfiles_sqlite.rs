@@ -154,6 +154,15 @@ fn eventos_legado(conexion: &Connection) -> Result<Vec<EventoLegado>, String> {
     Ok(eventos)
 }
 
+/// Destino de respaldo configurado por un perfil local.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DestinoRespaldoGuardado {
+    pub tipo: String,
+    pub ruta_o_url: String,
+    pub ruta_llave_ssh: Option<String>,
+    pub tiene_frase_llave: bool,
+}
+
 pub struct RepositorioPerfilesSqlite {
     conexion: Mutex<Connection>,
     reloj: Box<dyn Reloj>,
@@ -215,6 +224,72 @@ impl RepositorioPerfilesSqlite {
     pub fn obtener_perfil_activo(&self) -> Result<Option<String>, String> {
         let conexion = self.conexion.lock().map_err(|e| e.to_string())?;
         bd::obtener_perfil_activo(&conexion).map_err(|e| e.to_string())
+    }
+
+    /// Devuelve el destino de respaldo del perfil activo. El perfil default
+    /// también puede tener uno propio y nunca se comparte con otros perfiles.
+    pub fn obtener_destino_respaldo(&self) -> Result<Option<DestinoRespaldoGuardado>, String> {
+        let conexion = self.conexion.lock().map_err(|e| e.to_string())?;
+        let perfil_id = bd::obtener_perfil_activo(&conexion)
+            .map_err(|e| e.to_string())?
+            .unwrap_or_else(|| PERFIL_LEGADO_ID.to_string());
+
+        conexion
+            .query_row(
+                "SELECT tipo, ruta_o_url, ruta_llave_ssh, tiene_frase_llave
+                 FROM destino_respaldo_perfil
+                 WHERE perfil_id = ?1",
+                [&perfil_id],
+                |fila| {
+                    Ok(DestinoRespaldoGuardado {
+                        tipo: fila.get(0)?,
+                        ruta_o_url: fila.get(1)?,
+                        ruta_llave_ssh: fila.get(2)?,
+                        tiene_frase_llave: fila.get::<_, i64>(3)? != 0,
+                    })
+                },
+            )
+            .optional()
+            .map_err(|e| e.to_string())
+    }
+
+    /// Guarda el destino de respaldo del perfil activo. La frase de la llave
+    /// SSH no se guarda en esta tabla: solo se registra si existe.
+    pub fn guardar_destino_respaldo(
+        &self,
+        tipo: &str,
+        ruta_o_url: &str,
+        ruta_llave_ssh: Option<&str>,
+        tiene_frase_llave: bool,
+    ) -> Result<(), String> {
+        let conexion = self.conexion.lock().map_err(|e| e.to_string())?;
+        let perfil_id = bd::obtener_perfil_activo(&conexion)
+            .map_err(|e| e.to_string())?
+            .unwrap_or_else(|| PERFIL_LEGADO_ID.to_string());
+
+        conexion
+            .execute(
+                "INSERT INTO destino_respaldo_perfil
+                 (perfil_id, tipo, ruta_o_url, ruta_llave_ssh, tiene_frase_llave,
+                  actualizado_en)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+                 ON CONFLICT(perfil_id) DO UPDATE SET
+                     tipo = excluded.tipo,
+                     ruta_o_url = excluded.ruta_o_url,
+                     ruta_llave_ssh = excluded.ruta_llave_ssh,
+                     tiene_frase_llave = excluded.tiene_frase_llave,
+                     actualizado_en = excluded.actualizado_en",
+                params![
+                    perfil_id,
+                    tipo,
+                    ruta_o_url,
+                    ruta_llave_ssh,
+                    i64::from(tiene_frase_llave),
+                    self.reloj.ahora().to_rfc3339(),
+                ],
+            )
+            .map(|_| ())
+            .map_err(|e| e.to_string())
     }
 
     fn guardar_perfil(
