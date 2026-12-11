@@ -67,7 +67,7 @@ impl RepositorioCuentas for RepositorioCuentasSqlite {
         let saldo_escalado = decimal_a_escalado(saldo_decimal)?;
 
         let id_generado = Uuid::new_v4().to_string();
-        let creada_en = self.reloj.ahora().date_naive().to_string();
+        let creada_en = self.reloj.fecha_local().to_string();
 
         // 2. Insertar evento inmutable CuentaCreada
         let datos_evento = json!({

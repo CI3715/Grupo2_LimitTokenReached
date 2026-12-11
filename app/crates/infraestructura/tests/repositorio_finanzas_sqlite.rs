@@ -1,11 +1,15 @@
-use aplicacion::puertos::{RepositorioMonedas, RepositorioPatrimonio, RepositorioTasas};
-use chrono::NaiveDate;
+use aplicacion::puertos::{
+    RepositorioMonedas, RepositorioMovimientos, RepositorioPatrimonio, RepositorioTasas,
+};
+use chrono::{DateTime, Local, NaiveDate};
 use contrato::moneda::CrearMonedaRequest;
 use contrato::tasa::RegistrarTasaRequest;
 use infraestructura::{
-    RepositorioMonedasSqlite, RepositorioPatrimonioSqlite, RepositorioTasasSqlite, bd,
+    RepositorioMonedasSqlite, RepositorioMovimientosSqlite, RepositorioPatrimonioSqlite,
+    RepositorioTasasSqlite, bd,
 };
 use rusqlite::Connection;
+use uuid::Uuid;
 
 fn conexion_migrada() -> Connection {
     let mut conn = Connection::open_in_memory().unwrap();
@@ -47,7 +51,8 @@ fn consulta_saldo_historico_aplica_movimientos_y_ajustes_por_fecha() {
          VALUES
             ('mov-ingreso', 'cuenta-1', 'Ingreso', 5000000000, '2026-01-05',
              '00000000-0000-0000-0000-000000000008'),
-            ('mov-gasto', 'cuenta-1', 'Gasto', 2000000000, '2026-01-07',
+            ('mov-gasto', 'cuenta-1', 'Gasto', 2000000000,
+             '2026-01-07T03:56:43.044241352+00:00',
              '00000000-0000-0000-0000-000000000001')",
         [],
     )
@@ -55,7 +60,8 @@ fn consulta_saldo_historico_aplica_movimientos_y_ajustes_por_fecha() {
     conn.execute(
         "INSERT INTO ajuste
              (id, movimiento_original_id, cuenta_id, tipo_original, variacion_monto, fecha)
-         VALUES ('ajuste-1', 'mov-gasto', 'cuenta-1', 'Gasto', -500000000, '2026-01-10')",
+         VALUES ('ajuste-1', 'mov-gasto', 'cuenta-1', 'Gasto', -500000000,
+                 '2026-01-10T03:56:43.044241352+00:00')",
         [],
     )
     .unwrap();
@@ -77,6 +83,64 @@ fn consulta_saldo_historico_aplica_movimientos_y_ajustes_por_fecha() {
         .obtener_saldos_a_fecha(NaiveDate::from_ymd_opt(2026, 1, 10).unwrap())
         .unwrap();
     assert_eq!(saldos[0].saldo, "135");
+}
+
+#[test]
+fn consulta_patrimonio_incluye_cuenta_creada_en_el_dia_local() {
+    let conn = conexion_migrada();
+    let account_id = "00000000-0000-0000-0000-000000000010";
+    let timestamp = "2026-12-11T01:00:00.000000000+00:00";
+    let fecha_local = DateTime::parse_from_rfc3339(timestamp)
+        .unwrap()
+        .with_timezone(&Local)
+        .date_naive();
+    conn.execute(
+        "INSERT INTO cuenta (id, nombre, tipo, moneda_codigo, saldo, creada_en)
+         VALUES (?1, 'Cuenta reciente', 'Banco', 'USD', 12300000000, '2026-12-11')",
+        [account_id],
+    )
+    .unwrap();
+    conn.execute(
+        "INSERT INTO eventos (id, tipo, registrado_en, dispositivo, datos)
+         VALUES ('evento-cuenta-reciente', 'CuentaCreada', ?1, 'prueba',
+                 ?2)",
+        rusqlite::params![timestamp, serde_json::json!({"id": account_id}).to_string()],
+    )
+    .unwrap();
+
+    let repo = RepositorioPatrimonioSqlite::new(conn);
+    let saldos = repo.obtener_saldos_a_fecha(fecha_local).unwrap();
+
+    assert_eq!(saldos.len(), 1);
+    assert_eq!(saldos[0].saldo, "123");
+}
+
+#[test]
+fn historial_de_movimientos_normaliza_fechas_rfc3339_heredadas() {
+    let conn = conexion_migrada();
+    let account_id = "00000000-0000-0000-0000-000000000011";
+    conn.execute(
+        "INSERT INTO cuenta (id, nombre, tipo, moneda_codigo, saldo, creada_en)
+         VALUES (?1, 'Ahorros', 'Banco', 'USD', 5000000000, '2026-01-01')",
+        [account_id],
+    )
+    .unwrap();
+    conn.execute(
+        "INSERT INTO movimiento (id, cuenta_id, tipo, monto, fecha, categoria_id)
+         VALUES ('mov-rfc3339', ?1, 'Ingreso', 1000000000,
+                 '2026-01-05T03:56:43.044241352+00:00',
+                 '00000000-0000-0000-0000-000000000008')",
+        [account_id],
+    )
+    .unwrap();
+
+    let repo = RepositorioMovimientosSqlite::new(conn);
+    let historial = repo
+        .obtener_historial_de_cuenta(&Uuid::parse_str(account_id).unwrap())
+        .unwrap();
+
+    assert_eq!(historial.len(), 1);
+    assert_eq!(historial[0].fecha, "2026-01-05");
 }
 
 #[test]
