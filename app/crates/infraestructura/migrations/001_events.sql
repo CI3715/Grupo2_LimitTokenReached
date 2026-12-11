@@ -11,7 +11,7 @@ create table if not exists eventos (
 );
 
 
---Estos trigger evita que se actualicen eventos, ya que son inmutables (INV-03)
+--Estos trigger evita que se actualicen eventos, ya que son inmutables (INV-04)
 create trigger if not exists events_without_update
 before update on eventos 
 begin 
