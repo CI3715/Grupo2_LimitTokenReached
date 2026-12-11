@@ -9,7 +9,7 @@ Acá están los casos que se usan para probar la sugerencia automática de categ
 4. Buscar en el diccionario de fábrica.
 5. Si nada coincide, el campo queda vacío. No se adivina "Otros gastos".
 
-Los empates los gana la categoría usada más recientemente. Nunca se sugiere una categoría archivada y la sugerencia nunca se aplica sin confirmación.
+Gana la categoría con más incidencias registradas en el historial. Solo si hay empate en la cantidad de incidencias gana la categoría usada más recientemente. Nunca se sugiere una categoría archivada y la sugerencia nunca se aplica sin confirmación.
 
 ## Caso 1: Normalización
 1. Escribir `  MERCADO  `.
@@ -28,8 +28,10 @@ Historial: `mercado del sabado` en **Alimentación › Mercado**.
 2. Historial: `pizza` guardada en **Entretenimiento** (el usuario la corrigió). Escribir `pizza`.
    - *Resultado*: **Entretenimiento**, no Restaurantes. Gana el historial sobre el diccionario.
 3. Historial: `mercado` en **Mercado** (01/11) y en **Restaurantes** (20/11). Escribir `mercado`.
-   - *Resultado*: **Restaurantes**, por ser la más reciente.
-4. Los mismos movimientos del punto 3, guardados en orden contrario.
+   - *Resultado*: **Restaurantes**, porque hay un empate de incidencias y es la más reciente.
+4. Historial: `mercado` en **Restaurantes** (20/11) y dos veces en **Mercado** (01/11 y 05/11). Escribir `mercado`.
+   - *Resultado*: **Mercado**, porque tiene más incidencias aunque Restaurantes sea más reciente.
+5. Los mismos movimientos del punto 3, guardados en orden contrario.
    - *Validación*: el resultado es el mismo.
 
 ## Caso 3: Palabras en común
@@ -43,7 +45,9 @@ Historial: `compra de cafe en panaderia` en **Alimentación › Mercado**.
 4. Historial: `tv nueva` en **Entretenimiento**. Escribir `tv usada`.
    - *Resultado*: sin sugerencia, porque `tv` tiene menos de 3 letras.
 5. Historial: `cafe negro` en **Mercado** (01/11) y `cafe frio` en **Restaurantes** (20/11). Escribir `cafe fuerte`.
-   - *Resultado*: **Restaurantes** (empate, gana la más reciente).
+   - *Resultado*: **Restaurantes** (empate de incidencias, gana la más reciente).
+6. Historial: `cafe frio` en **Restaurantes** (20/11), `cafe negro` (01/11) y `cafe con leche` (05/11) en **Mercado**. Escribir `cafe fuerte`.
+   - *Resultado*: **Mercado**, porque tiene más incidencias.
 
 ## Caso 4: Diccionario de fábrica
 Sin historial. Escribir cada palabra:

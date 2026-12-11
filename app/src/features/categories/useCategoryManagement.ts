@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   archiveCategory,
+  categoryHasUsage,
   deleteCategory,
   renameCategory,
   unarchiveCategory,
@@ -164,6 +165,24 @@ export function useCategoryManagement(
     }
   }
 
+  async function checkUsage(category: CategoriaDTO): Promise<boolean | null> {
+    if (busy) return null;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      return await categoryHasUsage({ categoria_id: category.id });
+    } catch (caught: unknown) {
+      console.error("No se pudo verificar el uso de la categoría.", caught);
+      setError(
+        `No se pudo verificar si «${category.nombre}» puede eliminarse: ${errorText(caught)}`,
+      );
+      return null;
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return {
     categories,
     loading,
@@ -177,5 +196,6 @@ export function useCategoryManagement(
     archive,
     unarchive,
     remove,
+    checkUsage,
   };
 }

@@ -1,7 +1,5 @@
-mod almacen_archivos;
 pub mod comandos;
 
-use almacen_archivos::AlmacenArchivosTauri;
 use aplicacion::puertos::{
     AlmacenArchivos, CifradorRespaldo, ClienteSocial, Reloj, RepositorioCategorias,
     RepositorioColaGastos, RepositorioCuentas, RepositorioEventos, RepositorioMonedas,
@@ -9,11 +7,12 @@ use aplicacion::puertos::{
     RepositorioPresupuestos, RepositorioSincronizacion, RepositorioTasas, SerializadorLibro,
 };
 use infraestructura::{
-    CifradorRespaldoAesGcm, ClienteSocialHttp, RelojSistema, RepositorioCategoriasSqlite,
-    RepositorioColaGastosSqlite, RepositorioCuentasSqlite, RepositorioEventosSqlite,
-    RepositorioMonedasSqlite, RepositorioMovimientosSqlite, RepositorioPatrimonioSqlite,
-    RepositorioPerfilesSqlite, RepositorioPreferenciasSqlite, RepositorioPresupuestosSqlite,
-    RepositorioSincronizacionSqlite, RepositorioTasasSqlite, SerializadorLibroPlano, bd,
+    AlmacenArchivosFs, CifradorRespaldoAesGcm, ClienteSocialHttp, RelojSistema,
+    RepositorioCategoriasSqlite, RepositorioColaGastosSqlite, RepositorioCuentasSqlite,
+    RepositorioEventosSqlite, RepositorioMonedasSqlite, RepositorioMovimientosSqlite,
+    RepositorioPatrimonioSqlite, RepositorioPerfilesSqlite, RepositorioPreferenciasSqlite,
+    RepositorioPresupuestosSqlite, RepositorioSincronizacionSqlite, RepositorioTasasSqlite,
+    SerializadorLibroPlano, bd,
 };
 use tauri::Manager;
 
@@ -154,8 +153,7 @@ pub fn run() {
             let state_cifrador: Box<dyn CifradorRespaldo> = Box::new(CifradorRespaldoAesGcm::new());
             app.manage(state_cifrador);
 
-            let state_almacen: Box<dyn AlmacenArchivos> =
-                Box::new(AlmacenArchivosTauri::new(app.handle().clone()));
+            let state_almacen: Box<dyn AlmacenArchivos> = Box::new(AlmacenArchivosFs::new());
             app.manage(state_almacen);
 
             let url_servidor = option_env!("SERVER_HOST_IP").unwrap_or("http://localhost:8000");
@@ -169,7 +167,6 @@ pub fn run() {
             Ok(())
         })
         .plugin(tauri_plugin_log::Builder::new().build())
-        .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             finalizar_inicio,
@@ -230,6 +227,7 @@ pub fn run() {
             comandos::categorias::renombrar_categoria,
             comandos::categorias::archivar_categoria,
             comandos::categorias::desarchivar_categoria,
+            comandos::categorias::categoria_tiene_uso,
             comandos::categorias::eliminar_categoria,
             comandos::presupuestos::definir_presupuesto,
             comandos::presupuestos::eliminar_presupuesto,

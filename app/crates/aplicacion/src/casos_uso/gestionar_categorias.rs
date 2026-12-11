@@ -48,6 +48,18 @@ pub fn desarchivar(
         })
 }
 
+pub fn categoria_tiene_uso(
+    request: EliminarCategoriaRequest,
+    repositorio: &dyn RepositorioCategorias,
+) -> Result<bool, ErrorValidacionDTO> {
+    repositorio
+        .categoria_tiene_uso(&request)
+        .map_err(|mensaje| ErrorValidacionDTO {
+            campo: "categoria_id".to_string(),
+            mensaje,
+        })
+}
+
 pub fn eliminar(
     request: EliminarCategoriaRequest,
     repositorio: &dyn RepositorioCategorias,

@@ -53,6 +53,17 @@ pub async fn desarchivar_categoria(
 }
 
 #[tauri::command]
+pub async fn categoria_tiene_uso(
+    datos: EliminarCategoriaRequest,
+    repositorio: State<'_, Box<dyn RepositorioCategorias>>,
+) -> Result<bool, ErrorValidacionDTO> {
+    aplicacion::casos_uso::gestionar_categorias::categoria_tiene_uso(
+        datos,
+        repositorio.inner().as_ref(),
+    )
+}
+
+#[tauri::command]
 pub async fn eliminar_categoria(
     datos: EliminarCategoriaRequest,
     repositorio: State<'_, Box<dyn RepositorioCategorias>>,
