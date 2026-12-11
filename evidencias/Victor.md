@@ -2,7 +2,7 @@
 
 **Estudiante:** Víctor Farías (GitHub: `VimFarias`)
 
-**Carnet:** [COMPLETAR CARNET]
+**Carnet:** 23-10595
 
 **Identidades en Git:** `Victor Farias <140566364+VimFarias@users.noreply.github.com>` · 
                         `VimFarias <140566364+VimFarias@users.noreply.github.com>`
