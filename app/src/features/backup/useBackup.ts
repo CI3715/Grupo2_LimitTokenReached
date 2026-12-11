@@ -53,10 +53,17 @@ export function backupErrorMessage(error: unknown) {
     return "No se pudo escribir en esa ubicación. Comprueba que sea una carpeta y que tengas permiso para guardar allí.";
   }
   if (
+    normalized.includes("llave ssh") ||
     normalized.includes("credenciales") ||
     normalized.includes("credencialesgitinvalidas")
   ) {
-    return "Git rechazó las credenciales guardadas. Actualízalas en el gestor de credenciales de Git de este dispositivo y vuelve a sincronizar.";
+    return "Git no pudo autenticar con la llave SSH de este perfil. Revisa la llave y su frase de paso y vuelve a sincronizar.";
+  }
+  if (
+    normalized.includes("configura un repositorio git") ||
+    normalized.includes("destinonoconfigurado")
+  ) {
+    return "Configura un repositorio Git para este perfil antes de sincronizar.";
   }
   if (
     normalized.includes("versión de formato no soportada") ||
@@ -139,11 +146,11 @@ export function useBackup() {
       try {
         const result = await syncBackupDestination(destino, frase);
         setSyncResult(result);
-        return true;
+        return result;
       } catch (error: unknown) {
         console.error("No se pudo sincronizar el destino de respaldo.", error);
         setSyncError(backupErrorMessage(error));
-        return false;
+        return null;
       } finally {
         setSyncing(false);
       }

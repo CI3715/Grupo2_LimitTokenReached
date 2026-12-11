@@ -238,6 +238,8 @@ pub fn run() {
             comandos::respaldo::exportar_libro,
             comandos::respaldo::importar_libro,
             comandos::respaldo::sincronizar_carpeta_libro,
+            comandos::respaldo::obtener_destino_respaldo,
+            comandos::respaldo::guardar_destino_respaldo,
             comandos::respaldo::sincronizar_git_libro,
         ])
         .run(tauri::generate_context!())

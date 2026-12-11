@@ -1,8 +1,11 @@
 //! Adaptador de `TransporteSincronizacion` basado en el CLI de Git.
 //!
 //! Los lotes cifrados viven en la carpeta del dispositivo dentro del repositorio.
-//! Las credenciales se resuelven con el helper de credenciales del sistema, así que
-//! nunca se escriben en el libro, en el destino ni en la exportación.
+//! La autenticación usa una llave SSH propia del perfil, no el gestor de
+//! credenciales de la sesión Git del sistema. La frase de la llave se recibe en
+//! memoria y se entrega a `ssh` mediante un ayudante temporal que se borra al
+//! terminar cada comando; nunca se escribe en el libro, en el destino ni en la
+//! exportación.
 
 use std::{
     fs,
@@ -16,13 +19,16 @@ use base64::engine::general_purpose::STANDARD;
 use uuid::Uuid;
 
 const ERROR_REPOSITORIO: &str = "No se pudo llegar al repositorio; se reintentará.";
-const ERROR_CREDENCIALES: &str = "Las credenciales fueron rechazadas; cómo actualizarlas.";
+const ERROR_AUTENTICACION_SSH: &str =
+    "No se pudo autenticar con la llave SSH de este perfil; revisa la llave y su frase de paso.";
 
 /// Sincroniza los lotes del libro con un repositorio Git propio del usuario.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct TransporteGit {
     url: String,
     directorio: PathBuf,
+    llave_ssh: Option<PathBuf>,
+    frase_llave_ssh: Option<String>,
 }
 
 impl TransporteGit {
@@ -30,7 +36,20 @@ impl TransporteGit {
         Self {
             url: url.into(),
             directorio: directorio.into(),
+            llave_ssh: None,
+            frase_llave_ssh: None,
         }
+    }
+
+    /// Configura la llave SSH privada del perfil y, si la tiene, su frase.
+    pub fn con_llave_ssh(
+        mut self,
+        ruta: impl Into<PathBuf>,
+        frase: Option<String>,
+    ) -> Self {
+        self.llave_ssh = Some(ruta.into());
+        self.frase_llave_ssh = frase.filter(|valor| !valor.is_empty());
+        self
     }
 
     /// Clona el repositorio si todavía no existe un clon local.
@@ -53,7 +72,7 @@ impl TransporteGit {
         }
 
         let destino = self.directorio.to_string_lossy().into_owned();
-        ejecutar_git(
+        self.ejecutar_git(
             None,
             &["clone", "--quiet", self.url.as_str(), destino.as_str()],
         )?;
@@ -61,7 +80,61 @@ impl TransporteGit {
     }
 
     fn git(&self, argumentos: &[&str]) -> Result<String, String> {
-        ejecutar_git(Some(&self.directorio), argumentos)
+        self.ejecutar_git(Some(&self.directorio), argumentos)
+    }
+
+    /// Prepara el comando para usar la llave SSH del perfil. Cuando la llave
+    /// tiene frase, crea un ayudante temporal que `ssh` ejecuta para pedirla.
+    fn configurar_ssh(&self, comando: &mut Command) -> Result<Option<AyudanteTemporal>, String> {
+        let Some(llave) = &self.llave_ssh else {
+            return Ok(None);
+        };
+
+        let ruta = llave.to_string_lossy().replace('\\', "/");
+        let ruta = ruta.replace('"', "\\\"");
+        comando.env(
+            "GIT_SSH_COMMAND",
+            format!("ssh -i \"{ruta}\" -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"),
+        );
+
+        let Some(frase) = &self.frase_llave_ssh else {
+            return Ok(None);
+        };
+
+        let ayudante = AyudanteTemporal::crear()?;
+        comando
+            .env("SSH_ASKPASS", &ayudante.0)
+            .env("SSH_ASKPASS_REQUIRE", "force")
+            .env("CUENTAS_CLARAS_SSH_PASSPHRASE", frase);
+
+        #[cfg(unix)]
+        comando.env("DISPLAY", ":0");
+
+        Ok(Some(ayudante))
+    }
+
+    fn ejecutar_git(
+        &self,
+        directorio: Option<&Path>,
+        argumentos: &[&str],
+    ) -> Result<String, String> {
+        let mut comando = Command::new("git");
+        if let Some(directorio) = directorio {
+            comando.arg("-C").arg(directorio);
+        }
+
+        let _ayudante = self.configurar_ssh(&mut comando)?;
+        let salida = comando
+            .args(argumentos)
+            .env("GIT_TERMINAL_PROMPT", "0")
+            .output()
+            .map_err(|_| ERROR_REPOSITORIO.to_string())?;
+
+        if salida.status.success() {
+            Ok(String::from_utf8_lossy(&salida.stdout).into_owned())
+        } else {
+            Err(clasificar_error(&String::from_utf8_lossy(&salida.stderr)))
+        }
     }
 
     fn rama_actual(&self) -> Result<String, String> {
@@ -136,7 +209,7 @@ impl TransporteSincronizacion for TransporteGit {
 
         let rama = self.rama_actual()?;
         if let Err(error) = self.git(&["push", "--quiet", "origin", &rama]) {
-            if error == ERROR_CREDENCIALES {
+            if error == ERROR_AUTENTICACION_SSH {
                 return Err(error);
             }
 
@@ -150,40 +223,68 @@ impl TransporteSincronizacion for TransporteGit {
     }
 }
 
-fn ejecutar_git(directorio: Option<&Path>, argumentos: &[&str]) -> Result<String, String> {
-    let mut comando = Command::new("git");
-    if let Some(directorio) = directorio {
-        comando.arg("-C").arg(directorio);
+/// Archivo temporal que responde la frase de la llave SSH a `ssh`.
+/// El contenido no guarda la frase: la lee de una variable de entorno.
+struct AyudanteTemporal(PathBuf);
+
+impl AyudanteTemporal {
+    fn crear() -> Result<Self, String> {
+        let ruta = std::env::temp_dir()
+            .join(format!("cc-askpass-{}", Uuid::new_v4()))
+            .with_extension(if cfg!(windows) { "cmd" } else { "sh" });
+
+        // En Windows `cmd` vuelve a interpretar `&`, `|`, `<`, `>` y `^` después
+        // de expandir la variable, así que la frase se escribe desde PowerShell,
+        // que la lee como valor literal. En Unix basta con `printf`.
+        #[cfg(windows)]
+        const CONTENIDO: &str = concat!(
+            "@echo off\r\n",
+            "powershell -NoProfile -NonInteractive -Command ",
+            "\"[Console]::Out.Write($env:CUENTAS_CLARAS_SSH_PASSPHRASE)\"\r\n"
+        );
+        #[cfg(not(windows))]
+        const CONTENIDO: &str =
+            "#!/bin/sh\nprintf '%s\\n' \"$CUENTAS_CLARAS_SSH_PASSPHRASE\"\n";
+
+        fs::write(&ruta, CONTENIDO).map_err(|_| ERROR_AUTENTICACION_SSH.to_string())?;
+
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&ruta, fs::Permissions::from_mode(0o700))
+                .map_err(|_| ERROR_AUTENTICACION_SSH.to_string())?;
+        }
+
+        Ok(Self(ruta))
     }
+}
 
-    let salida = comando
-        .args(argumentos)
-        .env("GIT_TERMINAL_PROMPT", "0")
-        .output()
-        .map_err(|_| ERROR_REPOSITORIO.to_string())?;
-
-    if salida.status.success() {
-        Ok(String::from_utf8_lossy(&salida.stdout).into_owned())
-    } else {
-        Err(clasificar_error(&String::from_utf8_lossy(&salida.stderr)))
+impl Drop for AyudanteTemporal {
+    fn drop(&mut self) {
+        let _ = fs::remove_file(&self.0);
     }
 }
 
 fn clasificar_error(stderr: &str) -> String {
     let mensaje = stderr.to_lowercase();
-    const CREDENCIALES: [&str; 5] = [
+    const AUTENTICACION: [&str; 10] = [
         "authentication failed",
         "could not read username",
         "permission denied (publickey)",
         "terminal prompts disabled",
         "403 forbidden",
+        "load key",
+        "bad permissions",
+        "invalid format",
+        "error in libcrypto",
+        "no such identity",
     ];
 
-    if CREDENCIALES
+    if AUTENTICACION
         .iter()
         .any(|fragmento| mensaje.contains(fragmento))
     {
-        ERROR_CREDENCIALES.to_string()
+        ERROR_AUTENTICACION_SSH.to_string()
     } else {
         ERROR_REPOSITORIO.to_string()
     }
@@ -360,5 +461,45 @@ mod pruebas {
         assert_eq!(lotes.len(), 1);
         assert_eq!(lotes[0].dispositivo, "disp-a");
         assert_eq!(lotes[0].contenido, b"lote-a");
+    }
+
+    #[test]
+    fn prepara_la_llave_ssh_y_borra_el_ayudante_al_terminar() {
+        let transporte = TransporteGit::new("git@example.com:repo.git", "clon")
+            .con_llave_ssh("C:\\llaves\\id_ed25519", Some("frase-secreta".to_string()));
+        let mut comando = Command::new("git");
+        let ayudante = transporte.configurar_ssh(&mut comando).unwrap().unwrap();
+
+        let ssh = comando
+            .get_envs()
+            .find_map(|(clave, valor)| {
+                (clave.to_string_lossy() == "GIT_SSH_COMMAND")
+                    .then(|| valor.map(|valor| valor.to_string_lossy().into_owned()))
+                    .flatten()
+            })
+            .unwrap();
+        assert!(ssh.contains("id_ed25519"));
+        assert!(ssh.contains("IdentitiesOnly=yes"));
+        assert!(ssh.contains("StrictHostKeyChecking=accept-new"));
+
+        let ruta = ayudante.0.clone();
+        assert!(ruta.exists());
+        drop(ayudante);
+        assert!(!ruta.exists());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn el_ayudante_devuelve_frases_con_caracteres_especiales() {
+        let ayudante = AyudanteTemporal::crear().unwrap();
+        let frase = "p@ss&word|<>^%\"!";
+
+        let salida = Command::new(&ayudante.0)
+            .env("CUENTAS_CLARAS_SSH_PASSPHRASE", frase)
+            .output()
+            .unwrap();
+
+        assert!(salida.status.success());
+        assert_eq!(String::from_utf8_lossy(&salida.stdout), frase);
     }
 }

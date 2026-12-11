@@ -4,10 +4,11 @@ import { useCallback, useEffect, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import { useBackup } from "@/features/backup/useBackup";
+import { BACKUP_MESSAGES } from "@/features/backup/backup.constants";
 import {
-  BACKUP_DESTINATION_STORAGE_KEY,
-  BACKUP_MESSAGES,
-} from "@/features/backup/backup.constants";
+  loadBackupDestination,
+  saveBackupDestination,
+} from "@/services/backup";
 import type {
   BackupSyncDestination,
   BackupWorkspaceModel,
@@ -27,17 +28,6 @@ function exportDestinationPath(destination: string) {
   return `${directory}${separator}respaldo.ccbak`;
 }
 
-function isBackupSyncDestination(value: unknown): value is BackupSyncDestination {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "tipo" in value &&
-    (value.tipo === "carpeta" || value.tipo === "git") &&
-    "ruta_o_url" in value &&
-    typeof value.ruta_o_url === "string"
-  );
-}
-
 function filePath(file: File | undefined) {
   if (!file || !("path" in file)) return "";
   const path = file.path;
@@ -54,7 +44,15 @@ function formattedDate(value: string) {
       }).format(date);
 }
 
-export function useBackupWorkspace(): BackupWorkspaceModel {
+function destinationErrorMessage(error: unknown) {
+  if (typeof error === "string" && error.trim()) return error;
+  if (error instanceof Error && error.message) return error.message;
+  return BACKUP_MESSAGES.destinationSaveError;
+}
+
+export function useBackupWorkspace(
+  perfilLocalId: string | null,
+): BackupWorkspaceModel {
   const backup = useBackup();
   const {
     exportar: exportBackupAction,
@@ -69,20 +67,21 @@ export function useBackupWorkspace(): BackupWorkspaceModel {
     useState<BackupSyncDestination | null>(null);
 
   useEffect(() => {
-    void Promise.resolve().then(() => {
-      try {
-        const stored = window.localStorage.getItem(
-          BACKUP_DESTINATION_STORAGE_KEY,
-        );
-        if (!stored) return;
-        const config: unknown = JSON.parse(stored);
-        if (isBackupSyncDestination(config)) setSavedDestination(config);
-      } catch (error: unknown) {
+    if (!perfilLocalId) return;
+
+    let activo = true;
+    void loadBackupDestination()
+      .then((destino) => {
+        if (activo) setSavedDestination(destino);
+      })
+      .catch((error: unknown) => {
         console.error(BACKUP_MESSAGES.destinationReadLog, error);
-        setSyncNotice(BACKUP_MESSAGES.destinationLoadError);
-      }
-    });
-  }, []);
+        if (activo) setSyncNotice(BACKUP_MESSAGES.destinationLoadError);
+      });
+    return () => {
+      activo = false;
+    };
+  }, [perfilLocalId]);
 
   const choosePath = useCallback(
     (file: File | undefined, setValue: (path: string) => void) => {
@@ -143,6 +142,27 @@ export function useBackupWorkspace(): BackupWorkspaceModel {
     }
   }, []);
 
+  const selectSshKey = useCallback(async () => {
+    setPickerNotice("");
+    if (!isTauri()) {
+      setPickerNotice(BACKUP_MESSAGES.filePickerUnavailable);
+      return null;
+    }
+
+    try {
+      const selected = await open({
+        multiple: false,
+        directory: false,
+        title: "Elegir llave SSH privada",
+      });
+      return typeof selected === "string" ? selected : null;
+    } catch (error: unknown) {
+      console.error(BACKUP_MESSAGES.sshKeyPickerLog, error);
+      setPickerNotice(BACKUP_MESSAGES.sshKeyPickerError);
+      return null;
+    }
+  }, []);
+
   const exportar = useCallback(
     (values: ExportBackupFormValues) =>
       exportBackupAction({
@@ -160,9 +180,20 @@ export function useBackupWorkspace(): BackupWorkspaceModel {
 
   const sincronizarAhora = useCallback(
     async (destination: BackupSyncDestination, passphrase: string) => {
-      const successful = await syncBackupAction(destination, passphrase);
-      setSyncNotice(successful ? BACKUP_MESSAGES.syncCompleted : "");
-      return successful;
+      const result = await syncBackupAction(destination, passphrase);
+      if (!result) {
+        setSyncNotice("");
+        return false;
+      }
+
+      const alDia =
+        result.eventos_enviados === 0 &&
+        result.eventos_recibidos === 0 &&
+        result.eventos_rechazados.length === 0;
+      setSyncNotice(
+        alDia ? BACKUP_MESSAGES.syncUpToDate : BACKUP_MESSAGES.syncCompleted,
+      );
+      return true;
     },
     [syncBackupAction],
   );
@@ -170,25 +201,28 @@ export function useBackupWorkspace(): BackupWorkspaceModel {
   const sincronizar = useCallback(
     async (values: DeviceSyncFormValues) => {
       setSyncNotice("");
-      const config: BackupSyncDestination = {
-        tipo: values.tipo,
-        ruta_o_url: values.ruta_o_url,
-      };
+      const esGit = values.tipo === "git";
+      let configuracion: BackupSyncDestination;
+
       try {
-        window.localStorage.setItem(
-          BACKUP_DESTINATION_STORAGE_KEY,
-          JSON.stringify(config),
-        );
-        setSavedDestination(config);
+        configuracion = await saveBackupDestination({
+          tipo: values.tipo,
+          ruta_o_url: values.ruta_o_url.trim(),
+          ruta_llave_ssh: esGit ? values.ruta_llave_ssh.trim() : null,
+          frase_llave_ssh: esGit ? values.frase_llave_ssh.trim() : null,
+        });
+        if (perfilLocalId) {
+          setSavedDestination(configuracion);
+        }
       } catch (error: unknown) {
         console.error(BACKUP_MESSAGES.destinationSaveLog, error);
-        setSyncNotice(BACKUP_MESSAGES.destinationSaveError);
+        setSyncNotice(destinationErrorMessage(error));
         return false;
       }
 
-      return sincronizarAhora(config, values.frase_de_paso);
+      return sincronizarAhora(configuracion, values.frase_de_paso);
     },
-    [sincronizarAhora],
+    [perfilLocalId, sincronizarAhora],
   );
 
   return {
@@ -203,6 +237,7 @@ export function useBackupWorkspace(): BackupWorkspaceModel {
     choosePath,
     selectExportDirectory,
     selectImportFile,
+    selectSshKey,
     exportar,
     importar,
     sincronizar,

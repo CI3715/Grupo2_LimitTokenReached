@@ -25,8 +25,8 @@ pub use categoria::{
     RenombrarCategoriaRequest, TipoCategoriaDTO,
 };
 pub use comandos_sync::{
-    ConfigDestinoSyncDTO, ExportarLibroRequest, ExportarLibroResponse, ImportarLibroRequest,
-    ImportarLibroResponse, ResultadoSyncDTO,
+    ConfigRespaldoDTO, DestinoRespaldoDTO, ExportarLibroRequest, ExportarLibroResponse,
+    ImportarLibroRequest, ImportarLibroResponse, ResultadoSyncDTO,
 };
 pub use crear_cuenta::CrearCuentaRequest;
 pub use cuenta::{CuentaDTO, TipoCuentaDTO};

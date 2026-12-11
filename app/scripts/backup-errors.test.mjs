@@ -42,16 +42,20 @@ const casos = [
     "No se pudo acceder al destino. Comprueba la ruta y vuelve a intentarlo.",
   ],
   [
-    "Las credenciales fueron rechazadas",
-    "Git rechazó las credenciales guardadas. Actualízalas en el gestor de credenciales de Git de este dispositivo y vuelve a sincronizar.",
+    "No se pudo autenticar con la llave SSH de este perfil; revisa la llave y su frase de paso.",
+    "Git no pudo autenticar con la llave SSH de este perfil. Revisa la llave y su frase de paso y vuelve a sincronizar.",
   ],
   [
     "Evento con identificador repetido y contenido distinto",
     "Hay un evento con identificador repetido y contenido diferente.",
   ],
+  [
+    "Configura un repositorio Git para este perfil antes de sincronizar.",
+    "Configura un repositorio Git para este perfil antes de sincronizar.",
+  ],
 ];
 
-test("presenta mensajes seguros para los cinco errores del contrato", () => {
+test("presenta mensajes seguros para los errores del contrato", () => {
   for (const [entrada, esperado] of casos) {
     assert.equal(
       backupErrorMessage(`${entrada}\nstack trace src/secret.rs unwrap`),
@@ -74,6 +78,7 @@ test("interpreta los códigos serializados por los comandos", () => {
     "DestinoInaccesibleOSinConexion",
     "CredencialesGitInvalidas",
     "EventoConflictoContenido",
+    "DestinoNoConfigurado",
   ];
   for (let i = 0; i < codigos.length; i++)
     assert.equal(backupErrorMessage({ codigo: codigos[i] }), casos[i][1]);

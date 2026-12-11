@@ -20,8 +20,16 @@ fn errores_serializan_codigos_sin_trazas() {
             "CredencialesGitInvalidas",
         ),
         (
+            "No se pudo autenticar con la llave SSH de este perfil; revisa la llave y su frase de paso.",
+            "CredencialesGitInvalidas",
+        ),
+        (
             "Evento con identificador repetido y contenido distinto",
             "EventoConflictoContenido",
+        ),
+        (
+            "Configura un repositorio Git para este perfil antes de sincronizar.",
+            "DestinoNoConfigurado",
         ),
         ("panic src/secreto.rs", "ErrorOperacion"),
     ] {
@@ -435,18 +443,20 @@ fn sincronizar_git_entre_dos_libros_converge_y_es_idempotente() {
     let cifrador = CifradorRespaldoAesGcm::new();
     let reloj = RelojFijo;
     let frase = "frase-sincronizacion-git-123";
-    let configuracion = ConfigDestinoSyncDTO {
+    let configuracion = ConfigRespaldoDTO {
         tipo: "git".to_string(),
         ruta_o_url: remoto_texto,
-        credenciales: None,
+        ruta_llave_ssh: None,
+        frase_llave_ssh: None,
     };
 
     assert_eq!(
         sincronizar_git_libro_impl(
-            ConfigDestinoSyncDTO {
+            &ConfigRespaldoDTO {
                 tipo: "carpeta".to_string(),
                 ..configuracion.clone()
             },
+            None,
             frase,
             &clon_a,
             &origen,
@@ -459,10 +469,11 @@ fn sincronizar_git_entre_dos_libros_converge_y_es_idempotente() {
     );
     assert_eq!(
         sincronizar_git_libro_impl(
-            ConfigDestinoSyncDTO {
+            &ConfigRespaldoDTO {
                 ruta_o_url: String::new(),
                 ..configuracion.clone()
             },
+            None,
             frase,
             &clon_a,
             &origen,
@@ -473,25 +484,10 @@ fn sincronizar_git_entre_dos_libros_converge_y_es_idempotente() {
         .unwrap_err(),
         "La URL del repositorio no puede estar vacía."
     );
-    assert_eq!(
-        sincronizar_git_libro_impl(
-            ConfigDestinoSyncDTO {
-                credenciales: Some("usuario:clave".to_string()),
-                ..configuracion.clone()
-            },
-            frase,
-            &clon_a,
-            &origen,
-            &serializador,
-            &cifrador,
-            &reloj,
-        )
-        .unwrap_err(),
-        "Las credenciales se gestionan con el helper de Git; no se envían en la configuración."
-    );
 
     let primero = sincronizar_git_libro_impl(
-        configuracion.clone(),
+        &configuracion,
+        None,
         frase,
         &clon_a,
         &origen,
@@ -505,7 +501,8 @@ fn sincronizar_git_entre_dos_libros_converge_y_es_idempotente() {
     assert_eq!(primero.eventos_recibidos, 0);
 
     let segundo = sincronizar_git_libro_impl(
-        configuracion.clone(),
+        &configuracion,
+        None,
         frase,
         &clon_b,
         &destino,
@@ -518,7 +515,8 @@ fn sincronizar_git_entre_dos_libros_converge_y_es_idempotente() {
     assert_eq!(segundo.eventos_enviados, 0);
 
     let tercero = sincronizar_git_libro_impl(
-        configuracion.clone(),
+        &configuracion,
+        None,
         frase,
         &clon_a,
         &origen,
@@ -531,7 +529,8 @@ fn sincronizar_git_entre_dos_libros_converge_y_es_idempotente() {
     assert_eq!(tercero.eventos_recibidos, 0);
 
     let cuarto = sincronizar_git_libro_impl(
-        configuracion,
+        &configuracion,
+        None,
         frase,
         &clon_b,
         &destino,
@@ -547,4 +546,93 @@ fn sincronizar_git_entre_dos_libros_converge_y_es_idempotente() {
         origen.listar_eventos_ordenados().unwrap(),
         destino.listar_eventos_ordenados().unwrap()
     );
+}
+
+#[test]
+fn acepta_urls_ssh_con_cualquier_usuario_y_rechaza_otros_destinos() {
+    assert!(es_url_ssh("git@example.com:usuario/repositorio.git"));
+    assert!(es_url_ssh("equipo@example.com:repositorios/libro.git"));
+    assert!(es_url_ssh("ssh://equipo@example.com:2222/repositorios/libro.git"));
+    assert!(!es_url_ssh("https://example.com/repositorio.git"));
+    assert!(!es_url_ssh("C:\\datos\\repositorio.git"));
+    assert!(!es_url_ssh("example.com:repositorio.git"));
+}
+
+#[test]
+fn valida_la_url_ssh_y_la_llave_privada_antes_de_guardar() {    let dir = DirTemporal::nueva();
+    let llave = dir.ruta("id_ed25519");
+    std::fs::write(&llave, "llave-de-prueba").unwrap();
+    let llave_texto = llave.to_string_lossy().into_owned();
+
+    let https = ConfigRespaldoDTO {
+        tipo: "git".to_string(),
+        ruta_o_url: "https://example.com/repo.git".to_string(),
+        ruta_llave_ssh: Some(llave_texto.clone()),
+        frase_llave_ssh: None,
+    };
+    assert!(normalizar_destino(https).unwrap_err().contains("URL SSH"));
+
+    let sin_llave = ConfigRespaldoDTO {
+        tipo: "git".to_string(),
+        ruta_o_url: "git@example.com:usuario/repositorio.git".to_string(),
+        ruta_llave_ssh: None,
+        frase_llave_ssh: None,
+    };
+    assert_eq!(
+        normalizar_destino(sin_llave).unwrap_err(),
+        "Selecciona la llave SSH privada de este perfil."
+    );
+
+    let llave_inexistente = ConfigRespaldoDTO {
+        tipo: "git".to_string(),
+        ruta_o_url: "git@example.com:usuario/repositorio.git".to_string(),
+        ruta_llave_ssh: Some("C:\\no\\existe\\id_ed25519".to_string()),
+        frase_llave_ssh: None,
+    };
+    assert!(
+        normalizar_destino(llave_inexistente)
+            .unwrap_err()
+            .contains("No se encontró la llave SSH")
+    );
+
+    let (tipo, ruta, llave, frase) = normalizar_destino(ConfigRespaldoDTO {
+        tipo: "git".to_string(),
+        ruta_o_url: "git@example.com:usuario/repositorio.git".to_string(),
+        ruta_llave_ssh: Some(llave_texto.clone()),
+        frase_llave_ssh: Some("  frase-secreta  ".to_string()),
+    })
+    .unwrap();
+    assert_eq!(tipo, "git");
+    assert_eq!(ruta, "git@example.com:usuario/repositorio.git");
+    assert_eq!(llave, Some(llave_texto.clone()));
+    assert_eq!(frase.as_deref(), Some("frase-secreta"));
+
+    let (_, ruta, _, _) = normalizar_destino(ConfigRespaldoDTO {
+        tipo: "git".to_string(),
+        ruta_o_url: "equipo@example.com:repositorios/libro.git".to_string(),
+        ruta_llave_ssh: Some(llave_texto.clone()),
+        frase_llave_ssh: None,
+    })
+    .unwrap();
+    assert_eq!(ruta, "equipo@example.com:repositorios/libro.git");
+
+    let (_, ruta, _, _) = normalizar_destino(ConfigRespaldoDTO {
+        tipo: "git".to_string(),
+        ruta_o_url: "ssh://equipo@example.com:2222/repositorios/libro.git".to_string(),
+        ruta_llave_ssh: Some(llave_texto),
+        frase_llave_ssh: None,
+    })
+    .unwrap();
+    assert_eq!(ruta, "ssh://equipo@example.com:2222/repositorios/libro.git");
+
+    let (tipo, _, llave, frase) = normalizar_destino(ConfigRespaldoDTO {
+        tipo: "carpeta".to_string(),
+        ruta_o_url: "C:\\datos\\compartida".to_string(),
+        ruta_llave_ssh: Some("ignorada".to_string()),
+        frase_llave_ssh: Some("ignorada".to_string()),
+    })
+    .unwrap();
+    assert_eq!(tipo, "carpeta");
+    assert!(llave.is_none());
+    assert!(frase.is_none());
 }
