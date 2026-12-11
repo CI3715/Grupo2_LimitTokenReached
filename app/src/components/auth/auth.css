@@ -94,3 +94,10 @@
     padding: 24px;
   }
 }
+
+@media (max-width: 380px) {
+  .auth-card {
+    margin: 16px 0;
+    padding: 18px;
+  }
+}

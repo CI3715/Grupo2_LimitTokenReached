@@ -699,6 +699,44 @@
     padding: 15px;
   }
 
+  .group-page-header {
+    align-items: flex-start;
+  }
+
+  .group-page-heading h1 {
+    font-size: clamp(1.7rem, 8vw, 2rem);
+    overflow-wrap: anywhere;
+  }
+
+  .group-section-heading,
+  .group-account-sync-heading,
+  .group-expense-card header {
+    flex-wrap: wrap;
+  }
+
+  .group-account-sync-controls {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .group-linked-account {
+    justify-items: start;
+  }
+
+  .group-expense-card header > strong {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .group-expense-card li {
+    flex-wrap: wrap;
+  }
+
+  .group-expense-card li > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
   .group-form-row {
     grid-template-columns: 1fr;
   }

@@ -269,4 +269,37 @@
   .report-controls > p {
     grid-column: auto;
   }
+
+  .budgets-tabs {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+  }
+
+  .budgets-tabs button {
+    flex: 0 0 auto;
+    min-height: 44px;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 560px) {
+  .budget-card,
+  .report-category {
+    min-width: 0;
+    padding: 1rem;
+  }
+
+  .budget-card header,
+  .budget-card-footer,
+  .report-subcategory {
+    flex-wrap: wrap;
+  }
+
+  .budget-card header > *,
+  .budget-card-footer > *,
+  .report-subcategory > * {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
 }

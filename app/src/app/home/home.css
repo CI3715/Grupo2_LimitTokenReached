@@ -263,8 +263,15 @@
       display: flex;
       padding: 20px;
     }
+  .accounts-list {
+      max-height: none;
+      overflow: visible;
+    }
+  .accounts-list > .section-heading {
+      position: static;
+    }
   .account-row {
-      grid-template-columns: 38px minmax(0, 1fr) auto minmax(92px, auto);
+      grid-template-columns: 38px minmax(0, 1fr) minmax(82px, auto);
       gap: 10px;
       padding: 18px;
     }
@@ -273,18 +280,32 @@
       height: 38px;
     }
   .currency-chip {
-      grid-column: 3;
-      grid-row: 1 / span 2;
-      align-self: center;
+      grid-column: 2;
+      grid-row: 2;
+      align-self: start;
     }
   .account-balance {
-      grid-column: 4;
+      grid-column: 3;
       grid-row: 1 / span 2;
-      max-width: 125px;
+      max-width: 135px;
     }
   .account-balance strong {
       font-size: 12px;
     }
+  .summary-money {
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+}
+
+@media (max-width: 380px) {
+  .summary-card {
+    padding: 12px;
+  }
+
+  .summary-card > p {
+    font-size: 16px;
+  }
 }
 
 .account-row {

@@ -267,6 +267,20 @@
   .patrimonio-date {
       width: 100%;
     }
+  .patrimonio-summary {
+      gap: 12px 18px;
+    }
+  .patrimonio-tables-scroll {
+      max-height: none;
+      overflow: visible;
+    }
+  .patrimonio-table-wrap {
+      position: relative;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: thin;
+      box-shadow: inset -14px 0 12px -12px rgb(34 65 58 / 28%);
+    }
   .patrimonio-currency-heading {
       align-items: flex-start;
       flex-direction: column;
