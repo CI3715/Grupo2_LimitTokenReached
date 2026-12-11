@@ -7,8 +7,7 @@ import { useAuthSession } from "@/features/auth/useAuthSession";
 import "./respaldo.css";
 
 export default function BackupPage() {
-  const { usuario } = useAuthSession();
-  const backupWorkspace = useBackupWorkspace();
+  const { usuario, perfilLocalId } = useAuthSession();
 
   return (
     <DashboardShell
@@ -27,7 +26,22 @@ export default function BackupPage() {
           </p>
         </div>
       </header>
-      <BackupWorkspace model={backupWorkspace} />
+      <BackupWorkspaceForProfile
+        key={perfilLocalId ?? "sin-perfil"}
+        perfilLocalId={perfilLocalId}
+      />
     </DashboardShell>
   );
+}
+
+function BackupWorkspaceForProfile({
+  perfilLocalId,
+}: {
+  perfilLocalId: string | null;
+}) {
+  // La clave de este componente cambia con el perfil: al cambiar de perfil se
+  // remontan el destino cargado, los formularios y el reporte de sincronización.
+  const backupWorkspace = useBackupWorkspace(perfilLocalId);
+
+  return <BackupWorkspace model={backupWorkspace} />;
 }

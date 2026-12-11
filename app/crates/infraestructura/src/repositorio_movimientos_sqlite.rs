@@ -1,7 +1,6 @@
 use std::collections::HashMap;
 use std::sync::Mutex;
 
-use chrono::NaiveDate;
 use rusqlite::{Connection, OptionalExtension, params};
 use rust_decimal::Decimal;
 use rust_decimal::prelude::ToPrimitive;
@@ -103,7 +102,7 @@ fn cargar_movimiento_desde(conn: &Connection, id: &Uuid) -> Result<Movimiento, S
         cuenta_id: Uuid::parse_str(&fila.1).map_err(|e| e.to_string())?,
         tipo: texto_a_tipo(&fila.2)?,
         monto: escalado_a_decimal(fila.3),
-        fecha: NaiveDate::parse_from_str(&fila.4, "%Y-%m-%d").map_err(|e| e.to_string())?,
+        fecha: crate::fechas::parsear_fecha_almacenada(&fila.4)?,
         categoria_id: Uuid::parse_str(&fila.5).map_err(|e| e.to_string())?,
         nota: fila.6,
     })
@@ -376,6 +375,7 @@ impl RepositorioMovimientos for RepositorioMovimientosSqlite {
             "cuenta_id": ajuste.cuenta_id.to_string(),
             "tipo_original": tipo_a_texto(ajuste.tipo_original),
             "variacion_monto": ajuste.variacion_monto.to_string(),
+            "fecha": fecha_ajuste,
         });
 
         crate::bd::insertar_evento(
@@ -735,7 +735,7 @@ impl RepositorioMovimientos for RepositorioMovimientosSqlite {
                         } else {
                             monto.clone()
                         },
-                        fecha,
+                        fecha: crate::fechas::normalizar_fecha_almacenada(&fecha)?,
                         categoria_id: Some(categoria_id),
                         categoria_nombre,
                         nota,

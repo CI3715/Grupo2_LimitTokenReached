@@ -37,7 +37,19 @@ export type DeviceSyncResponse = {
 
 export type BackupSyncDestination =
   | { tipo: "carpeta"; ruta_o_url: string }
-  | { tipo: "git"; ruta_o_url: string };
+  | {
+      tipo: "git";
+      ruta_o_url: string;
+      ruta_llave_ssh?: string;
+      tiene_frase_llave?: boolean;
+    };
+
+export type BackupDestinationConfig = {
+  tipo: "carpeta" | "git";
+  ruta_o_url: string;
+  ruta_llave_ssh?: string | null;
+  frase_llave_ssh?: string | null;
+};
 
 export type BackupOperations = {
   exportResult: ExportBackupResponse | null;
@@ -61,7 +73,7 @@ export type BackupOperations = {
   sincronizar: (
     destino: BackupSyncDestination,
     frase: string,
-  ) => Promise<boolean>;
+  ) => Promise<DeviceSyncResponse | null>;
 };
 
 export type BackupWorkspaceModel = {
@@ -75,8 +87,9 @@ export type BackupWorkspaceModel = {
     file: File | undefined,
     setValue: (path: string) => void,
   ) => void;
-  selectExportDirectory: () => Promise<string | null>;
+  selectExportDestination: () => Promise<string | null>;
   selectImportFile: () => Promise<string | null>;
+  selectSshKey: () => Promise<string | null>;
   exportar: (values: ExportBackupFormValues) => Promise<boolean>;
   importar: (values: ImportBackupFormValues) => Promise<boolean>;
   sincronizar: (values: DeviceSyncFormValues) => Promise<boolean>;

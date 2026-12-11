@@ -19,6 +19,9 @@
 
 # production
 /build
+/src-tauri/gen/
+*.jks
+*.keystore
 
 # misc
 .DS_Store

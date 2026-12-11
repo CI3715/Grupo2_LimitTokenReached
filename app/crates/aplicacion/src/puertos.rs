@@ -48,6 +48,10 @@ pub struct LoteSincronizacionPlan {
 
 pub trait Reloj: Send + Sync {
     fn ahora(&self) -> DateTime<Utc>;
+
+    fn fecha_local(&self) -> NaiveDate {
+        self.ahora().date_naive()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -219,6 +223,10 @@ pub trait RepositorioCategorias: Send + Sync {
         &self,
         request: &contrato::categoria::DesarchivarCategoriaRequest,
     ) -> Result<contrato::categoria::CategoriaDTO, String>;
+    fn categoria_tiene_uso(
+        &self,
+        request: &contrato::categoria::EliminarCategoriaRequest,
+    ) -> Result<bool, String>;
     fn eliminar_categoria(
         &self,
         request: &contrato::categoria::EliminarCategoriaRequest,

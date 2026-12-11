@@ -11,7 +11,7 @@ export function BackupWorkspace({ model }: { model: BackupWorkspaceModel }) {
       <BackupExportSection
         backup={backup}
         pickerNotice={model.exportPickerNotice}
-        selectDirectory={model.selectExportDirectory}
+        selectDirectory={model.selectExportDestination}
         onExport={model.exportar}
       />
       <BackupImportSection
@@ -27,6 +27,7 @@ export function BackupWorkspace({ model }: { model: BackupWorkspaceModel }) {
         savedDestination={model.savedDestination}
         lastSyncLabel={model.lastSyncLabel}
         choosePath={model.choosePath}
+        selectSshKey={model.selectSshKey}
         onSync={model.sincronizar}
         onSyncNow={model.sincronizarAhora}
       />

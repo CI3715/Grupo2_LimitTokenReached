@@ -151,7 +151,7 @@ fn no_se_puede_eliminar_una_categoria_con_un_presupuesto_historico() {
         })
         .unwrap_err();
 
-    assert!(error.contains("archivarla"), "{error}");
+    assert!(error.contains("archivar"), "{error}");
     assert!(
         categorias
             .listar_dtos()

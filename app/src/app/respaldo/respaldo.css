@@ -380,6 +380,18 @@
   .backup-counts {
     grid-template-columns: 1fr;
   }
+
+  .backup-panel-heading {
+    align-items: flex-start;
+  }
+
+  .backup-mode-selector {
+    gap: 8px 14px;
+  }
+
+  .backup-mode-selector label {
+    min-height: 40px;
+  }
 }
 
 :root[data-theme="dark"] .accounts-page.backup-page .backup-panel {

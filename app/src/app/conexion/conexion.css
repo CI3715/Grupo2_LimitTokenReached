@@ -179,6 +179,13 @@
     }
 }
 
+@media (max-width: 380px) {
+  .connection-details {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+}
+
 :root[data-theme="dark"] .accounts-page.connection-page .connection-panel {
   border-color: var(--cc-border);
   background: var(--cc-surface);

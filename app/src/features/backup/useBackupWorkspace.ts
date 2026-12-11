@@ -2,12 +2,13 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
-import { open } from "@tauri-apps/plugin-dialog";
+import { open, save } from "@tauri-apps/plugin-dialog";
 import { useBackup } from "@/features/backup/useBackup";
+import { BACKUP_MESSAGES } from "@/features/backup/backup.constants";
 import {
-  BACKUP_DESTINATION_STORAGE_KEY,
-  BACKUP_MESSAGES,
-} from "@/features/backup/backup.constants";
+  loadBackupDestination,
+  saveBackupDestination,
+} from "@/services/backup";
 import type {
   BackupSyncDestination,
   BackupWorkspaceModel,
@@ -20,21 +21,20 @@ import type {
 
 function exportDestinationPath(destination: string) {
   const path = destination.trim();
-  if (/\.ccbak$/i.test(path)) return path;
+  if (!path || /^content:\/\//i.test(path) || /\.ccbak$/i.test(path)) {
+    return path;
+  }
 
   const directory = path.replace(/[\\/]+$/, "");
   const separator = path.includes("\\") ? "\\" : "/";
   return `${directory}${separator}respaldo.ccbak`;
 }
 
-function isBackupSyncDestination(value: unknown): value is BackupSyncDestination {
+function isAndroidTauri() {
   return (
-    typeof value === "object" &&
-    value !== null &&
-    "tipo" in value &&
-    (value.tipo === "carpeta" || value.tipo === "git") &&
-    "ruta_o_url" in value &&
-    typeof value.ruta_o_url === "string"
+    isTauri() &&
+    typeof navigator !== "undefined" &&
+    /Android/i.test(navigator.userAgent)
   );
 }
 
@@ -54,7 +54,15 @@ function formattedDate(value: string) {
       }).format(date);
 }
 
-export function useBackupWorkspace(): BackupWorkspaceModel {
+function destinationErrorMessage(error: unknown) {
+  if (typeof error === "string" && error.trim()) return error;
+  if (error instanceof Error && error.message) return error.message;
+  return BACKUP_MESSAGES.destinationSaveError;
+}
+
+export function useBackupWorkspace(
+  perfilLocalId: string | null,
+): BackupWorkspaceModel {
   const backup = useBackup();
   const {
     exportar: exportBackupAction,
@@ -69,20 +77,21 @@ export function useBackupWorkspace(): BackupWorkspaceModel {
     useState<BackupSyncDestination | null>(null);
 
   useEffect(() => {
-    void Promise.resolve().then(() => {
-      try {
-        const stored = window.localStorage.getItem(
-          BACKUP_DESTINATION_STORAGE_KEY,
-        );
-        if (!stored) return;
-        const config: unknown = JSON.parse(stored);
-        if (isBackupSyncDestination(config)) setSavedDestination(config);
-      } catch (error: unknown) {
+    if (!perfilLocalId) return;
+
+    let activo = true;
+    void loadBackupDestination()
+      .then((destino) => {
+        if (activo) setSavedDestination(destino);
+      })
+      .catch((error: unknown) => {
         console.error(BACKUP_MESSAGES.destinationReadLog, error);
-        setSyncNotice(BACKUP_MESSAGES.destinationLoadError);
-      }
-    });
-  }, []);
+        if (activo) setSyncNotice(BACKUP_MESSAGES.destinationLoadError);
+      });
+    return () => {
+      activo = false;
+    };
+  }, [perfilLocalId]);
 
   const choosePath = useCallback(
     (file: File | undefined, setValue: (path: string) => void) => {
@@ -123,7 +132,7 @@ export function useBackupWorkspace(): BackupWorkspaceModel {
     }
   }, []);
 
-  const selectExportDirectory = useCallback(async () => {
+  const selectExportDestination = useCallback(async () => {
     setExportPickerNotice("");
     if (!isTauri()) {
       setExportPickerNotice(BACKUP_MESSAGES.folderPickerUnavailable);
@@ -131,38 +140,104 @@ export function useBackupWorkspace(): BackupWorkspaceModel {
     }
 
     try {
+      if (isAndroidTauri()) {
+        const selected = await save({
+          defaultPath: "respaldo.ccbak",
+          filters: [
+            {
+              name: "Copia de seguridad",
+              extensions: ["ccbak"],
+            },
+          ],
+        });
+        return typeof selected === "string" ? selected : null;
+      }
+
       const selected = await open({
         multiple: false,
         directory: true,
       });
       return typeof selected === "string" ? selected : null;
     } catch (error: unknown) {
-      console.error(BACKUP_MESSAGES.folderPickerLog, error);
-      setExportPickerNotice(BACKUP_MESSAGES.folderPickerError);
+      console.error(BACKUP_MESSAGES.destinationPickerLog, error);
+      setExportPickerNotice(
+        isAndroidTauri()
+          ? BACKUP_MESSAGES.destinationPickerError
+          : BACKUP_MESSAGES.folderPickerError,
+      );
+      return null;
+    }
+  }, []);
+
+  const selectSshKey = useCallback(async () => {
+    setPickerNotice("");
+    if (!isTauri()) {
+      setPickerNotice(BACKUP_MESSAGES.filePickerUnavailable);
+      return null;
+    }
+
+    try {
+      const selected = await open({
+        multiple: false,
+        directory: false,
+        title: "Elegir llave SSH privada",
+      });
+      return typeof selected === "string" ? selected : null;
+    } catch (error: unknown) {
+      console.error(BACKUP_MESSAGES.sshKeyPickerLog, error);
+      setPickerNotice(BACKUP_MESSAGES.sshKeyPickerError);
       return null;
     }
   }, []);
 
   const exportar = useCallback(
-    (values: ExportBackupFormValues) =>
-      exportBackupAction({
-        ruta_destino: exportDestinationPath(values.ruta_destino),
+    async (values: ExportBackupFormValues) => {
+      const rutaDestino = exportDestinationPath(values.ruta_destino);
+      if (isAndroidTauri() && !/^content:\/\//i.test(rutaDestino)) {
+        setExportPickerNotice(BACKUP_MESSAGES.androidExportLocationRequired);
+        return false;
+      }
+      setExportPickerNotice("");
+      return exportBackupAction({
+        ruta_destino: rutaDestino,
         cifrar: values.cifrar,
         frase_de_paso: values.cifrar ? values.frase_de_paso : null,
-      }),
+      });
+    },
     [exportBackupAction],
   );
 
   const importar = useCallback(
-    (values: ImportBackupFormValues) => importBackupAction(values),
+    (values: ImportBackupFormValues) => {
+      if (
+        isAndroidTauri() &&
+        !/^content:\/\//i.test(values.ruta_archivo.trim())
+      ) {
+        setPickerNotice(BACKUP_MESSAGES.androidImportFileRequired);
+        return Promise.resolve(false);
+      }
+      setPickerNotice("");
+      return importBackupAction(values);
+    },
     [importBackupAction],
   );
 
   const sincronizarAhora = useCallback(
     async (destination: BackupSyncDestination, passphrase: string) => {
-      const successful = await syncBackupAction(destination, passphrase);
-      setSyncNotice(successful ? BACKUP_MESSAGES.syncCompleted : "");
-      return successful;
+      const result = await syncBackupAction(destination, passphrase);
+      if (!result) {
+        setSyncNotice("");
+        return false;
+      }
+
+      const alDia =
+        result.eventos_enviados === 0 &&
+        result.eventos_recibidos === 0 &&
+        result.eventos_rechazados.length === 0;
+      setSyncNotice(
+        alDia ? BACKUP_MESSAGES.syncUpToDate : BACKUP_MESSAGES.syncCompleted,
+      );
+      return true;
     },
     [syncBackupAction],
   );
@@ -170,25 +245,28 @@ export function useBackupWorkspace(): BackupWorkspaceModel {
   const sincronizar = useCallback(
     async (values: DeviceSyncFormValues) => {
       setSyncNotice("");
-      const config: BackupSyncDestination = {
-        tipo: values.tipo,
-        ruta_o_url: values.ruta_o_url,
-      };
+      const esGit = values.tipo === "git";
+      let configuracion: BackupSyncDestination;
+
       try {
-        window.localStorage.setItem(
-          BACKUP_DESTINATION_STORAGE_KEY,
-          JSON.stringify(config),
-        );
-        setSavedDestination(config);
+        configuracion = await saveBackupDestination({
+          tipo: values.tipo,
+          ruta_o_url: values.ruta_o_url.trim(),
+          ruta_llave_ssh: esGit ? values.ruta_llave_ssh.trim() : null,
+          frase_llave_ssh: esGit ? values.frase_llave_ssh.trim() : null,
+        });
+        if (perfilLocalId) {
+          setSavedDestination(configuracion);
+        }
       } catch (error: unknown) {
         console.error(BACKUP_MESSAGES.destinationSaveLog, error);
-        setSyncNotice(BACKUP_MESSAGES.destinationSaveError);
+        setSyncNotice(destinationErrorMessage(error));
         return false;
       }
 
-      return sincronizarAhora(config, values.frase_de_paso);
+      return sincronizarAhora(configuracion, values.frase_de_paso);
     },
-    [sincronizarAhora],
+    [perfilLocalId, sincronizarAhora],
   );
 
   return {
@@ -201,8 +279,9 @@ export function useBackupWorkspace(): BackupWorkspaceModel {
       ? formattedDate(syncResult.fecha_ultima_sync)
       : "sin registros en esta sesión",
     choosePath,
-    selectExportDirectory,
+    selectExportDestination,
     selectImportFile,
+    selectSshKey,
     exportar,
     importar,
     sincronizar,

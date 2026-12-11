@@ -28,6 +28,7 @@ const MIGRACIONES: &[&str] = &[
     include_str!("../migrations/019_categoria_por_grupo.sql"),
     include_str!("../migrations/020_categoria_por_padre.sql"),
     include_str!("../migrations/021_sync_por_perfil.sql"),
+    include_str!("../migrations/022_respaldo_por_perfil.sql"),
 ];
 
 pub struct BaseDatos(pub Mutex<Connection>);

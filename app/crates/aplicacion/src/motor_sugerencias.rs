@@ -6,6 +6,10 @@
 //! común, diccionario de fábrica, categoría por defecto del grupo y, si nada
 //! coincide, sin sugerencia.
 
+use std::cmp::Ordering;
+use std::collections::HashMap;
+use std::hash::{BuildHasherDefault, Hasher};
+
 use contrato::categoria::CategoriaDTO;
 use contrato::sugerencia::SugerenciaCategoriaDTO;
 
@@ -83,66 +87,50 @@ impl<'a> MotorSugerencias<'a> {
         }
         let palabras = palabras_desde_normalizado(&consulta);
 
-        let mut exacta: Option<Candidato<'a>> = None;
-        let mut comun: Option<Candidato<'a>> = None;
+        let mut exactas: MapaAcumulados<'a> = HashMap::default();
+        let mut comunes: MapaAcumulados<'a> = HashMap::default();
         let mut nota_normalizada = String::new();
 
         for movimiento in self.historial {
-            let Some(categoria) = self
-                .catalogo
-                .obtener_disponible_para_gasto(&movimiento.categoria_id)
-            else {
-                continue;
-            };
-
             normalizar_en(&mut nota_normalizada, &movimiento.nota);
             if nota_normalizada.is_empty() {
                 continue;
             }
 
             if nota_normalizada == consulta {
-                let candidato = Candidato {
-                    categoria,
-                    puntaje: 0,
-                    movimiento,
-                };
-                if exacta
-                    .as_ref()
-                    .is_none_or(|actual| candidato.es_mejor_que(actual))
-                {
-                    exacta = Some(candidato);
-                }
+                acumular(&mut exactas, movimiento);
                 continue;
             }
 
             if palabras.is_empty() {
                 continue;
             }
-            let puntaje = contar_palabras_comunes(&nota_normalizada, &palabras);
-            if puntaje == 0 {
+            if contar_palabras_comunes(&nota_normalizada, &palabras) == 0 {
                 continue;
             }
-            let candidato = Candidato {
-                categoria,
-                puntaje,
-                movimiento,
-            };
-            if comun
-                .as_ref()
-                .is_none_or(|actual| candidato.es_mejor_que(actual))
-            {
-                comun = Some(candidato);
-            }
+            acumular(&mut comunes, movimiento);
         }
 
-        if let Some(candidato) = exacta {
-            return self.dto(candidato.categoria, MOTIVO_COINCIDENCIA_EXACTA);
+        if let Some(categoria) = self.mejor_disponible(exactas) {
+            return self.dto(categoria, MOTIVO_COINCIDENCIA_EXACTA);
         }
-        if let Some(candidato) = comun {
-            return self.dto(candidato.categoria, MOTIVO_PALABRA_EN_COMUN);
+        if let Some(categoria) = self.mejor_disponible(comunes) {
+            return self.dto(categoria, MOTIVO_PALABRA_EN_COMUN);
         }
 
         self.sugerir_por_diccionario(&palabras)
+    }
+
+    /// Elige la mejor categoría disponible. La disponibilidad se consulta una
+    /// sola vez por categoría, no por movimiento, para no repetir el catálogo
+    /// decenas de miles de veces.
+    fn mejor_disponible(&self, acumulados: MapaAcumulados<'a>) -> Option<&'a CategoriaDTO> {
+        let mut candidatos: Vec<Acumulado<'a>> = acumulados.into_values().collect();
+        candidatos.sort_by(|a, b| comparar(b, a));
+        candidatos.into_iter().find_map(|acumulado| {
+            self.catalogo
+                .obtener_disponible_para_gasto(acumulado.categoria_id)
+        })
     }
 
     fn sugerir_por_diccionario(&self, palabras: &[String]) -> SugerenciaCategoriaDTO {
@@ -181,25 +169,65 @@ impl<'a> MotorSugerencias<'a> {
     }
 }
 
-struct Candidato<'a> {
-    categoria: &'a CategoriaDTO,
-    puntaje: usize,
-    movimiento: &'a MovimientoHistorial,
+/// Hasher FNV-1a: el historial puede tener decenas de miles de movimientos y
+/// las claves son identificadores cortos, así que un hasher criptográfico es
+/// desproporcionado para contar incidencias.
+struct HasherFnv(u64);
+
+impl Default for HasherFnv {
+    fn default() -> Self {
+        Self(0xcbf2_9ce4_8422_2325)
+    }
 }
 
-impl Candidato<'_> {
-    fn es_mejor_que(&self, actual: &Self) -> bool {
-        if self.puntaje != actual.puntaje {
-            return self.puntaje > actual.puntaje;
-        }
-        if self.movimiento.fecha != actual.movimiento.fecha {
-            return self.movimiento.fecha > actual.movimiento.fecha;
-        }
-        if self.movimiento.orden != actual.movimiento.orden {
-            return self.movimiento.orden > actual.movimiento.orden;
-        }
-        self.categoria.id < actual.categoria.id
+impl Hasher for HasherFnv {
+    fn finish(&self) -> u64 {
+        self.0
     }
+
+    fn write(&mut self, bytes: &[u8]) {
+        for byte in bytes {
+            self.0 ^= u64::from(*byte);
+            self.0 = self.0.wrapping_mul(0x0000_0100_0000_01b3);
+        }
+    }
+}
+
+type MapaAcumulados<'a> = HashMap<&'a str, Acumulado<'a>, BuildHasherDefault<HasherFnv>>;
+
+/// Categoría acumulada del historial: cuántas veces aparece y cuál es su
+/// movimiento más reciente, que solo se usa para desempatar.
+struct Acumulado<'a> {
+    categoria_id: &'a str,
+    incidencias: usize,
+    ultima_fecha: &'a str,
+    ultimo_orden: i64,
+}
+
+fn acumular<'a>(acumulados: &mut MapaAcumulados<'a>, movimiento: &'a MovimientoHistorial) {
+    let acumulado = acumulados
+        .entry(movimiento.categoria_id.as_str())
+        .or_insert(Acumulado {
+            categoria_id: movimiento.categoria_id.as_str(),
+            incidencias: 0,
+            ultima_fecha: movimiento.fecha.as_str(),
+            ultimo_orden: movimiento.orden,
+        });
+    acumulado.incidencias += 1;
+    if (movimiento.fecha.as_str(), movimiento.orden)
+        > (acumulado.ultima_fecha, acumulado.ultimo_orden)
+    {
+        acumulado.ultima_fecha = movimiento.fecha.as_str();
+        acumulado.ultimo_orden = movimiento.orden;
+    }
+}
+
+fn comparar(a: &Acumulado<'_>, b: &Acumulado<'_>) -> Ordering {
+    a.incidencias
+        .cmp(&b.incidencias)
+        .then_with(|| a.ultima_fecha.cmp(b.ultima_fecha))
+        .then_with(|| a.ultimo_orden.cmp(&b.ultimo_orden))
+        .then_with(|| b.categoria_id.cmp(a.categoria_id))
 }
 
 /// Normaliza a minúsculas, sin acentos ni signos, con espacios simples.
@@ -536,6 +564,21 @@ mod tests {
     }
 
     #[test]
+    fn prioriza_la_categoria_con_mas_incidencias_exactas() {
+        let catalogo = catalogo_fabrica();
+        let historial = vec![
+            movimiento(ENTRETENIMIENTO, "farmacia", "2026-03-01", 5),
+            movimiento(SALUD, "farmacia", "2026-01-01", 1),
+            movimiento(SALUD, "Farmacia", "2026-02-01", 2),
+        ];
+
+        let sugerencia = sugerir(&catalogo, &historial, "farmacia");
+
+        assert_eq!(sugerencia.categoria_id.as_deref(), Some(SALUD));
+        assert_eq!(sugerencia.motivo, MOTIVO_COINCIDENCIA_EXACTA);
+    }
+
+    #[test]
     fn ignora_una_coincidencia_exacta_archivada() {
         let catalogo = CatalogoCategorias::nuevo(vec![
             categoria(ALIMENTACION, "Alimentación", None, false),
@@ -588,19 +631,15 @@ mod tests {
     }
 
     #[test]
-    fn prefiere_mas_palabras_comunes_que_recencia() {
+    fn prioriza_la_categoria_con_mas_incidencias_sobre_la_mas_reciente() {
         let catalogo = catalogo_fabrica();
         let historial = vec![
-            movimiento(SALUD, "mercado naturista", "2026-06-01", 2),
-            movimiento(
-                ALIMENTACION,
-                "mercado central de alimentos",
-                "2026-01-01",
-                1,
-            ),
+            movimiento(SALUD, "mercado naturista", "2026-06-01", 3),
+            movimiento(ALIMENTACION, "mercado central", "2026-01-01", 1),
+            movimiento(ALIMENTACION, "mercado del barrio", "2026-01-02", 2),
         ];
 
-        let sugerencia = sugerir(&catalogo, &historial, "mercado central");
+        let sugerencia = sugerir(&catalogo, &historial, "mercado semanal");
 
         assert_eq!(sugerencia.categoria_id.as_deref(), Some(ALIMENTACION));
         assert_eq!(sugerencia.motivo, MOTIVO_PALABRA_EN_COMUN);
@@ -701,7 +740,7 @@ mod tests {
         let sugerencia = motor.sugerir("compra prueba");
         let duracion = inicio.elapsed();
 
-        assert_eq!(sugerencia.categoria_id.as_deref(), Some(SALUD));
+        assert_eq!(sugerencia.categoria_id.as_deref(), Some(ALIMENTACION));
         assert_eq!(sugerencia.motivo, MOTIVO_PALABRA_EN_COMUN);
 
         // El SLA de 200 ms aplica al binario optimizado. Las pruebas se

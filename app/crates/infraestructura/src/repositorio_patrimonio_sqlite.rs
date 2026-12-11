@@ -31,7 +31,14 @@ impl RepositorioPatrimonio for RepositorioPatrimonioSqlite {
         let perfil_id = bd::exigir_perfil_activo(&tx)?;
         let mut stmt = tx
             .prepare(
-                "SELECT c.id, c.nombre, c.moneda_codigo, c.saldo, c.creada_en
+                "SELECT c.id, c.nombre, c.moneda_codigo, c.saldo, c.creada_en,
+                        (SELECT e.registrado_en
+                         FROM eventos e
+                         WHERE e.tipo = 'CuentaCreada'
+                           AND COALESCE(json_extract(e.datos, '$.id'), e.id) = c.id
+                           AND substr(e.registrado_en, 1, 4) <> '0001'
+                         ORDER BY e.registrado_en, e.dispositivo, e.id
+                         LIMIT 1)
                  FROM cuenta c
                  LEFT JOIN cuenta_propietario cp ON cp.cuenta_id = c.id
                  WHERE COALESCE(cp.perfil_id, 'perfil-legado') = ?1
@@ -46,6 +53,7 @@ impl RepositorioPatrimonio for RepositorioPatrimonioSqlite {
                     row.get::<_, String>(2)?,
                     row.get::<_, i64>(3)?,
                     row.get::<_, String>(4)?,
+                    row.get::<_, Option<String>>(5)?,
                 ))
             })
             .map_err(|e| e.to_string())?
@@ -53,11 +61,17 @@ impl RepositorioPatrimonio for RepositorioPatrimonioSqlite {
             .map_err(|e| e.to_string())?;
         drop(stmt);
 
-        let fecha_texto = fecha.to_string();
         let mut saldos = Vec::new();
-        for (id, nombre, moneda, saldo_actual_raw, creada_en) in cuentas {
-            if creada_en > fecha_texto {
-                continue;
+        for (id, nombre, moneda, saldo_actual_raw, creada_en, fecha_evento) in cuentas {
+            let fecha_creacion = crate::fechas::parsear_fecha_almacenada(&creada_en)?;
+            if fecha_creacion > fecha {
+                let fecha_local_evento = fecha_evento
+                    .as_deref()
+                    .map(crate::fechas::parsear_fecha_local_de_evento)
+                    .transpose()?;
+                if fecha_local_evento.map_or(true, |fecha_evento| fecha_evento > fecha) {
+                    continue;
+                }
             }
             saldos.push(calcular_saldo(
                 &tx,
@@ -148,6 +162,5 @@ fn efecto(tipo: &str, monto_raw: i64) -> Result<Decimal, String> {
 }
 
 fn parsear_fecha(fecha: &str) -> Result<NaiveDate, String> {
-    NaiveDate::parse_from_str(fecha, "%Y-%m-%d")
-        .map_err(|e| format!("Fecha inválida almacenada en SQLite ({fecha}): {e}"))
+    crate::fechas::parsear_fecha_almacenada(fecha)
 }

@@ -278,3 +278,40 @@
     white-space: normal;
   }
 }
+
+@media (max-width: 560px) {
+  .category-create-form,
+  .category-list {
+    padding: 1rem;
+  }
+
+  .category-item {
+    min-width: 0;
+  }
+
+  .category-item-title,
+  .category-item-actions,
+  .category-rename-form {
+    width: 100%;
+  }
+
+  .category-rename-form input {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+
+  .category-action-dialog {
+    max-height: calc(100dvh - 24px);
+    overflow-y: auto;
+    padding: 1.15rem;
+  }
+
+  .category-action-dialog footer {
+    flex-direction: column-reverse;
+  }
+
+  .category-action-dialog footer button {
+    width: 100%;
+    min-height: 44px;
+  }
+}

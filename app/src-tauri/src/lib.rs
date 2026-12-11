@@ -227,6 +227,7 @@ pub fn run() {
             comandos::categorias::renombrar_categoria,
             comandos::categorias::archivar_categoria,
             comandos::categorias::desarchivar_categoria,
+            comandos::categorias::categoria_tiene_uso,
             comandos::categorias::eliminar_categoria,
             comandos::presupuestos::definir_presupuesto,
             comandos::presupuestos::eliminar_presupuesto,
@@ -238,6 +239,8 @@ pub fn run() {
             comandos::respaldo::exportar_libro,
             comandos::respaldo::importar_libro,
             comandos::respaldo::sincronizar_carpeta_libro,
+            comandos::respaldo::obtener_destino_respaldo,
+            comandos::respaldo::guardar_destino_respaldo,
             comandos::respaldo::sincronizar_git_libro,
         ])
         .run(tauri::generate_context!())
